@@ -34,6 +34,11 @@ export default defineConfig(() => {
       productionCspPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
+        workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
+        },
         includeAssets: ['favicon.ico', 'favicon.png', 'favicon.svg', 'apple-touch-icon.png', 'masked-icon.svg'],
         manifest: {
           name: 'טעימלי — יומן טעימות ראשונות',

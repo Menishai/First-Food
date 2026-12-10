@@ -14,7 +14,7 @@ import { SettingsView } from './components/SettingsView';
 import { isSameDay } from 'date-fns';
 import { formatLocalDateHe, getBabyAge, parseLocalDate } from './utils/babyUtils';
 import { checkAndTriggerDailyReminder } from './utils/reminderUtils';
-import { Search, X, Home, Utensils, Calendar as CalendarIcon, Settings, ChevronLeft, Plus, ListFilter, AlertTriangle } from 'lucide-react';
+import { Search, X, Home, Utensils, Calendar as CalendarIcon, Settings, ChevronLeft, Plus, ListFilter, AlertTriangle, TrendingUp } from 'lucide-react';
 
 type ViewTab = 'home' | 'foods' | 'calendar' | 'settings';
 
@@ -65,6 +65,7 @@ const Dashboard = () => {
   const [isDiarySortMenuOpen, setIsDiarySortMenuOpen] = useState(false);
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
   const [diaryDateRange, setDiaryDateRange] = useState<'all' | '7days' | '30days' | 'month'>('all');
+  const [diarySubTab, setDiarySubTab] = useState<'log' | 'trends'>('log');
   const [progressListType, setProgressListType] = useState<'הושלם' | 'בתהליך' | null>(null);
   const [progressListCategory, setProgressListCategory] = useState<Category | null>(null);
 
@@ -221,7 +222,7 @@ const Dashboard = () => {
       )}
 
       {/* Dynamic Header */}
-      <header className="max-w-5xl mx-auto pt-7 px-5 mb-5">
+      <header className="max-w-5xl mx-auto pt-5 px-5 mb-4">
         <div className="flex items-center justify-between">
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
@@ -312,213 +313,245 @@ const Dashboard = () => {
 
         {/* CALENDAR VIEW */}
         {activeTab === 'calendar' && (
-          <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <CalendarView
-              attempts={allUnfilteredAttempts}
-              selectedDate={selectedCalendarDate}
-              onDateSelect={setSelectedCalendarDate}
-            />
-
-            <DiaryTrendsCard onSelectFood={(id) => setSelectedFoodId(id)} />
-
-            {/* Search & Filter for Diary */}
-            <div className="flex flex-col gap-3.5">
-              <div className="relative">
-                <Search size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-brand-olive/40" />
-                <input
-                  type="text"
-                  placeholder="חיפוש ביומן (שם מאכל, תגובה, הערות...)"
-                  value={diarySearchQuery}
-                  onChange={(e) => setDiarySearchQuery(e.target.value)}
-                  className="w-full bg-white border border-brand-sand rounded-lg pr-10 pl-9 py-2.5 text-sm font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage/30 outline-none transition-all placeholder:text-brand-olive/30"
-                />
-                {diarySearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setDiarySearchQuery('')}
-                    aria-label="ניקוי חיפוש ביומן"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-brand-olive/40 hover:text-brand-olive"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {[
-                  { id: 'all', label: 'כל הזמן' },
-                  { id: '7days', label: '7 ימים אחרונים' },
-                  { id: '30days', label: '30 ימים אחרונים' },
-                  { id: 'month', label: 'החודש הנוכחי' },
-                ].map((range) => (
-                  <button
-                    key={range.id}
-                    type="button"
-                    onClick={() => setDiaryDateRange(range.id as 'all' | '7days' | '30days' | 'month')}
-                    className={`whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition-all border ${
-                      diaryDateRange === range.id
-                        ? 'bg-brand-sage text-white border-brand-sage shadow-soft'
-                        : 'bg-white text-brand-olive/60 border-brand-sand/50 hover:bg-brand-cream'
-                    }`}
-                  >
-                    {range.label}
-                  </button>
-                ))}
-              </div>
+          <div className="flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* 2-Tab Segmented Switcher: Log vs Trends */}
+            <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-brand-sand/50 shadow-soft">
+              <button
+                type="button"
+                onClick={() => setDiarySubTab('log')}
+                className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                  diarySubTab === 'log'
+                    ? 'bg-brand-sage text-white shadow-soft'
+                    : 'text-brand-olive/60 hover:text-brand-olive hover:bg-brand-cream/60'
+                }`}
+              >
+                <CalendarIcon size={14} />
+                <span>לוח שנה ויומן</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiarySubTab('trends')}
+                className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                  diarySubTab === 'trends'
+                    ? 'bg-brand-sage text-white shadow-soft'
+                    : 'text-brand-olive/60 hover:text-brand-olive hover:bg-brand-cream/60'
+                }`}
+              >
+                <TrendingUp size={14} />
+                <span>מגמות ומועדפים</span>
+              </button>
             </div>
 
-            {allUnfilteredAttempts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-20 text-center">
-                <div className="w-16 h-16 bg-white border border-brand-sand/50 rounded-xl flex items-center justify-center mb-4 shadow-soft">
-                  <CalendarIcon size={24} strokeWidth={1.5} className="text-brand-olive/30" />
-                </div>
-                <h2 className="text-lg font-serif font-bold text-brand-olive">היומן עדיין ריק</h2>
-                <p className="text-xs text-brand-olive/50 mt-1">התחילו להוסיף טעימות כדי לראות אותן כאן</p>
-              </div>
+            {diarySubTab === 'trends' ? (
+              <DiaryTrendsCard onSelectFood={(id) => setSelectedFoodId(id)} />
             ) : (
-              <div className="flex flex-col gap-3.5">
-                <div className="flex justify-between items-center px-1">
-                  <div className="flex items-center gap-2.5">
-                    <h4 className="text-xs font-bold text-brand-olive/55">
-                      {selectedCalendarDate
-                        ? `טעימות מהתאריך ${selectedCalendarDate.toLocaleDateString('he-IL')}`
-                        : `מציג ${filteredAttempts.length} טעימות`}
-                    </h4>
-                    <div className="relative">
+              <>
+                <CalendarView
+                  attempts={allUnfilteredAttempts}
+                  selectedDate={selectedCalendarDate}
+                  onDateSelect={setSelectedCalendarDate}
+                />
+
+                {/* Search & Full-Visibility 4-Column Date Range Grid (No Swiping Needed) */}
+                <div className="flex flex-col gap-2.5">
+                  <div className="relative">
+                    <Search size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brand-olive/40" />
+                    <input
+                      type="text"
+                      placeholder="חיפוש ביומן (שם מאכל, תגובה, הערות...)"
+                      value={diarySearchQuery}
+                      onChange={(e) => setDiarySearchQuery(e.target.value)}
+                      className="w-full bg-white border border-brand-sand rounded-lg pr-9 pl-9 py-2 text-xs font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage/30 outline-none transition-all placeholder:text-brand-olive/35"
+                    />
+                    {diarySearchQuery && (
                       <button
                         type="button"
-                        onClick={() => setIsDiarySortMenuOpen(!isDiarySortMenuOpen)}
-                        aria-label="מיון יומן"
-                        className={`p-1.5 rounded transition-all ${
-                          isDiarySortMenuOpen ? 'bg-brand-sage text-white shadow-soft' : 'text-brand-olive/50 hover:bg-brand-cream'
+                        onClick={() => setDiarySearchQuery('')}
+                        aria-label="ניקוי חיפוש ביומן"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-brand-olive/40 hover:text-brand-olive"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="סינון לפי טווח זמנים">
+                    {[
+                      { id: 'all', label: 'כל הזמן' },
+                      { id: '7days', label: '7 ימים' },
+                      { id: '30days', label: '30 ימים' },
+                      { id: 'month', label: 'החודש' },
+                    ].map((range) => (
+                      <button
+                        key={range.id}
+                        type="button"
+                        onClick={() => setDiaryDateRange(range.id as 'all' | '7days' | '30days' | 'month')}
+                        className={`py-2 px-1 rounded-lg text-[11px] font-bold text-center transition-all border ${
+                          diaryDateRange === range.id
+                            ? 'bg-brand-sage text-white border-brand-sage shadow-soft'
+                            : 'bg-white text-brand-olive/65 border-brand-sand/50 hover:bg-brand-cream'
                         }`}
                       >
-                        <ListFilter size={16} />
+                        {range.label}
                       </button>
-                      <AnimatePresence>
-                        {isDiarySortMenuOpen && (
-                          <>
-                            <div className="fixed inset-0 z-40" onClick={() => setIsDiarySortMenuOpen(false)} />
-                            <motion.div
-                              initial={{ opacity: 0, y: 5, scale: 0.98 }}
-                              animate={{ opacity: 1, y: 0, scale: 1 }}
-                              exit={{ opacity: 0, y: 5, scale: 0.98 }}
-                              className="absolute right-0 top-full mt-2 w-40 bg-white rounded-lg shadow-xl border border-brand-sand z-50 p-1 overflow-hidden"
-                            >
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDiarySortOrder('desc');
-                                  setIsDiarySortMenuOpen(false);
-                                }}
-                                className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
-                                  diarySortOrder === 'desc' ? 'bg-brand-cream text-brand-sage' : 'text-brand-olive/60 hover:bg-brand-cream'
-                                }`}
-                              >
-                                <span>הכי חדש תחילה</span>
-                                {diarySortOrder === 'desc' && <div className="w-1.5 h-1.5 rounded-full bg-brand-sage" />}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDiarySortOrder('asc');
-                                  setIsDiarySortMenuOpen(false);
-                                }}
-                                className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
-                                  diarySortOrder === 'asc' ? 'bg-brand-cream text-brand-sage' : 'text-brand-olive/60 hover:bg-brand-cream'
-                                }`}
-                              >
-                                <span>הכי ישן תחילה</span>
-                                {diarySortOrder === 'asc' && <div className="w-1.5 h-1.5 rounded-full bg-brand-sage" />}
-                              </button>
-                            </motion.div>
-                          </>
-                        )}
-                      </AnimatePresence>
-                    </div>
+                    ))}
                   </div>
-                  {hasDiaryFilter && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCalendarDate(null);
-                        setDiarySearchQuery('');
-                        setDiaryDateRange('all');
-                      }}
-                      className="text-xs font-bold text-brand-sage bg-brand-cream border border-brand-sand/60 px-2.5 py-1 rounded-lg hover:bg-brand-sand/40 transition-colors"
-                    >
-                      ניקוי סינון
-                    </button>
-                  )}
                 </div>
 
-                {filteredAttempts.length > 0 ? (
-                  filteredAttempts.map((attempt) => (
-                    <button
-                      key={attempt.id}
-                      type="button"
-                      onClick={() => setSelectedFoodId(attempt.foodId)}
-                      className="bg-white rounded-xl p-3.5 border border-brand-sand/40 shadow-soft flex items-center gap-3.5 relative overflow-hidden cursor-pointer active:scale-[0.99] transition-all text-right w-full"
-                    >
-                      <div className="w-12 h-12 bg-brand-cream rounded-lg overflow-hidden flex items-center justify-center text-2xl shrink-0 border border-brand-sand/40">
-                        {attempt.foodImage ? (
-                          <img src={attempt.foodImage} alt={attempt.foodName} loading="lazy" className="w-full h-full object-cover" />
-                        ) : (
-                          attempt.foodIcon
-                        )}
-                      </div>
-                      <div className="flex flex-col flex-1 min-w-0">
-                        <div className="flex items-center justify-between mb-0.5 gap-2">
-                          <span className="font-bold text-brand-olive truncate text-sm">{attempt.foodName}</span>
-                          <span className="text-[10px] font-bold text-brand-olive/40 shrink-0">
-                            {formatLocalDateHe(attempt.date)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                              attempt.reaction === 'אהב/ה'
-                                ? 'bg-brand-on-primary-container text-brand-sage'
-                                : attempt.reaction === 'תגובה אלרגית'
-                                  ? 'bg-red-100 text-red-700'
-                                  : attempt.reaction === 'סירב/ה'
-                                    ? 'bg-amber-50 text-amber-800'
-                                    : 'bg-brand-sand text-brand-olive/60'
+                {allUnfilteredAttempts.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-14 text-center">
+                    <div className="w-14 h-14 bg-white border border-brand-sand/50 rounded-xl flex items-center justify-center mb-3 shadow-soft">
+                      <CalendarIcon size={22} strokeWidth={1.5} className="text-brand-olive/30" />
+                    </div>
+                    <h2 className="text-base font-serif font-bold text-brand-olive">היומן עדיין ריק</h2>
+                    <p className="text-xs text-brand-olive/50 mt-1">התחילו להוסיף טעימות כדי לראות אותן כאן</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    <div className="flex justify-between items-center px-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-xs font-bold text-brand-olive/55">
+                          {selectedCalendarDate
+                            ? `טעימות מהתאריך ${selectedCalendarDate.toLocaleDateString('he-IL')}`
+                            : `מציג ${filteredAttempts.length} טעימות`}
+                        </h4>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setIsDiarySortMenuOpen(!isDiarySortMenuOpen)}
+                            aria-label="מיון יומן"
+                            className={`p-1.5 rounded transition-all ${
+                              isDiarySortMenuOpen ? 'bg-brand-sage text-white shadow-soft' : 'text-brand-olive/50 hover:bg-brand-cream'
                             }`}
                           >
-                            {attempt.reaction}
-                          </span>
-                          <span className="text-[10px] font-bold text-brand-olive/55">{attempt.amount}</span>
-                          {attempt.photo && (
-                            <>
-                              <span className="text-brand-sand">•</span>
-                              <span className="text-[10px] font-bold text-brand-sage" title="יש תמונה">
-                                📸
-                              </span>
-                            </>
-                          )}
+                            <ListFilter size={15} />
+                          </button>
+                          <AnimatePresence>
+                            {isDiarySortMenuOpen && (
+                              <>
+                                <div className="fixed inset-0 z-40" onClick={() => setIsDiarySortMenuOpen(false)} />
+                                <motion.div
+                                  initial={{ opacity: 0, y: 5, scale: 0.98 }}
+                                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                                  exit={{ opacity: 0, y: 5, scale: 0.98 }}
+                                  className="absolute right-0 top-full mt-2 w-40 bg-white rounded-lg shadow-xl border border-brand-sand z-50 p-1 overflow-hidden"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDiarySortOrder('desc');
+                                      setIsDiarySortMenuOpen(false);
+                                    }}
+                                    className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
+                                      diarySortOrder === 'desc' ? 'bg-brand-cream text-brand-sage' : 'text-brand-olive/60 hover:bg-brand-cream'
+                                    }`}
+                                  >
+                                    <span>הכי חדש תחילה</span>
+                                    {diarySortOrder === 'desc' && <div className="w-1.5 h-1.5 rounded-full bg-brand-sage" />}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDiarySortOrder('asc');
+                                      setIsDiarySortMenuOpen(false);
+                                    }}
+                                    className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
+                                      diarySortOrder === 'asc' ? 'bg-brand-cream text-brand-sage' : 'text-brand-olive/60 hover:bg-brand-cream'
+                                    }`}
+                                  >
+                                    <span>הכי ישן תחילה</span>
+                                    {diarySortOrder === 'asc' && <div className="w-1.5 h-1.5 rounded-full bg-brand-sage" />}
+                                  </button>
+                                </motion.div>
+                              </>
+                            )}
+                          </AnimatePresence>
                         </div>
                       </div>
-                      <div
-                        className={`absolute right-0 top-0 bottom-0 w-1 ${
-                          attempt.reaction === 'אהב/ה'
-                            ? 'bg-brand-sage'
-                            : attempt.reaction === 'תגובה אלרגית'
-                              ? 'bg-red-600'
-                              : attempt.reaction === 'סירב/ה'
-                                ? 'bg-amber-400'
-                                : 'bg-brand-sand'
-                        }`}
-                      />
-                    </button>
-                  ))
-                ) : (
-                  <div className="bg-white rounded-xl border border-brand-sand/50 p-10 flex flex-col items-center text-center gap-2 shadow-soft">
-                    <span className="text-3xl">🔎</span>
-                    <p className="text-sm font-bold text-brand-olive">לא נמצאו טעימות לסינון שבחרתם</p>
-                    <p className="text-xs text-brand-olive/50">נסו לבחור תאריך אחר או לנקות את הסינון</p>
+                      {hasDiaryFilter && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedCalendarDate(null);
+                            setDiarySearchQuery('');
+                            setDiaryDateRange('all');
+                          }}
+                          className="text-[11px] font-bold text-brand-sage bg-brand-cream border border-brand-sand/60 px-2.5 py-1 rounded-lg hover:bg-brand-sand/40 transition-colors"
+                        >
+                          ניקוי סינון
+                        </button>
+                      )}
+                    </div>
+
+                    {filteredAttempts.length > 0 ? (
+                      filteredAttempts.map((attempt) => (
+                        <button
+                          key={attempt.id}
+                          type="button"
+                          onClick={() => setSelectedFoodId(attempt.foodId)}
+                          className="bg-white rounded-xl p-3 border border-brand-sand/40 shadow-soft flex items-center gap-3 relative overflow-hidden cursor-pointer active:scale-[0.99] transition-all text-right w-full"
+                        >
+                          <div className="w-11 h-11 bg-brand-cream rounded-lg overflow-hidden flex items-center justify-center text-xl shrink-0 border border-brand-sand/40">
+                            {attempt.foodImage ? (
+                              <img src={attempt.foodImage} alt={attempt.foodName} loading="lazy" className="w-full h-full object-cover" />
+                            ) : (
+                              attempt.foodIcon
+                            )}
+                          </div>
+                          <div className="flex flex-col flex-1 min-w-0">
+                            <div className="flex items-center justify-between mb-0.5 gap-2">
+                              <span className="font-bold text-brand-olive truncate text-sm">{attempt.foodName}</span>
+                              <span className="text-[10px] font-bold text-brand-olive/40 shrink-0">
+                                {formatLocalDateHe(attempt.date)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                  attempt.reaction === 'אהב/ה'
+                                    ? 'bg-brand-on-primary-container text-brand-sage'
+                                    : attempt.reaction === 'תגובה אלרגית'
+                                      ? 'bg-red-100 text-red-700'
+                                      : attempt.reaction === 'סירב/ה'
+                                        ? 'bg-amber-50 text-amber-800'
+                                        : 'bg-brand-sand text-brand-olive/60'
+                                }`}
+                              >
+                                {attempt.reaction}
+                              </span>
+                              <span className="text-[10px] font-bold text-brand-olive/55">{attempt.amount}</span>
+                              {attempt.photo && (
+                                <>
+                                  <span className="text-brand-sand">•</span>
+                                  <span className="text-[10px] font-bold text-brand-sage" title="יש תמונה">
+                                    📸
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                          <div
+                            className={`absolute right-0 top-0 bottom-0 w-1 ${
+                              attempt.reaction === 'אהב/ה'
+                                ? 'bg-brand-sage'
+                                : attempt.reaction === 'תגובה אלרגית'
+                                  ? 'bg-red-600'
+                                  : attempt.reaction === 'סירב/ה'
+                                    ? 'bg-amber-400'
+                                    : 'bg-brand-sand'
+                            }`}
+                          />
+                        </button>
+                      ))
+                    ) : (
+                      <div className="bg-white rounded-xl border border-brand-sand/50 p-8 flex flex-col items-center text-center gap-2 shadow-soft">
+                        <span className="text-2xl">🔎</span>
+                        <p className="text-sm font-bold text-brand-olive">לא נמצאו טעימות לסינון שבחרתם</p>
+                        <p className="text-xs text-brand-olive/50">נסו לבחור תאריך אחר או לנקות את הסינון</p>
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
+              </>
             )}
           </div>
         )}

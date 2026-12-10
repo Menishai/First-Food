@@ -12,7 +12,19 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
   const { foods, activeProfile } = useFoodContext();
 
   const hasAttempts = foods.some(f => f.attempts.length > 0);
-  if (!hasAttempts) return null;
+  if (!hasAttempts) {
+    return (
+      <div className="bg-white rounded-xl p-8 border border-brand-sand/50 shadow-soft flex flex-col items-center text-center gap-2">
+        <div className="w-12 h-12 rounded-xl bg-brand-cream border border-brand-sand/50 flex items-center justify-center text-brand-sage/60 mb-1">
+          <TrendingUp size={22} />
+        </div>
+        <h4 className="font-serif font-bold text-base text-brand-olive">עדיין אין נתוני מגמות</h4>
+        <p className="text-xs text-brand-olive/55 max-w-xs leading-relaxed">
+          ברגע שתתעדו את הטעימות הראשונות, תוכלו לראות כאן גרף שבועי, מאכלים אהובים ומעקב רגישויות.
+        </p>
+      </div>
+    );
+  }
 
   const lovedFoods = foods.filter(f => f.attempts.some(a => a.reaction === 'אהב/ה'));
   const activeSensitivitiesOrRefusals = foods.filter(f => {

@@ -6,25 +6,25 @@ import { FoodItem } from '../types';
 const statusStyles = {
   'נעול': {
     wrapper: 'bg-white border-brand-sand/70 shadow-soft hover:border-brand-sage/40',
-    badge: 'bg-brand-cream text-brand-olive/60 border-brand-sand',
+    badge: 'bg-white/90 text-brand-olive/65 border-brand-sand',
     iconText: 'טרם נוסה',
     icon: null,
   },
   'בתהליך': {
-    wrapper: 'bg-white border-brand-sage/35 shadow-soft',
-    badge: 'bg-brand-cream text-brand-sage border-brand-sage/20',
+    wrapper: 'bg-white border-brand-sage/40 shadow-soft',
+    badge: 'bg-brand-cream/95 text-brand-sage border-brand-sage/25',
     iconText: 'בתהליך',
     icon: 'stars',
   },
   'הושלם': {
     wrapper: 'bg-white border-brand-sage border shadow-soft',
-    badge: 'bg-brand-on-primary-container text-brand-sage border-brand-sage/20',
+    badge: 'bg-brand-on-primary-container/95 text-brand-sage border-brand-sage/25',
     iconText: 'הושלם',
     icon: '✓',
   },
   'רגישות/תגובה': {
     wrapper: 'bg-red-50/40 border-red-300 border shadow-soft',
-    badge: 'bg-red-100 text-red-700 border-red-200',
+    badge: 'bg-red-100/95 text-red-700 border-red-200',
     iconText: 'רגישות',
     icon: '⚠️',
   },
@@ -44,60 +44,59 @@ export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
   return (
     <motion.button
       type="button"
-      whileHover={{ y: -2 }}
       whileTap={{ scale: 0.98 }}
       onClick={onClick}
       className={`relative overflow-hidden flex flex-col items-start rounded-xl border text-right w-full h-full transition-all ${style.wrapper} ${
         food.isAllergen && food.status === 'נעול' ? 'border-amber-300/80' : ''
       }`}
     >
-      {/* Visual Photo Header */}
-      <div className="relative w-full aspect-[4/3] bg-brand-cream overflow-hidden border-b border-brand-sand/40 shrink-0">
+      {/* Compact Visual Photo Header */}
+      <div className="relative w-full aspect-[16/10] bg-brand-cream overflow-hidden border-b border-brand-sand/40 shrink-0">
         {food.image && !imgError ? (
           <img
             src={food.image}
             alt={food.name}
             loading="lazy"
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+            className="w-full h-full object-cover"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-5xl select-none bg-brand-cream">
+          <div className="w-full h-full flex items-center justify-center text-4xl select-none bg-brand-cream">
             {food.icon}
           </div>
         )}
 
-        {/* Top Status Overlay Pill */}
-        <div className="absolute top-2 right-2 flex items-center gap-1">
+        {/* Top Status Pill */}
+        {food.status !== 'נעול' && (
           <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border backdrop-blur-sm shadow-soft flex items-center gap-1 ${style.badge}`}
+            className={`absolute top-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md border backdrop-blur-sm shadow-soft flex items-center gap-0.5 ${style.badge}`}
           >
-            {food.status === 'הושלם' && <Check size={10} strokeWidth={3} />}
-            {food.status === 'רגישות/תגובה' && <AlertTriangle size={10} strokeWidth={2.5} />}
+            {food.status === 'הושלם' && <Check size={9} strokeWidth={3} />}
+            {food.status === 'רגישות/תגובה' && <AlertTriangle size={9} strokeWidth={2.5} />}
             <span>{style.iconText}</span>
           </span>
-        </div>
+        )}
 
         {/* Allergen Tag */}
         {food.isAllergen && (
-          <span className="absolute top-2 left-2 text-[9px] bg-amber-100/95 border border-amber-300 text-amber-900 px-1.5 py-0.5 rounded-md font-bold shadow-soft">
+          <span className="absolute top-1.5 left-1.5 text-[9px] bg-amber-100/95 border border-amber-300 text-amber-900 px-1.5 py-0.5 rounded-md font-bold shadow-soft">
             אלרגן
           </span>
         )}
       </div>
 
-      {/* Card Body */}
-      <div className="p-3.5 flex flex-col flex-1 w-full gap-1.5">
-        <div className="flex items-start justify-between gap-2 w-full">
-          <span className="font-serif font-bold text-base leading-tight text-brand-olive truncate">
+      {/* Compact Card Body */}
+      <div className="p-2.5 flex flex-col flex-1 w-full gap-1">
+        <div className="flex items-center justify-between gap-1 w-full">
+          <span className="font-serif font-bold text-sm leading-tight text-brand-olive truncate">
             {food.name}
           </span>
           {style.icon === 'stars' && (
-            <span className="flex gap-0.5 shrink-0 mt-1" title={`${food.attempts.length} מתוך ${requiredStars} חשיפות`}>
+            <span className="flex gap-0.5 shrink-0" title={`${food.attempts.length} מתוך ${requiredStars} חשיפות`}>
               {Array.from({ length: requiredStars }).map((_, idx) => (
                 <Star
                   key={idx}
-                  size={10}
+                  size={9}
                   className={
                     idx < food.attempts.length
                       ? 'fill-brand-sage text-brand-sage'
@@ -109,12 +108,12 @@ export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 w-full mt-auto pt-1">
+        <div className="flex items-center justify-between gap-1 w-full mt-auto">
           <span className="text-[10px] text-brand-olive/50 font-bold truncate">
             {food.attempts.length > 0 ? `${food.attempts.length} טעימות` : food.category}
           </span>
           {food.recommendedPhase && (
-            <span className="text-[9px] bg-brand-cream border border-brand-sand text-brand-sage px-2 py-0.5 rounded-md font-bold shrink-0">
+            <span className="text-[9px] bg-brand-cream border border-brand-sand text-brand-sage px-1.5 py-0.5 rounded font-bold shrink-0">
               שלב {food.recommendedPhase}
             </span>
           )}
