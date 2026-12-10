@@ -3,9 +3,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useFoodContext } from '../context';
 import { Category } from '../types';
 import { getBabyAge, getRecommendedPhaseInfo } from '../utils/babyUtils';
+import { STAGES_CONFIG } from '../data/stages';
 import { FoodCard } from './FoodCard';
 import { FoodListItem } from './FoodListItem';
-import { Baby, Search, ListFilter, LayoutGrid, List, Plus } from 'lucide-react';
+import { Baby, Search, ListFilter, LayoutGrid, List, Plus, X, RotateCcw, ShieldAlert } from 'lucide-react';
 import { initialFoods } from '../data';
 
 interface FoodsViewProps {
@@ -17,8 +18,11 @@ interface FoodsViewProps {
   setViewMode: (mode: 'grid' | 'list') => void;
   selectedCategory: Category | 'הכל' | 'רגישויות';
   setSelectedCategory: (category: Category | 'הכל' | 'רגישויות') => void;
+  selectedStage: 'all' | 1 | 2 | 3;
+  setSelectedStage: (stage: 'all' | 1 | 2 | 3) => void;
   setSelectedFoodId: (id: string | null) => void;
   setIsCreateFoodModalOpen: (open: boolean) => void;
+  setIsGuidelinesOpen: (open: boolean) => void;
 }
 
 export const FoodsView: React.FC<FoodsViewProps> = ({
@@ -30,36 +34,65 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   setViewMode,
   selectedCategory,
   setSelectedCategory,
+  selectedStage,
+  setSelectedStage,
   setSelectedFoodId,
   setIsCreateFoodModalOpen,
+  setIsGuidelinesOpen,
 }) => {
   const { foods, activeProfile } = useFoodContext();
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
-  const [selectedStage, setSelectedStage] = useState<'all' | 1 | 2 | 3>('all');
 
-  const categories: (Category | 'הכל' | 'רגישויות')[] = ['הכל', 'ירקות', 'פירות', 'חלבונים', 'אלרגנים', 'דגנים', 'תיבול', 'רגישויות'];
-  const stages: { id: 'all' | 1 | 2 | 3; label: string; badge?: string }[] = [
-    { id: 'all', label: 'כל השלבים' },
-    { id: 1, label: 'שלב 1', badge: '6+ חודשים' },
-    { id: 2, label: 'שלב 2', badge: '7-8 חודשים' },
-    { id: 3, label: 'שלב 3', badge: '9-12 חודשים' },
+  const categories: (Category | 'הכל' | 'רגישויות')[] = [
+    'הכל',
+    'ירקות',
+    'פירות',
+    'חלבונים',
+    'אלרגנים',
+    'דגנים',
+    'תיבול',
+    'רגישויות',
   ];
 
-  let filteredFoods = selectedCategory === 'הכל' 
-    ? foods 
-    : selectedCategory === 'רגישויות'
-      ? foods.filter(f => f.status === 'רגישות/תגובה')
-      : foods.filter(f => f.category === selectedCategory);
+  const stages: { id: 'all' | 1 | 2 | 3; label: string; badge?: string }[] = [
+    { id: 'all', label: 'כל השלבים' },
+    { id: 1, label: STAGES_CONFIG[1].label, badge: STAGES_CONFIG[1].ageBadge },
+    { id: 2, label: STAGES_CONFIG[2].label, badge: STAGES_CONFIG[2].ageBadge },
+    { id: 3, label: STAGES_CONFIG[3].label, badge: STAGES_CONFIG[3].ageBadge },
+  ];
+
+  // Category & allergen filtering (matches ALL isAllergen foods under 'אלרגנים', including gluten grains!)
+  let filteredFoods =
+    selectedCategory === 'הכל'
+      ? foods
+      : selectedCategory === 'רגישויות'
+        ? foods.filter(f => f.status === 'רגישות/תגובה')
+        : selectedCategory === 'אלרגנים'
+          ? foods.filter(f => f.isAllergen || f.category === 'אלרגנים')
+          : foods.filter(f => f.category === selectedCategory);
 
   if (selectedStage !== 'all') {
-    filteredFoods = filteredFoods.filter(f => f.recommendedPhase === selectedStage);
+    filteredFoods = filteredFoods.filter(f => (f.recommendedPhase || 1) === selectedStage);
   }
 
-  if (searchQuery.trim()) {
-    filteredFoods = filteredFoods.filter(f => f.name.includes(searchQuery.trim()));
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  if (normalizedQuery) {
+    filteredFoods = filteredFoods.filter(
+      f =>
+        f.name.toLowerCase().includes(normalizedQuery) ||
+        f.category.toLowerCase().includes(normalizedQuery)
+    );
   }
 
-  // Sorting logic based on selected order
+  const hasActiveFilters =
+    selectedCategory !== 'הכל' || selectedStage !== 'all' || normalizedQuery.length > 0;
+
+  const resetFilters = () => {
+    setSelectedCategory('הכל');
+    setSelectedStage('all');
+    setSearchQuery('');
+  };
+
   filteredFoods = [...filteredFoods].sort((a, b) => {
     switch (sortOrder) {
       case 'recommended': {
@@ -93,42 +126,73 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
     }
   });
 
+  const babyAge = getBabyAge(activeProfile?.birthDate);
+
   return (
-    <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {activeProfile?.birthDate && (
-        <div className="bg-white border border-brand-sand/50 rounded-xl p-4.5 flex gap-4 items-start relative overflow-hidden shadow-soft">
-          <div className="absolute top-0 right-0 w-1 h-full bg-brand-sage"></div>
-          <div className="bg-brand-cream p-2 rounded-lg border border-brand-sand/30 shadow-soft shrink-0 text-brand-sage">
-            <Baby size={20} strokeWidth={2.5} />
+    <div className="flex flex-col gap-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {babyAge && (
+        <div className="bg-white border border-brand-sand/50 rounded-xl p-4 flex gap-3.5 items-start justify-between relative overflow-hidden shadow-soft">
+          <div className="absolute top-0 right-0 w-1 h-full bg-brand-sage" />
+          <div className="flex gap-3 items-start">
+            <div className="bg-brand-cream p-2 rounded-lg border border-brand-sand/30 shadow-soft shrink-0 text-brand-sage">
+              <Baby size={20} strokeWidth={2.5} />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <h4 className="font-bold text-brand-sage text-sm">המלצה לגיל {babyAge}</h4>
+              <p className="text-brand-olive/70 text-xs leading-relaxed font-semibold">
+                {getRecommendedPhaseInfo(activeProfile?.birthDate).text}
+              </p>
+            </div>
           </div>
-          <div className="flex flex-col gap-0.5">
-            <h4 className="font-bold text-brand-sage text-sm">המלצה לגיל {getBabyAge(activeProfile.birthDate)}</h4>
-            <p className="text-brand-olive/70 text-xs leading-relaxed font-semibold">
-              {getRecommendedPhaseInfo(activeProfile.birthDate).text}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsGuidelinesOpen(true)}
+            title="דגשי בטיחות וחירום"
+            className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold hover:bg-red-100 transition-colors"
+          >
+            <ShieldAlert size={13} />
+            בטיחות
+          </button>
         </div>
       )}
-      
-      {/* Search & Categories */}
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
+
+      {/* Search & Controls */}
+      <div className="flex flex-col gap-3.5">
+        <div className="flex items-center gap-2.5">
           <div className="relative flex-1">
-            <Search size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-brand-olive/40" />
+            <Search size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brand-olive/40" />
             <input
               type="text"
               placeholder="חיפוש מזון..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-brand-sand/60 rounded-lg pr-10 pl-4 py-3 text-sm font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage/30 outline-none transition-all placeholder:text-slate-300"
+              aria-label="חיפוש מזון"
+              className="w-full bg-white border border-brand-sand/60 rounded-lg pr-10 pl-9 py-2.5 text-sm font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage/30 outline-none transition-all placeholder:text-brand-olive/30"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="ניקוי חיפוש"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-brand-olive/40 hover:text-brand-olive hover:bg-brand-cream transition-colors"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
+
           <div className="flex bg-white p-1 rounded-lg border border-brand-sand/40 shadow-soft gap-1">
             <div className="relative">
-              <button 
+              <button
+                type="button"
                 onClick={() => setIsSortMenuOpen(!isSortMenuOpen)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded transition-all ${isSortMenuOpen ? 'bg-brand-sage text-white shadow-soft' : 'text-brand-olive/50 hover:text-brand-sage hover:bg-brand-cream'}`}
+                className={`flex items-center gap-1.5 px-2.5 py-2 rounded transition-all ${
+                  isSortMenuOpen
+                    ? 'bg-brand-sage text-white shadow-soft'
+                    : 'text-brand-olive/60 hover:text-brand-sage hover:bg-brand-cream'
+                }`}
                 title="סינון ומיון"
+                aria-label="מיון רשימה"
               >
                 <ListFilter size={16} />
                 <span className="text-[11px] font-bold select-none">
@@ -145,7 +209,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                 {isSortMenuOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsSortMenuOpen(false)} />
-                    <motion.div 
+                    <motion.div
                       initial={{ opacity: 0, y: 5, scale: 0.98 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 5, scale: 0.98 }}
@@ -161,12 +225,15 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                       ].map((opt) => (
                         <button
                           key={opt.id}
+                          type="button"
                           onClick={() => {
-                            setSortOrder(opt.id as any);
+                            setSortOrder(opt.id as FoodsViewProps['sortOrder']);
                             setIsSortMenuOpen(false);
                           }}
                           className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
-                            sortOrder === opt.id ? 'bg-brand-cream text-brand-sage' : 'text-brand-olive/60 hover:bg-brand-cream'
+                            sortOrder === opt.id
+                              ? 'bg-brand-cream text-brand-sage'
+                              : 'text-brand-olive/60 hover:bg-brand-cream'
                           }`}
                         >
                           <span>{opt.label}</span>
@@ -181,17 +248,29 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
 
             <div className="w-px h-5 bg-brand-sand self-center mx-0.5" />
 
-            <button 
+            <button
+              type="button"
               onClick={() => setViewMode('grid')}
-              className={`p-2.5 rounded transition-all ${viewMode === 'grid' ? 'bg-brand-sage text-white shadow-soft' : 'text-brand-olive/40 hover:text-brand-sage hover:bg-brand-cream'}`}
+              aria-label="תצוגת רשת"
+              className={`p-2 rounded transition-all ${
+                viewMode === 'grid'
+                  ? 'bg-brand-sage text-white shadow-soft'
+                  : 'text-brand-olive/40 hover:text-brand-sage hover:bg-brand-cream'
+              }`}
             >
-              <LayoutGrid size={18} />
+              <LayoutGrid size={17} />
             </button>
-            <button 
+            <button
+              type="button"
               onClick={() => setViewMode('list')}
-              className={`p-2.5 rounded transition-all ${viewMode === 'list' ? 'bg-brand-sage text-white shadow-soft' : 'text-brand-olive/40 hover:text-brand-sage hover:bg-brand-cream'}`}
+              aria-label="תצוגת רשימה"
+              className={`p-2 rounded transition-all ${
+                viewMode === 'list'
+                  ? 'bg-brand-sage text-white shadow-soft'
+                  : 'text-brand-olive/40 hover:text-brand-sage hover:bg-brand-cream'
+              }`}
             >
-              <List size={18} />
+              <List size={17} />
             </button>
           </div>
         </div>
@@ -205,17 +284,19 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                 key={st.id}
                 type="button"
                 onClick={() => setSelectedStage(st.id)}
-                className={`whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold transition-all border snap-start flex items-center gap-1.5 shadow-soft ${
-                  isSelected 
-                    ? 'bg-brand-sage text-white border-brand-sage' 
+                className={`whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-bold transition-all border snap-start flex items-center gap-1.5 shadow-soft ${
+                  isSelected
+                    ? 'bg-brand-sage text-white border-brand-sage'
                     : 'bg-white text-brand-olive/70 border-brand-sand/60 hover:bg-brand-cream/60'
                 }`}
               >
                 <span>{st.label}</span>
                 {st.badge && (
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                    isSelected ? 'bg-white/20 text-white' : 'bg-brand-sand/40 text-brand-olive/60'
-                  }`}>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                      isSelected ? 'bg-white/20 text-white' : 'bg-brand-sand/40 text-brand-olive/60'
+                    }`}
+                  >
                     {st.badge}
                   </span>
                 )}
@@ -224,18 +305,24 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
           })}
         </div>
 
-        <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar shrink-0 snap-x">
+        {/* Category Chips */}
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar shrink-0 snap-x">
           {categories.map((cat) => {
             const isAllergen = cat === 'רגישויות' || cat === 'אלרגנים';
             return (
               <motion.button
                 key={cat}
+                type="button"
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setSelectedCategory(cat)}
-                className={`whitespace-nowrap px-6 py-2.5 rounded-lg text-xs font-bold transition-all border snap-start uppercase tracking-wider ${
-                  selectedCategory === cat 
-                    ? (isAllergen ? 'bg-brand-primary-container text-white border-brand-primary-container shadow-soft scale-102' : 'bg-brand-primary text-white border-brand-primary shadow-soft scale-102') 
-                    : (isAllergen ? 'bg-white text-brand-olive border-brand-blush/30 hover:bg-brand-blush/10' : 'bg-white text-brand-olive/50 border-brand-sand/50 hover:bg-brand-cream')
+                className={`whitespace-nowrap px-5 py-2 rounded-lg text-xs font-bold transition-all border snap-start ${
+                  selectedCategory === cat
+                    ? isAllergen
+                      ? 'bg-red-700 text-white border-red-700 shadow-soft'
+                      : 'bg-brand-primary text-white border-brand-primary shadow-soft'
+                    : isAllergen
+                      ? 'bg-white text-red-700/80 border-red-200 hover:bg-red-50/50'
+                      : 'bg-white text-brand-olive/60 border-brand-sand/60 hover:bg-brand-cream'
                 }`}
               >
                 {cat}
@@ -243,12 +330,29 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             );
           })}
         </div>
+
+        {/* Active filter results bar */}
+        {hasActiveFilters && (
+          <div className="flex items-center justify-between px-1 text-xs">
+            <span className="font-bold text-brand-olive/60">
+              מציג {filteredFoods.length} מתוך {foods.length} מזונות
+            </span>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="flex items-center gap-1 text-brand-sage font-bold hover:underline"
+            >
+              <RotateCcw size={12} />
+              ניקוי סינון
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex-1">
         {filteredFoods.length > 0 ? (
           viewMode === 'grid' ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
               {filteredFoods.map(food => (
                 <FoodCard key={food.id} food={food} onClick={() => setSelectedFoodId(food.id)} />
               ))}
@@ -261,30 +365,50 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             </div>
           )
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-gray-300">
-            <div className="w-16 h-16 bg-white border border-brand-sand/50 rounded-xl flex items-center justify-center mb-5 shadow-soft">
-              <Search size={24} strokeWidth={2} className="text-slate-200" />
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="w-16 h-16 bg-white border border-brand-sand/50 rounded-xl flex items-center justify-center mb-4 shadow-soft">
+              <Search size={24} strokeWidth={2} className="text-brand-olive/30" />
             </div>
-            <h2 className="text-lg font-serif font-bold text-brand-olive">לא מצאתם את המאכל?</h2>
-            <p className="text-xs text-brand-olive/40 mt-1 mb-6">תוכלו להוסיף אותו ידנית ולעקוב אחריו</p>
-            
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setIsCreateFoodModalOpen(true)}
-              className="flex items-center gap-2 bg-brand-sage text-white px-6 py-3 rounded-lg font-bold shadow-soft transition-all"
-            >
-              <Plus size={18} strokeWidth={2.5} />
-              הוספת מאכל חדש
-            </motion.button>
+            <h2 className="text-lg font-serif font-bold text-brand-olive">
+              {hasActiveFilters ? 'אין מזונות התואמים לסינון הנוכחי' : 'לא מצאתם את המאכל?'}
+            </h2>
+            <p className="text-xs text-brand-olive/50 mt-1 mb-5">
+              {hasActiveFilters
+                ? 'ניתן לאפס את הסינון או להוסיף מאכל מותאם אישית'
+                : 'תוכלו להוסיף אותו ידנית ולעקוב אחריו'}
+            </p>
+
+            <div className="flex flex-wrap justify-center gap-2.5">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="flex items-center gap-2 bg-white border border-brand-sand text-brand-olive px-5 py-2.5 rounded-lg font-bold text-xs shadow-soft hover:bg-brand-cream transition-all"
+                >
+                  <RotateCcw size={15} />
+                  איפוס סינון
+                </button>
+              )}
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setIsCreateFoodModalOpen(true)}
+                className="flex items-center gap-2 bg-brand-sage text-white px-5 py-2.5 rounded-lg font-bold text-xs shadow-soft transition-all"
+              >
+                <Plus size={16} strokeWidth={2.5} />
+                הוספת מאכל חדש
+              </motion.button>
+            </div>
           </div>
         )}
       </div>
-      
+
       {/* Quick Add Button */}
       {filteredFoods.length > 0 && (
         <div className="flex justify-center mt-2 mb-20 lg:mb-4">
-          <button 
+          <button
+            type="button"
             onClick={() => setIsCreateFoodModalOpen(true)}
             className="flex items-center gap-2 text-brand-sage font-bold py-2.5 px-5 rounded-lg border-2 border-dashed border-brand-sage/20 hover:border-brand-sage/40 hover:bg-brand-sage/5 transition-all text-xs"
           >

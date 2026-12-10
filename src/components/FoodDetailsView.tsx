@@ -1,0 +1,148 @@
+import React from 'react';
+import { AlertCircle, Plus } from 'lucide-react';
+import { FoodItem } from '../types';
+import { getScientificDetails } from '../data/foodDetails';
+
+export const FOOD_STATUS_LABELS: Record<FoodItem['status'], { text: string; bg: string }> = {
+  'נעול': { text: 'טרם נוסה', bg: 'bg-brand-sand/50 text-brand-olive/60 border border-brand-sand' },
+  'בתהליך': { text: 'בתהליך חשיפה', bg: 'bg-brand-cream text-brand-sage border border-brand-sand shadow-soft' },
+  'הושלם': { text: 'הושלם (בטוח לשימוש)', bg: 'bg-brand-on-primary-container text-brand-sage border border-brand-sage/20 shadow-soft' },
+  'רגישות/תגובה': { text: 'רגישות / להימנע', bg: 'bg-red-50 text-red-700 border border-red-200 shadow-soft' },
+};
+
+interface FoodDetailsViewProps {
+  food: FoodItem;
+  onLogClick: () => void;
+}
+
+export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogClick }) => {
+  const scientific = getScientificDetails(food);
+  const statusLabel = FOOD_STATUS_LABELS[food.status] || { text: food.status, bg: 'bg-brand-sand text-brand-olive' };
+
+  return (
+    <div className="flex flex-col gap-4 text-right animate-in fade-in duration-200">
+      {/* Hero Image */}
+      <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl border border-brand-sand/65 shadow-soft shrink-0">
+        {food.image ? (
+          <img src={food.image} alt={food.name} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full bg-brand-cream flex items-center justify-center text-7xl select-none">
+            {food.icon}
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+        <div className="absolute bottom-3 right-4 flex items-center gap-2">
+          {food.recommendedPhase && (
+            <span className="px-2.5 py-0.5 rounded-lg bg-brand-cream text-brand-sage font-bold text-[10px] border border-brand-sand shadow-soft">
+              שלב {food.recommendedPhase}
+            </span>
+          )}
+          {food.isAllergen && (
+            <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-[10px] border border-amber-300 shadow-soft">
+              אלרגן
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Primary Quick CTA right below hero when untried */}
+      {food.attempts.length === 0 && (
+        <button
+          type="button"
+          onClick={onLogClick}
+          className="w-full py-3 bg-brand-sage text-white rounded-xl font-bold text-xs shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+        >
+          <Plus size={16} strokeWidth={2.5} />
+          דיווח טעימה ראשונה של {food.name}
+        </button>
+      )}
+
+      {/* Title & Description */}
+      <div className="bg-white p-5 rounded-xl border border-brand-sand/40 shadow-soft flex flex-col gap-2">
+        <div className="flex justify-between items-center gap-2">
+          <h1 className="font-serif text-lg font-bold text-brand-olive">{food.name}</h1>
+          <span className={`px-2.5 py-0.5 rounded-lg font-bold text-[10px] shrink-0 ${statusLabel.bg}`}>
+            {statusLabel.text}
+          </span>
+        </div>
+        <p className="text-xs text-brand-olive/75 font-semibold leading-relaxed">
+          {scientific.description}
+        </p>
+        {food.servingSuggestion && (
+          <div className="mt-1 pt-2.5 border-t border-brand-sand/40 text-xs text-brand-sage font-bold leading-relaxed">
+            🥄 הגשה מהירה: <span className="text-brand-olive/75 font-semibold">{food.servingSuggestion}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Nutritional Highlights */}
+      <div>
+        <h3 className="font-serif text-xs font-bold text-brand-olive/50 mb-2 mr-1">דגשים תזונתיים</h3>
+        <div className="grid grid-cols-3 gap-2.5">
+          {scientific.highlights.map((h, i) => (
+            <div key={i} className="bg-white border border-brand-sand/55 p-3 rounded-xl flex flex-col items-center justify-center text-center shadow-soft">
+              <span className="text-[10px] font-bold text-brand-olive/50 mb-1 leading-none">{h.label}</span>
+              <span className="font-serif text-sm font-extrabold text-brand-sage leading-tight">{h.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Age-Based Preparation Guide */}
+      <div className="flex flex-col gap-2.5">
+        <h3 className="font-serif text-xs font-bold text-brand-olive/50 mb-0.5 mr-1">מדריך הכנה והגשה בטוחה לפי גיל</h3>
+
+        {[
+          { badge: '6ח׳', title: 'גיל 6 חודשים (חשיפה ראשונית)', body: scientific.preparation.age6m },
+          { badge: '9ח׳', title: 'גיל 9 חודשים (התקדמות במרקמים)', body: scientific.preparation.age9m },
+          { badge: '12+', title: 'גיל 12 חודשים ומעלה (פעוטות)', body: scientific.preparation.age12m },
+        ].map((step) => (
+          <div key={step.badge} className="p-3.5 rounded-xl bg-white border border-brand-sand/50 shadow-soft flex gap-3 items-start text-right">
+            <div className="w-10 h-10 rounded-full bg-brand-cream border border-brand-sand flex items-center justify-center shrink-0 text-brand-sage font-extrabold text-[11px] shadow-soft">
+              {step.badge}
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <h4 className="text-xs font-bold text-brand-sage">{step.title}</h4>
+              <p className="text-[11px] text-brand-olive/70 mt-1 font-semibold leading-relaxed">{step.body}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Safety & Allergies Card */}
+      <div
+        className={`p-4 rounded-xl border flex flex-col gap-2 shadow-soft ${
+          food.isAllergen ? 'bg-red-50/45 border-red-200' : 'bg-brand-cream/35 border-brand-sand'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <AlertCircle className={food.isAllergen ? 'text-red-600' : 'text-brand-sage'} size={17} />
+          <h4 className={`font-serif text-xs font-bold ${food.isAllergen ? 'text-red-800' : 'text-brand-sage'}`}>
+            דגשי בטיחות ואלרגיות
+          </h4>
+        </div>
+        <p className="text-[11px] text-brand-olive/80 font-semibold leading-relaxed">
+          {scientific.safety.overview}
+        </p>
+        <div className="flex flex-col gap-1.5 mt-1 border-t border-brand-sand/40 pt-2">
+          {scientific.safety.tips.map((tip, idx) => (
+            <div key={idx} className="flex items-start gap-1.5 text-[11px] text-brand-olive/75 font-semibold leading-relaxed">
+              <span className="text-brand-sage mt-0.5">•</span>
+              <span>{tip}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Bottom Log Button */}
+      <button
+        type="button"
+        onClick={onLogClick}
+        className="w-full py-3.5 bg-brand-sage text-white rounded-xl font-bold text-xs shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+      >
+        <Plus size={16} strokeWidth={2.5} />
+        דיווח טעימה של {food.name}
+      </button>
+    </div>
+  );
+};

@@ -1,0 +1,371 @@
+import { Amount, Attempt, Category, FoodItem, Preparation, Profile, Reaction, Status } from '../types';
+
+const VALID_CATEGORIES: readonly Category[] = ['ירקות', 'פירות', 'חלבונים', 'אלרגנים', 'דגנים', 'תיבול'];
+const VALID_AMOUNTS: readonly Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
+const VALID_REACTIONS: readonly Reaction[] = ['אהב/ה', 'ניטרלי', 'סירב/ה', 'תגובה אלרגית'];
+const VALID_PREPARATIONS: readonly Preparation[] = ['מאודה', 'מבושל', 'טחון', 'מעוך', 'חי', 'אחר'];
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const SAFE_DATA_IMAGE_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB raw input before compression
+const MAX_IMPORT_JSON_CHARS = 8 * 1024 * 1024; // 8 MB max backup file
+const MAX_DATA_URL_CHARS = 450_000; // ~330 KB decoded
+
+export const calculateFoodStatusSafe = (attempts: Attempt[]): Status => {
+  if (attempts.length === 0) return 'נעול';
+  if (attempts.some(a => a.reaction === 'תגובה אלרגית')) return 'רגישות/תגובה';
+  const hasRefusal = attempts.some(a => a.reaction === 'סירב/ה');
+  const requiredAttempts = hasRefusal ? 4 : 3;
+  if (attempts.length >= requiredAttempts) return 'הושלם';
+  return 'בתהליך';
+};
+
+export const generateId = (prefix = ''): string => {
+  const raw =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return prefix ? `${prefix}${raw}` : raw;
+};
+
+export const escapeHtml = (value: unknown): string => {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};
+
+/** Neutralizes Excel/CSV Formula Injection (=, +, -, @, tab, CR). */
+export const sanitizeSpreadsheetCell = (value: unknown): string => {
+  const str = String(value ?? '').replace(/\0/g, '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+};
+
+/** Strips forbidden Excel worksheet characters (/ \ ? * [ ] :) and limits to 31 chars. */
+export const sanitizeSheetName = (name: string, fallback = 'טעימות'): string => {
+  const cleaned = String(name ?? '')
+    .replace(/[\\/?*[\]:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 31)
+    .trim();
+  return cleaned || fallback;
+};
+
+export const sanitizeFilename = (name: string, fallback = 'teimali'): string => {
+  const cleaned = String(name ?? '')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, '_')
+    .slice(0, 60)
+    .replace(/^_+|_+$/g, '');
+  return cleaned || fallback;
+};
+
+export const isSafeImageDataUrl = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false;
+  if (value.length > MAX_DATA_URL_CHARS) return false;
+  return SAFE_DATA_IMAGE_REGEX.test(value);
+};
+
+export const validateImageFile = (file: File): { valid: boolean; error?: string } => {
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(file.type.toLowerCase())) {
+    return { valid: false, error: 'ניתן להעלות תמונות בפורמט JPG, PNG או WebP בלבד.' };
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return { valid: false, error: 'התמונה גדולה מדי (מקסימום 15MB).' };
+  }
+  return { valid: true };
+};
+
+export const compressImage = (file: File, maxDim = 256, quality = 0.78): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      reject(new Error(check.error || 'קובץ תמונה אינו תקין'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        if (width > height) {
+          if (width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          }
+        } else if (height > maxDim) {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context not available'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        if (!isSafeImageDataUrl(dataUrl)) {
+          reject(new Error('התמונה שנוצרה גדולה מדי לשמירה מקומית'));
+          return;
+        }
+        resolve(dataUrl);
+      };
+      img.onerror = () => reject(new Error('לא ניתן לקרוא את קובץ התמונה'));
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = () => reject(new Error('שגיאה בקריאת הקובץ'));
+    reader.readAsDataURL(file);
+  });
+};
+
+export const encodeUtf8Base64 = (text: string): string => {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+};
+
+export const decodeUtf8Base64 = (base64: string): string => {
+  const binary = atob(base64.trim());
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+};
+
+export const openSafeExternalUrl = (url: string): void => {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return;
+    }
+    window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+  } catch {
+    // Ignore invalid URL
+  }
+};
+
+const safeJsonParse = (jsonText: string): unknown => {
+  if (jsonText.length > MAX_IMPORT_JSON_CHARS) {
+    throw new Error('File too large');
+  }
+  return JSON.parse(jsonText, (key, value) => {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      return undefined;
+    }
+    return value;
+  });
+};
+
+const sanitizeAttempt = (raw: unknown): Attempt | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+
+  const rawDate = typeof obj.date === 'string' ? obj.date.slice(0, 10) : '';
+  if (!ISO_DATE_REGEX.test(rawDate)) return null;
+
+  const amount = VALID_AMOUNTS.includes(obj.amount as Amount) ? (obj.amount as Amount) : 'טעימה';
+  const reaction = VALID_REACTIONS.includes(obj.reaction as Reaction) ? (obj.reaction as Reaction) : 'ניטרלי';
+  const preparation = VALID_PREPARATIONS.includes(obj.preparation as Preparation)
+    ? (obj.preparation as Preparation)
+    : undefined;
+  const notes = typeof obj.notes === 'string' ? obj.notes.slice(0, 2000) : undefined;
+  const photo = isSafeImageDataUrl(obj.photo) ? obj.photo : undefined;
+  const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.slice(0, 80) : generateId('att-');
+
+  return {
+    id,
+    date: rawDate,
+    amount,
+    reaction,
+    ...(preparation ? { preparation } : {}),
+    ...(notes ? { notes } : {}),
+    ...(photo ? { photo } : {}),
+  };
+};
+
+const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodItem[] => {
+  const inputList = Array.isArray(rawFoods) ? rawFoods : [];
+  const rawById = new Map<string, Record<string, unknown>>();
+  for (const item of inputList) {
+    if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'string') {
+      rawById.set((item as Record<string, unknown>).id as string, item as Record<string, unknown>);
+    }
+  }
+
+  const initialIdSet = new Set(initialFoods.map(f => f.id));
+
+  const mergedInitial: FoodItem[] = initialFoods.map((initialFood) => {
+    const existing = rawById.get(initialFood.id);
+    if (!existing) return { ...initialFood, attempts: [] };
+
+    const attempts = Array.isArray(existing.attempts)
+      ? existing.attempts
+          .map(sanitizeAttempt)
+          .filter((a): a is Attempt => a !== null)
+          .sort((a, b) => b.date.localeCompare(a.date))
+      : [];
+
+    const status = calculateFoodStatusSafe(attempts);
+    const allergenWarningAcknowledged = Boolean(existing.allergenWarningAcknowledged);
+
+    return {
+      ...initialFood,
+      attempts,
+      status,
+      allergenWarningAcknowledged,
+    };
+  });
+
+  const customFoods: FoodItem[] = [];
+  for (const item of inputList) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+    if (!id || initialIdSet.has(id)) continue;
+
+    const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 80) : '';
+    if (!name) continue;
+
+    const category = VALID_CATEGORIES.includes(obj.category as Category) ? (obj.category as Category) : 'ירקות';
+    const icon = typeof obj.icon === 'string' && obj.icon.trim() ? obj.icon.trim().slice(0, 8) : '🍽️';
+    const isAllergen = typeof obj.isAllergen === 'boolean' ? obj.isAllergen : category === 'אלרגנים';
+    const recommendedPhase =
+      obj.recommendedPhase === 1 || obj.recommendedPhase === 2 || obj.recommendedPhase === 3
+        ? obj.recommendedPhase
+        : 1;
+    const servingSuggestion =
+      typeof obj.servingSuggestion === 'string' ? obj.servingSuggestion.trim().slice(0, 500) : undefined;
+    const image = isSafeImageDataUrl(obj.image) ? obj.image : undefined;
+    const attempts = Array.isArray(obj.attempts)
+      ? obj.attempts
+          .map(sanitizeAttempt)
+          .filter((a): a is Attempt => a !== null)
+          .sort((a, b) => b.date.localeCompare(a.date))
+      : [];
+
+    customFoods.push({
+      id: id.startsWith('custom-') ? id.slice(0, 80) : `custom-${id.slice(0, 60)}`,
+      name,
+      icon,
+      category,
+      isAllergen,
+      recommendedPhase,
+      ...(servingSuggestion ? { servingSuggestion } : {}),
+      ...(image ? { image } : {}),
+      attempts,
+      status: calculateFoodStatusSafe(attempts),
+      allergenWarningAcknowledged: Boolean(obj.allergenWarningAcknowledged),
+    });
+  }
+
+  return [...mergedInitial, ...customFoods];
+};
+
+export const sanitizeImportedProfile = (
+  raw: unknown,
+  initialFoods: FoodItem[]
+): Omit<Profile, 'id'> & { id?: string } | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 60) : '';
+  if (!name || !Array.isArray(obj.foods)) return null;
+
+  const birthDate =
+    typeof obj.birthDate === 'string' && ISO_DATE_REGEX.test(obj.birthDate) ? obj.birthDate : undefined;
+  const avatar = isSafeImageDataUrl(obj.avatar) ? obj.avatar : undefined;
+  const reminderEnabled = typeof obj.reminderEnabled === 'boolean' ? obj.reminderEnabled : undefined;
+  const reminderTime =
+    typeof obj.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(obj.reminderTime)
+      ? obj.reminderTime
+      : undefined;
+  const reminderType =
+    obj.reminderType === 'both' || obj.reminderType === 'tastes' || obj.reminderType === 'log'
+      ? obj.reminderType
+      : undefined;
+
+  return {
+    ...(typeof obj.id === 'string' && obj.id.trim() ? { id: obj.id.trim().slice(0, 80) } : {}),
+    name,
+    ...(birthDate ? { birthDate } : {}),
+    ...(avatar ? { avatar } : {}),
+    ...(reminderEnabled !== undefined ? { reminderEnabled } : {}),
+    ...(reminderTime ? { reminderTime } : {}),
+    ...(reminderType ? { reminderType } : {}),
+    foods: sanitizeFoodsList(obj.foods, initialFoods),
+  };
+};
+
+export const parseAndSanitizeBackup = (
+  jsonText: string,
+  initialFoods: FoodItem[]
+): { profiles: Profile[]; activeProfileId: string } | null => {
+  try {
+    const parsed = safeJsonParse(jsonText);
+    let rawProfiles: unknown[] = [];
+    let importedActiveId = '';
+
+    if (Array.isArray(parsed)) {
+      rawProfiles = parsed;
+    } else if (parsed && typeof parsed === 'object') {
+      const container = parsed as Record<string, unknown>;
+      if (Array.isArray(container.profiles)) {
+        rawProfiles = container.profiles;
+        if (typeof container.activeProfileId === 'string') {
+          importedActiveId = container.activeProfileId;
+        }
+      }
+    }
+
+    if (rawProfiles.length === 0 || rawProfiles.length > 20) return null;
+
+    const profiles: Profile[] = [];
+    const usedIds = new Set<string>();
+
+    for (const rawProfile of rawProfiles) {
+      const sanitized = sanitizeImportedProfile(rawProfile, initialFoods);
+      if (!sanitized) return null;
+      let id = sanitized.id || generateId('profile-');
+      if (usedIds.has(id)) id = generateId('profile-');
+      usedIds.add(id);
+      profiles.push({ ...sanitized, id });
+    }
+
+    const activeProfileId = profiles.some(p => p.id === importedActiveId)
+      ? importedActiveId
+      : profiles[0].id;
+
+    return { profiles, activeProfileId };
+  } catch {
+    return null;
+  }
+};
+
+export const parseAndSanitizeSyncPayload = (
+  base64Code: string,
+  initialFoods: FoodItem[]
+): (Omit<Profile, 'id'> & { id?: string }) | null => {
+  try {
+    const decoded = decodeUtf8Base64(base64Code);
+    const parsed = safeJsonParse(decoded);
+    return sanitizeImportedProfile(parsed, initialFoods);
+  } catch {
+    return null;
+  }
+};

@@ -5,25 +5,51 @@ import { Category } from './types';
 import { FoodModal } from './components/FoodModal';
 import { GuidelinesModal } from './components/GuidelinesModal';
 import { CreateFoodModal } from './components/CreateFoodModal';
+import { OnboardingModal } from './components/OnboardingModal';
 import { CalendarView } from './components/CalendarView';
+import { DiaryTrendsCard } from './components/DiaryTrendsCard';
 import { HomeView } from './components/HomeView';
 import { FoodsView } from './components/FoodsView';
 import { SettingsView } from './components/SettingsView';
-import { isSameDay, parseISO } from 'date-fns';
-import { getBabyAge } from './utils/babyUtils';
-import { Search, X, Home, Utensils, Calendar as CalendarIcon, Settings, ChevronLeft, Plus, ListFilter } from 'lucide-react';
+import { isSameDay } from 'date-fns';
+import { formatLocalDateHe, getBabyAge, parseLocalDate } from './utils/babyUtils';
+import { checkAndTriggerDailyReminder } from './utils/reminderUtils';
+import { Search, X, Home, Utensils, Calendar as CalendarIcon, Settings, ChevronLeft, Plus, ListFilter, AlertTriangle } from 'lucide-react';
 
 type ViewTab = 'home' | 'foods' | 'calendar' | 'settings';
 
+const CATEGORY_ICONS: Record<Category, string> = {
+  'ירקות': '🥦',
+  'פירות': '🍎',
+  'חלבונים': '🍗',
+  'אלרגנים': '🥜',
+  'דגנים': '🌾',
+  'תיבול': '🌿',
+};
+
+const ONBOARDING_STORAGE_KEY = 'teimaliOnboardingCompleted';
+
 const Dashboard = () => {
-  const { foods, activeProfile } = useFoodContext();
+  const { foods, activeProfile, updateActiveProfile, storageError, clearStorageError } = useFoodContext();
   const [activeTab, setActiveTab] = useState<ViewTab>('home');
   const [selectedCategory, setSelectedCategory] = useState<Category | 'הכל' | 'רגישויות'>('הכל');
+  const [selectedStage, setSelectedStage] = useState<'all' | 1 | 2 | 3>('all');
   const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
-  
+
+  // Show welcoming onboarding only for brand-new users (no birthDate, no logged attempts, not already dismissed)
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
+    try {
+      if (localStorage.getItem(ONBOARDING_STORAGE_KEY) === 'true') return false;
+    } catch {
+      return false;
+    }
+    const hasAnyAttempts = foods.some(f => f.attempts.length > 0);
+    return !activeProfile?.birthDate && !hasAnyAttempts;
+  });
+
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
     if (typeof window !== 'undefined') {
-      return window.innerWidth < 768 ? 'list' : 'grid';
+      return window.innerWidth < 768 ? 'grid' : 'grid';
     }
     return 'grid';
   });
@@ -31,7 +57,9 @@ const Dashboard = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
   const [isCreateFoodModalOpen, setIsCreateFoodModalOpen] = useState(false);
-  const [sortOrder, setSortOrder] = useState<'recommended' | 'name-asc' | 'name-desc' | 'status-tried' | 'status-untried' | 'completed'>('recommended');
+  const [sortOrder, setSortOrder] = useState<
+    'recommended' | 'name-asc' | 'name-desc' | 'status-tried' | 'status-untried' | 'completed'
+  >('recommended');
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
   const [diarySortOrder, setDiarySortOrder] = useState<'desc' | 'asc'>('desc');
   const [isDiarySortMenuOpen, setIsDiarySortMenuOpen] = useState(false);
@@ -40,7 +68,27 @@ const Dashboard = () => {
   const [progressListType, setProgressListType] = useState<'הושלם' | 'בתהליך' | null>(null);
   const [progressListCategory, setProgressListCategory] = useState<Category | null>(null);
 
-  const isAnyModalOpen = !!selectedFoodId || isGuidelinesOpen || isCreateFoodModalOpen || !!progressListType;
+  const isAnyModalOpen =
+    !!selectedFoodId || isGuidelinesOpen || isCreateFoodModalOpen || !!progressListType || showOnboarding;
+
+  const completeOnboarding = (name: string, birthDate?: string) => {
+    updateActiveProfile({ name, ...(birthDate ? { birthDate } : {}) });
+    try {
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    } catch {
+      // Ignore
+    }
+    setShowOnboarding(false);
+  };
+
+  const skipOnboarding = () => {
+    try {
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
+    } catch {
+      // Ignore
+    }
+    setShowOnboarding(false);
+  };
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -57,34 +105,70 @@ const Dashboard = () => {
     };
   }, [isAnyModalOpen]);
 
+  // Active PWA runtime reminder checker (fires local notification when reminder time arrives)
+  useEffect(() => {
+    if (!activeProfile?.reminderEnabled || !activeProfile?.reminderTime) return;
+    const runCheck = () => {
+      checkAndTriggerDailyReminder(
+        activeProfile.id,
+        activeProfile.name,
+        activeProfile.reminderEnabled,
+        activeProfile.reminderTime,
+        activeProfile.reminderType
+      );
+    };
+    runCheck();
+    const interval = setInterval(runCheck, 60_000);
+    return () => clearInterval(interval);
+  }, [
+    activeProfile?.id,
+    activeProfile?.name,
+    activeProfile?.reminderEnabled,
+    activeProfile?.reminderTime,
+    activeProfile?.reminderType,
+  ]);
+
   const selectedFood = selectedFoodId ? foods.find(f => f.id === selectedFoodId) || null : null;
 
-  // Get all history items for calendar view
-  let allAttempts = foods.flatMap(food => 
-    food.attempts.map(attempt => ({ ...attempt, foodName: food.name, foodIcon: food.icon, foodId: food.id }))
+  // Unfiltered attempts for calendar dots (so date-range filter never erases calendar dots!)
+  const allUnfilteredAttempts = foods.flatMap(food =>
+    food.attempts.map(attempt => ({
+      ...attempt,
+      foodName: food.name,
+      foodIcon: food.icon,
+      foodImage: food.image,
+      foodId: food.id,
+    }))
   );
 
-  // Apply diary filters
+  // Filtered attempts for diary list
+  let filteredAttempts = [...allUnfilteredAttempts];
+
   if (diarySearchQuery.trim()) {
-    allAttempts = allAttempts.filter(a => 
-      a.foodName.includes(diarySearchQuery.trim()) || 
-      a.reaction.includes(diarySearchQuery.trim()) ||
-      a.amount.includes(diarySearchQuery.trim())
+    const q = diarySearchQuery.trim().toLowerCase();
+    filteredAttempts = filteredAttempts.filter(
+      a =>
+        a.foodName.toLowerCase().includes(q) ||
+        a.reaction.toLowerCase().includes(q) ||
+        a.amount.toLowerCase().includes(q) ||
+        (a.notes && a.notes.toLowerCase().includes(q))
     );
   }
 
   if (diaryDateRange !== 'all') {
     const now = new Date();
-    allAttempts = allAttempts.filter(a => {
-      const date = new Date(a.date);
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    filteredAttempts = filteredAttempts.filter(a => {
+      const date = parseLocalDate(a.date);
+      if (!date) return false;
       if (diaryDateRange === '7days') {
-        const sevenDaysAgo = new Date();
-        sevenDaysAgo.setDate(now.getDate() - 7);
+        const sevenDaysAgo = new Date(todayStart);
+        sevenDaysAgo.setDate(todayStart.getDate() - 7);
         return date >= sevenDaysAgo;
       }
       if (diaryDateRange === '30days') {
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(now.getDate() - 30);
+        const thirtyDaysAgo = new Date(todayStart);
+        thirtyDaysAgo.setDate(todayStart.getDate() - 30);
         return date >= thirtyDaysAgo;
       }
       if (diaryDateRange === 'month') {
@@ -94,83 +178,107 @@ const Dashboard = () => {
     });
   }
 
-  allAttempts = allAttempts.sort((a, b) => {
-    const dateA = new Date(a.date).getTime();
-    const dateB = new Date(b.date).getTime();
-    return diarySortOrder === 'desc' ? dateB - dateA : dateA - dateB;
-  });
+  if (selectedCalendarDate) {
+    filteredAttempts = filteredAttempts.filter(a => {
+      const d = parseLocalDate(a.date);
+      return d ? isSameDay(d, selectedCalendarDate) : false;
+    });
+  }
 
-  const tabs: ViewTab[] = ['home', 'foods', 'calendar', 'settings'];
+  filteredAttempts.sort((a, b) =>
+    diarySortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)
+  );
 
-  const handleDragEnd = (event: any, info: any) => {
-    const swipeThreshold = 50;
-    const currentIndex = tabs.indexOf(activeTab);
-    
-    if (info.offset.x > swipeThreshold && currentIndex < tabs.length - 1) {
-      setActiveTab(tabs[currentIndex + 1]);
-    } else if (info.offset.x < -swipeThreshold && currentIndex > 0) {
-      setActiveTab(tabs[currentIndex - 1]);
-    }
-  };
+  const hasDiaryFilter = diarySearchQuery.trim().length > 0 || diaryDateRange !== 'all' || !!selectedCalendarDate;
+
+  const progressModalFoods = progressListType
+    ? foods.filter(f => {
+        if (f.status !== progressListType) return false;
+        if (!progressListCategory) return true;
+        if (progressListCategory === 'אלרגנים') return f.isAllergen || f.category === 'אלרגנים';
+        return f.category === progressListCategory;
+      })
+    : [];
 
   return (
     <div className="min-h-screen bg-brand-cream font-sans pb-32 text-brand-olive antialiased overflow-x-hidden" dir="rtl">
-      {/* Dynamic Header based on tab */}
-      <header className="max-w-5xl mx-auto pt-8 px-6 mb-6">
+      {/* Storage Quota Warning Banner */}
+      {storageError && (
+        <div className="bg-red-600 text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={15} className="shrink-0" />
+            <span>{storageError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={clearStorageError}
+            aria-label="סגירת התראה"
+            className="p-1 hover:bg-white/20 rounded"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Dynamic Header */}
+      <header className="max-w-5xl mx-auto pt-7 px-5 mb-5">
         <div className="flex items-center justify-between">
           <div className="flex flex-col">
-             <h2 className="text-2xl font-serif font-bold text-brand-sage tracking-tight">
-               {activeTab === 'home' && `היי, ${activeProfile?.name || 'אריאל'}`}
-               {activeTab === 'foods' && 'ספריית מזונות'}
-               {activeTab === 'calendar' && 'היסטוריית טעימות'}
-               {activeTab === 'settings' && 'הגדרות ופרופיל'}
-             </h2>
-             <p className="text-brand-olive/50 text-[10px] font-bold uppercase tracking-wider mt-0.5">
-               {activeTab === 'home' && (getBabyAge(activeProfile?.birthDate) ? `${getBabyAge(activeProfile.birthDate)} • בואו נראה מה חדש` : 'בואו נראה מה חדש היום')}
-               {activeTab === 'foods' && `מתוך ${foods.length} מזונות במאגר`}
-               {activeTab === 'calendar' && `${allAttempts.length} טעימות בוצעו`}
-               {activeTab === 'settings' && 'ניהול חשבון ודגשים'}
-             </p>
+            <div className="flex items-center gap-2">
+              <img src="/pwa-192x192.png" alt="טעימלי" className="w-7 h-7 rounded-lg shadow-soft border border-brand-sand/50" />
+              <span className="text-[11px] font-extrabold text-brand-sage tracking-wide">טעימלי</span>
+            </div>
+            <h2 className="text-2xl font-serif font-bold text-brand-sage tracking-tight mt-1">
+              {activeTab === 'home' && `היי, ${activeProfile?.name || 'אריאל'}`}
+              {activeTab === 'foods' && 'ספריית מזונות'}
+              {activeTab === 'calendar' && 'היסטוריית טעימות'}
+              {activeTab === 'settings' && 'הגדרות ופרופיל'}
+            </h2>
+            <p className="text-brand-olive/50 text-[11px] font-bold mt-0.5">
+              {activeTab === 'home' &&
+                (getBabyAge(activeProfile?.birthDate)
+                  ? `${getBabyAge(activeProfile.birthDate)} • בואו נראה מה חדש`
+                  : 'בואו נראה מה חדש היום')}
+              {activeTab === 'foods' && `מתוך ${foods.length} מזונות במאגר`}
+              {activeTab === 'calendar' && `${allUnfilteredAttempts.length} טעימות תועדו בסה"כ`}
+              {activeTab === 'settings' && 'ניהול פרופיל, דוחות וגיבוי'}
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {activeTab === 'foods' && (
               <motion.button
+                type="button"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setIsCreateFoodModalOpen(true)}
                 className="w-10 h-10 bg-brand-sage text-white rounded-lg flex items-center justify-center relative cursor-pointer shadow-soft border border-brand-sage transition-all"
                 title="הוספת מאכל חדש"
+                aria-label="הוספת מאכל חדש"
               >
                 <Plus size={18} strokeWidth={2.5} />
               </motion.button>
             )}
-            
-            <motion.div 
+
+            <motion.button
+              type="button"
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
+              aria-label="מעבר להגדרות פרופיל"
               className="w-10 h-10 bg-white rounded-lg flex items-center justify-center relative cursor-pointer overflow-hidden border border-brand-sand/50 shadow-soft"
               onClick={() => setActiveTab('settings')}
             >
               {activeProfile?.avatar ? (
-                <img src={activeProfile.avatar} alt="Profile" className="w-full h-full object-cover" />
+                <img src={activeProfile.avatar} alt={activeProfile.name} className="w-full h-full object-cover" />
               ) : (
                 <span className="text-xl">👶</span>
               )}
-            </motion.div>
+            </motion.button>
           </div>
         </div>
       </header>
 
-      <motion.main 
-        key={activeTab}
-        drag={isAnyModalOpen ? false : "x"}
-        dragListener={!isAnyModalOpen}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.1}
-        onDragEnd={handleDragEnd}
-        className={`max-w-5xl mx-auto px-4 pb-4 touch-pan-y ${isAnyModalOpen ? 'pointer-events-none' : ''}`}
-      >
+      <main className={`max-w-5xl mx-auto px-4 pb-4 ${isAnyModalOpen ? 'pointer-events-none' : ''}`}>
         {/* HOME VIEW */}
         {activeTab === 'home' && (
           <HomeView
@@ -179,6 +287,7 @@ const Dashboard = () => {
             setProgressListType={setProgressListType}
             setProgressListCategory={setProgressListCategory}
             setSelectedFoodId={setSelectedFoodId}
+            setIsGuidelinesOpen={setIsGuidelinesOpen}
           />
         )}
 
@@ -193,31 +302,46 @@ const Dashboard = () => {
             setViewMode={setViewMode}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
+            selectedStage={selectedStage}
+            setSelectedStage={setSelectedStage}
             setSelectedFoodId={setSelectedFoodId}
             setIsCreateFoodModalOpen={setIsCreateFoodModalOpen}
+            setIsGuidelinesOpen={setIsGuidelinesOpen}
           />
         )}
 
         {/* CALENDAR VIEW */}
         {activeTab === 'calendar' && (
           <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <CalendarView 
-              attempts={allAttempts} 
-              selectedDate={selectedCalendarDate} 
-              onDateSelect={setSelectedCalendarDate} 
+            <CalendarView
+              attempts={allUnfilteredAttempts}
+              selectedDate={selectedCalendarDate}
+              onDateSelect={setSelectedCalendarDate}
             />
 
+            <DiaryTrendsCard onSelectFood={(id) => setSelectedFoodId(id)} />
+
             {/* Search & Filter for Diary */}
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3.5">
               <div className="relative">
                 <Search size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-brand-olive/40" />
                 <input
                   type="text"
-                  placeholder="חיפוש ביומן (שם מאכל, תגובה...)"
+                  placeholder="חיפוש ביומן (שם מאכל, תגובה, הערות...)"
                   value={diarySearchQuery}
                   onChange={(e) => setDiarySearchQuery(e.target.value)}
-                  className="w-full bg-white border border-brand-sand rounded-lg pr-10 pl-4 py-3 text-sm font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage/30 outline-none transition-all placeholder:text-slate-300"
+                  className="w-full bg-white border border-brand-sand rounded-lg pr-10 pl-9 py-2.5 text-sm font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage/30 outline-none transition-all placeholder:text-brand-olive/30"
                 />
+                {diarySearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setDiarySearchQuery('')}
+                    aria-label="ניקוי חיפוש ביומן"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-brand-olive/40 hover:text-brand-olive"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
               <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
                 {[
@@ -228,11 +352,12 @@ const Dashboard = () => {
                 ].map((range) => (
                   <button
                     key={range.id}
-                    onClick={() => setDiaryDateRange(range.id as any)}
-                    className={`whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition-all border uppercase tracking-wider ${
-                      diaryDateRange === range.id 
-                        ? 'bg-brand-sage text-white border-brand-sage shadow-soft' 
-                        : 'bg-white text-brand-olive/50 border-brand-sand/40 hover:bg-brand-cream'
+                    type="button"
+                    onClick={() => setDiaryDateRange(range.id as 'all' | '7days' | '30days' | 'month')}
+                    className={`whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition-all border ${
+                      diaryDateRange === range.id
+                        ? 'bg-brand-sage text-white border-brand-sage shadow-soft'
+                        : 'bg-white text-brand-olive/60 border-brand-sand/50 hover:bg-brand-cream'
                     }`}
                   >
                     {range.label}
@@ -241,19 +366,31 @@ const Dashboard = () => {
               </div>
             </div>
 
-            {allAttempts.length > 0 ? (
-              <div className="flex flex-col gap-4">
-                <div className="flex justify-between items-center px-2">
-                  <div className="flex items-center gap-3">
-                    <h4 className="text-xs font-bold text-brand-olive/40">
-                      {selectedCalendarDate 
+            {allUnfilteredAttempts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="w-16 h-16 bg-white border border-brand-sand/50 rounded-xl flex items-center justify-center mb-4 shadow-soft">
+                  <CalendarIcon size={24} strokeWidth={1.5} className="text-brand-olive/30" />
+                </div>
+                <h2 className="text-lg font-serif font-bold text-brand-olive">היומן עדיין ריק</h2>
+                <p className="text-xs text-brand-olive/50 mt-1">התחילו להוסיף טעימות כדי לראות אותן כאן</p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3.5">
+                <div className="flex justify-between items-center px-1">
+                  <div className="flex items-center gap-2.5">
+                    <h4 className="text-xs font-bold text-brand-olive/55">
+                      {selectedCalendarDate
                         ? `טעימות מהתאריך ${selectedCalendarDate.toLocaleDateString('he-IL')}`
-                        : 'כל הטעימות האחרונות'}
+                        : `מציג ${filteredAttempts.length} טעימות`}
                     </h4>
                     <div className="relative">
-                      <button 
+                      <button
+                        type="button"
                         onClick={() => setIsDiarySortMenuOpen(!isDiarySortMenuOpen)}
-                        className={`p-1.5 rounded transition-all ${isDiarySortMenuOpen ? 'bg-brand-sage text-white shadow-soft' : 'text-brand-olive/40 hover:bg-brand-cream'}`}
+                        aria-label="מיון יומן"
+                        className={`p-1.5 rounded transition-all ${
+                          isDiarySortMenuOpen ? 'bg-brand-sage text-white shadow-soft' : 'text-brand-olive/50 hover:bg-brand-cream'
+                        }`}
                       >
                         <ListFilter size={16} />
                       </button>
@@ -261,14 +398,18 @@ const Dashboard = () => {
                         {isDiarySortMenuOpen && (
                           <>
                             <div className="fixed inset-0 z-40" onClick={() => setIsDiarySortMenuOpen(false)} />
-                            <motion.div 
+                            <motion.div
                               initial={{ opacity: 0, y: 5, scale: 0.98 }}
                               animate={{ opacity: 1, y: 0, scale: 1 }}
                               exit={{ opacity: 0, y: 5, scale: 0.98 }}
                               className="absolute right-0 top-full mt-2 w-40 bg-white rounded-lg shadow-xl border border-brand-sand z-50 p-1 overflow-hidden"
                             >
                               <button
-                                onClick={() => { setDiarySortOrder('desc'); setIsDiarySortMenuOpen(false); }}
+                                type="button"
+                                onClick={() => {
+                                  setDiarySortOrder('desc');
+                                  setIsDiarySortMenuOpen(false);
+                                }}
                                 className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
                                   diarySortOrder === 'desc' ? 'bg-brand-cream text-brand-sage' : 'text-brand-olive/60 hover:bg-brand-cream'
                                 }`}
@@ -277,7 +418,11 @@ const Dashboard = () => {
                                 {diarySortOrder === 'desc' && <div className="w-1.5 h-1.5 rounded-full bg-brand-sage" />}
                               </button>
                               <button
-                                onClick={() => { setDiarySortOrder('asc'); setIsDiarySortMenuOpen(false); }}
+                                type="button"
+                                onClick={() => {
+                                  setDiarySortOrder('asc');
+                                  setIsDiarySortMenuOpen(false);
+                                }}
                                 className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
                                   diarySortOrder === 'asc' ? 'bg-brand-cream text-brand-sage' : 'text-brand-olive/60 hover:bg-brand-cream'
                                 }`}
@@ -291,77 +436,102 @@ const Dashboard = () => {
                       </AnimatePresence>
                     </div>
                   </div>
-                  {selectedCalendarDate && (
-                    <button 
-                      onClick={() => setSelectedCalendarDate(null)}
-                      className="text-xs font-bold text-brand-sage uppercase tracking-wider bg-brand-cream border border-brand-sand/50 px-2 py-1 rounded-lg"
+                  {hasDiaryFilter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCalendarDate(null);
+                        setDiarySearchQuery('');
+                        setDiaryDateRange('all');
+                      }}
+                      className="text-xs font-bold text-brand-sage bg-brand-cream border border-brand-sand/60 px-2.5 py-1 rounded-lg hover:bg-brand-sand/40 transition-colors"
                     >
-                      ביטול סינון
+                      ניקוי סינון
                     </button>
                   )}
                 </div>
-                
-                {allAttempts
-                  .filter(a => !selectedCalendarDate || isSameDay(parseISO(a.date), selectedCalendarDate))
-                  .map((attempt, idx) => (
-                  <div key={idx} className="bg-white rounded-xl p-4 border border-brand-sand/30 shadow-soft flex items-center gap-4 relative overflow-hidden cursor-pointer active:scale-[0.99] transition-all" onClick={() => setSelectedFoodId(attempt.foodId)}>
-                    <div className="w-12 h-12 bg-brand-cream/50 rounded-lg flex items-center justify-center text-2xl shrink-0">
-                      {attempt.foodIcon}
-                    </div>
-                    <div className="flex flex-col flex-1 min-w-0">
-                      <div className="flex items-center justify-between mb-0.5">
-                        <span className="font-bold text-brand-olive truncate text-sm">{attempt.foodName}</span>
-                        <span className="text-[10px] font-bold text-brand-olive/30">{new Date(attempt.date).toLocaleDateString('he-IL')}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${
-                          attempt.reaction === 'אהב/ה' ? 'bg-brand-on-primary-container text-brand-sage' :
-                          attempt.reaction === 'תגובה אלרגית' ? 'bg-brand-blush/30 text-brand-olive' :
-                          'bg-brand-sand text-brand-olive/50'
-                        }`}>
-                          {attempt.reaction}
-                        </span>
-                        <span className="text-[10px] font-bold text-brand-olive/50">{attempt.amount}</span>
-                        {attempt.photo && (
-                          <>
-                            <span className="text-brand-sand">•</span>
-                            <span className="text-[10px] font-bold text-brand-sage" title="יש תמונה">
-                              📸
-                            </span>
-                          </>
+
+                {filteredAttempts.length > 0 ? (
+                  filteredAttempts.map((attempt) => (
+                    <button
+                      key={attempt.id}
+                      type="button"
+                      onClick={() => setSelectedFoodId(attempt.foodId)}
+                      className="bg-white rounded-xl p-3.5 border border-brand-sand/40 shadow-soft flex items-center gap-3.5 relative overflow-hidden cursor-pointer active:scale-[0.99] transition-all text-right w-full"
+                    >
+                      <div className="w-12 h-12 bg-brand-cream rounded-lg overflow-hidden flex items-center justify-center text-2xl shrink-0 border border-brand-sand/40">
+                        {attempt.foodImage ? (
+                          <img src={attempt.foodImage} alt={attempt.foodName} loading="lazy" className="w-full h-full object-cover" />
+                        ) : (
+                          attempt.foodIcon
                         )}
                       </div>
-                    </div>
-                    <div className={`absolute right-0 top-0 bottom-0 w-1 ${
-                       attempt.reaction === 'אהב/ה' ? 'bg-brand-sage' :
-                       attempt.reaction === 'תגובה אלרגית' ? 'bg-brand-blush' :
-                       'bg-brand-sand'
-                    }`} />
+                      <div className="flex flex-col flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-0.5 gap-2">
+                          <span className="font-bold text-brand-olive truncate text-sm">{attempt.foodName}</span>
+                          <span className="text-[10px] font-bold text-brand-olive/40 shrink-0">
+                            {formatLocalDateHe(attempt.date)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                              attempt.reaction === 'אהב/ה'
+                                ? 'bg-brand-on-primary-container text-brand-sage'
+                                : attempt.reaction === 'תגובה אלרגית'
+                                  ? 'bg-red-100 text-red-700'
+                                  : attempt.reaction === 'סירב/ה'
+                                    ? 'bg-amber-50 text-amber-800'
+                                    : 'bg-brand-sand text-brand-olive/60'
+                            }`}
+                          >
+                            {attempt.reaction}
+                          </span>
+                          <span className="text-[10px] font-bold text-brand-olive/55">{attempt.amount}</span>
+                          {attempt.photo && (
+                            <>
+                              <span className="text-brand-sand">•</span>
+                              <span className="text-[10px] font-bold text-brand-sage" title="יש תמונה">
+                                📸
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div
+                        className={`absolute right-0 top-0 bottom-0 w-1 ${
+                          attempt.reaction === 'אהב/ה'
+                            ? 'bg-brand-sage'
+                            : attempt.reaction === 'תגובה אלרגית'
+                              ? 'bg-red-600'
+                              : attempt.reaction === 'סירב/ה'
+                                ? 'bg-amber-400'
+                                : 'bg-brand-sand'
+                        }`}
+                      />
+                    </button>
+                  ))
+                ) : (
+                  <div className="bg-white rounded-xl border border-brand-sand/50 p-10 flex flex-col items-center text-center gap-2 shadow-soft">
+                    <span className="text-3xl">🔎</span>
+                    <p className="text-sm font-bold text-brand-olive">לא נמצאו טעימות לסינון שבחרתם</p>
+                    <p className="text-xs text-brand-olive/50">נסו לבחור תאריך אחר או לנקות את הסינון</p>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-24 text-gray-300">
-                 <div className="w-16 h-16 bg-white border border-brand-sand/50 rounded-xl flex items-center justify-center mb-4 shadow-soft">
-                    <CalendarIcon size={24} strokeWidth={1.5} className="text-slate-200" />
-                  </div>
-                  <h2 className="text-lg font-serif font-bold text-brand-olive">היומן עדיין ריק</h2>
-                  <p className="text-xs text-brand-olive/40 mt-1">התחילו להוסיף טעימות כדי לראות אותן כאן</p>
+                )}
               </div>
             )}
           </div>
         )}
 
         {/* SETTINGS VIEW */}
-        {activeTab === 'settings' && (
-          <SettingsView
-            setIsGuidelinesOpen={setIsGuidelinesOpen}
-          />
-        )}
-      </motion.main>
+        {activeTab === 'settings' && <SettingsView setIsGuidelinesOpen={setIsGuidelinesOpen} />}
+      </main>
 
-      {/* Modern Bottom Navbar Redesigned to Stitch Light-Mode Brand Style */}
-      <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[85%] max-w-md bg-white/95 backdrop-blur-md border border-brand-sand/60 shadow-[0_8px_30px_rgba(62,62,62,0.08)] rounded-full p-1.5 flex items-center justify-between z-[100]">
+      {/* Bottom Navbar — Visible labels on all tabs for clarity */}
+      <nav
+        aria-label="ניווט ראשי"
+        className="fixed bottom-5 left-1/2 -translate-x-1/2 w-[92%] max-w-md bg-white/95 backdrop-blur-md border border-brand-sand/70 shadow-[0_8px_30px_rgba(62,62,62,0.1)] rounded-full p-1.5 flex items-center justify-between z-[100]"
+      >
         {[
           { id: 'home', icon: Home, label: 'בית' },
           { id: 'foods', icon: Utensils, label: 'מזונות' },
@@ -370,22 +540,21 @@ const Dashboard = () => {
         ].map((tab) => (
           <button
             key={tab.id}
+            type="button"
             onClick={() => setActiveTab(tab.id as ViewTab)}
             className={`flex-1 flex flex-col items-center justify-center py-2 rounded-full transition-all relative group ${
-              activeTab === tab.id ? 'text-brand-sage font-bold' : 'text-brand-olive/40 hover:text-brand-sage'
+              activeTab === tab.id ? 'text-brand-sage font-bold' : 'text-brand-olive/50 hover:text-brand-sage'
             }`}
           >
             <tab.icon size={18} strokeWidth={activeTab === tab.id ? 2.5 : 2} />
-            <span className={`text-[10px] font-bold mt-0.5 transition-all uppercase tracking-wider ${
-              activeTab === tab.id ? 'opacity-100 translate-y-0' : 'opacity-0 scale-50 translate-y-1'
-            }`}>
+            <span className={`text-[10px] mt-0.5 transition-all ${activeTab === tab.id ? 'font-extrabold' : 'font-semibold'}`}>
               {tab.label}
             </span>
             {activeTab === tab.id && (
-              <motion.div 
+              <motion.div
                 layoutId="nav-active"
-                className="absolute inset-0 bg-brand-cream/80 border border-brand-sand/30 -z-10 rounded-full"
-                transition={{ type: "spring", bounce: 0.25, duration: 0.5 }}
+                className="absolute inset-0 bg-brand-cream border border-brand-sand/50 -z-10 rounded-full"
+                transition={{ type: 'spring', bounce: 0.2, duration: 0.45 }}
               />
             )}
           </button>
@@ -393,34 +562,33 @@ const Dashboard = () => {
       </nav>
 
       <AnimatePresence>
-        {selectedFood && (
-          <FoodModal 
-            food={selectedFood} 
-            onClose={() => setSelectedFoodId(null)} 
+        {showOnboarding && (
+          <OnboardingModal
+            initialName={activeProfile?.name}
+            onComplete={completeOnboarding}
+            onSkip={skipOnboarding}
           />
         )}
       </AnimatePresence>
 
       <AnimatePresence>
-        {isGuidelinesOpen && (
-          <GuidelinesModal 
-            onClose={() => setIsGuidelinesOpen(false)}
-          />
-        )}
+        {selectedFood && <FoodModal food={selectedFood} onClose={() => setSelectedFoodId(null)} />}
       </AnimatePresence>
 
       <AnimatePresence>
-        {isCreateFoodModalOpen && (
-          <CreateFoodModal 
-            onClose={() => setIsCreateFoodModalOpen(false)}
-          />
-        )}
+        {isGuidelinesOpen && <GuidelinesModal onClose={() => setIsGuidelinesOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isCreateFoodModalOpen && <CreateFoodModal onClose={() => setIsCreateFoodModalOpen(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>
         {progressListType && (
-          <div 
+          <div
             className="fixed inset-0 z-[150] flex items-center justify-center bg-brand-olive/30 backdrop-blur-sm overflow-x-hidden overflow-y-auto overscroll-none animate-in fade-in duration-300"
+            role="dialog"
+            aria-modal="true"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 setProgressListType(null);
@@ -429,7 +597,7 @@ const Dashboard = () => {
             }}
             dir="rtl"
           >
-            <motion.div 
+            <motion.div
               initial={{ scale: 0.98, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.98, opacity: 0, y: 5 }}
@@ -438,58 +606,72 @@ const Dashboard = () => {
               <div className="px-5 py-3.5 flex justify-between items-center bg-white border-b border-brand-sand/40 select-none">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 bg-brand-cream rounded-lg flex items-center justify-center text-lg shadow-soft border border-brand-sand/30">
-                    {progressListCategory 
-                      ? (progressListCategory === 'ירקות' ? '🥦' : progressListCategory === 'פירות' ? '🍎' : progressListCategory === 'אלרגנים' ? '🥜' : '🍗')
-                      : (progressListType === 'הושלם' ? '🏆' : '⏳')
-                    }
+                    {progressListCategory
+                      ? CATEGORY_ICONS[progressListCategory]
+                      : progressListType === 'הושלם'
+                        ? '🏆'
+                        : '⏳'}
                   </div>
                   <div>
                     <h3 className="text-base font-serif font-bold text-brand-olive leading-none mb-1">
-                      {progressListCategory ? `הושלם: ${progressListCategory}` : (progressListType === 'הושלם' ? 'מזונות שהושלמו' : 'מזונות בתהליך')}
+                      {progressListCategory
+                        ? `${progressListType}: ${progressListCategory}`
+                        : progressListType === 'הושלם'
+                          ? 'מזונות שהושלמו'
+                          : 'מזונות בתהליך'}
                     </h3>
-                    <p className="text-[10px] font-bold text-brand-olive/40 tracking-wider uppercase">
-                      {foods.filter(f => f.status === progressListType && (!progressListCategory || f.category === progressListCategory)).length} מזונות ברשימה
+                    <p className="text-[10px] font-bold text-brand-olive/45">
+                      {progressModalFoods.length} מזונות ברשימה
                     </p>
                   </div>
                 </div>
-                <button 
+                <button
+                  type="button"
+                  aria-label="סגירה"
                   onClick={() => {
                     setProgressListType(null);
                     setProgressListCategory(null);
                   }}
-                  className="w-8 h-8 flex items-center justify-center text-brand-olive/40 hover:text-brand-olive transition-colors"
+                  className="w-8 h-8 flex items-center justify-center text-brand-olive/50 hover:text-brand-olive transition-colors"
                 >
                   <X size={20} />
                 </button>
               </div>
-              
+
               <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
                 <div className="flex flex-col gap-2.5">
-                  {foods.filter(f => f.status === progressListType && (!progressListCategory || f.category === progressListCategory)).length > 0 ? (
-                    foods.filter(f => f.status === progressListType && (!progressListCategory || f.category === progressListCategory)).map(food => (
-                      <div 
+                  {progressModalFoods.length > 0 ? (
+                    progressModalFoods.map(food => (
+                      <button
                         key={food.id}
+                        type="button"
                         onClick={() => {
                           setSelectedFoodId(food.id);
                           setProgressListType(null);
                           setProgressListCategory(null);
                         }}
-                        className="bg-brand-cream/20 rounded-lg p-3 border border-brand-sand/40 shadow-soft flex items-center gap-3 hover:border-brand-sage/40 transition-all cursor-pointer active:scale-[0.99]"
+                        className="bg-brand-cream/20 rounded-lg p-3 border border-brand-sand/40 shadow-soft flex items-center gap-3 hover:border-brand-sage/40 transition-all cursor-pointer active:scale-[0.99] text-right w-full"
                       >
-                        <div className="w-10 h-10 bg-white rounded-lg border border-brand-sand/50 flex items-center justify-center text-xl shrink-0">
-                          {food.icon}
+                        <div className="w-10 h-10 bg-white rounded-lg overflow-hidden border border-brand-sand/50 flex items-center justify-center text-xl shrink-0">
+                          {food.image ? (
+                            <img src={food.image} alt={food.name} loading="lazy" className="w-full h-full object-cover" />
+                          ) : (
+                            food.icon
+                          )}
                         </div>
                         <div className="flex flex-col flex-1 min-w-0">
-                          <span className="font-serif font-bold text-brand-olive text-sm leading-tight">{food.name}</span>
-                          <span className="text-[9px] font-bold text-brand-olive/40 uppercase tracking-wider">{food.category}</span>
+                          <span className="font-serif font-bold text-brand-olive text-sm leading-tight truncate">
+                            {food.name}
+                          </span>
+                          <span className="text-[10px] font-bold text-brand-olive/45">{food.category}</span>
                         </div>
-                        <ChevronLeft size={14} className="text-brand-sage" />
-                      </div>
+                        <ChevronLeft size={14} className="text-brand-sage shrink-0" />
+                      </button>
                     ))
                   ) : (
-                    <div className="py-12 flex flex-col items-center justify-center text-center opacity-30">
-                       <span className="text-4xl mb-3">🍃</span>
-                       <p className="font-bold text-xs text-brand-olive">אין פריטים ברשימה זו עדיין</p>
+                    <div className="py-12 flex flex-col items-center justify-center text-center opacity-40">
+                      <span className="text-4xl mb-3">🍃</span>
+                      <p className="font-bold text-xs text-brand-olive">אין פריטים ברשימה זו עדיין</p>
                     </div>
                   )}
                 </div>
@@ -504,7 +686,7 @@ const Dashboard = () => {
 
 export default function App() {
   return (
-    <FoodProvider { ...{} }>
+    <FoodProvider>
       <Dashboard />
     </FoodProvider>
   );

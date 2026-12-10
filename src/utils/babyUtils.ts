@@ -1,74 +1,124 @@
 import { FoodItem } from '../types';
+import { DEVELOPMENTAL_MILESTONES, DevelopmentalMilestone } from '../data/stages';
+
+/** Returns YYYY-MM-DD in the user's LOCAL timezone (avoids UTC midnight date-shift bug). */
+export const getLocalDateString = (date: Date = new Date()): string => {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+/** Parses YYYY-MM-DD strictly in local time to prevent UTC day shift. */
+export const parseLocalDate = (dateStr?: string): Date | null => {
+  if (!dateStr) return null;
+  const parts = dateStr.slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) return null;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(d.getTime())) return null;
+  return d;
+};
+
+export const formatLocalDateHe = (dateStr: string): string => {
+  const d = parseLocalDate(dateStr);
+  if (!d) return dateStr;
+  return d.toLocaleDateString('he-IL');
+};
+
+/** Returns exact baby age in decimal months, or null if birthDate is missing/invalid/future. */
+export const getBabyAgeInMonths = (birthDateStr?: string): number | null => {
+  const birthDate = parseLocalDate(birthDateStr);
+  if (!birthDate) return null;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffMs = today.getTime() - birthDate.getTime();
+  if (diffMs < 0) return null; // Reject future dates
+
+  const diffDays = diffMs / (1000 * 60 * 60 * 24);
+  return diffDays / 30.4375;
+};
 
 export const getBabyAge = (birthDateStr?: string): string | null => {
-  if (!birthDateStr) return null;
-  const birthDate = new Date(birthDateStr);
-  const today = new Date();
-  
+  const birthDate = parseLocalDate(birthDateStr);
+  if (!birthDate) return null;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (birthDate.getTime() > today.getTime()) return null;
+
   let years = today.getFullYear() - birthDate.getFullYear();
   let months = today.getMonth() - birthDate.getMonth();
   let days = today.getDate() - birthDate.getDate();
-  
+
   if (days < 0) {
     months -= 1;
     const prevMonth = new Date(today.getFullYear(), today.getMonth(), 0);
     days += prevMonth.getDate();
   }
-  
+
   if (months < 0) {
     years -= 1;
     months += 12;
   }
-  
+
   const totalMonths = years * 12 + months;
-  
+  if (totalMonths < 0) return null;
+
   if (totalMonths === 0) {
     if (days === 0) return 'נולד/ה היום!';
     if (days === 1) return 'בן/בת יום אחד';
     return `בן/בת ${days} ימים`;
   }
-  
+
+  if (totalMonths === 1) {
+    return days > 0 ? `בן/בת חודש ו-${days} ימים` : 'בן/בת חודש';
+  }
+
   let ageStr = `בן/בת ${totalMonths} חודשים`;
-  if (days > 0) {
+  if (days === 1) {
+    ageStr += ' ויום';
+  } else if (days > 1) {
     ageStr += ` ו-${days} ימים`;
   }
   return ageStr;
 };
 
-export const getRecommendedPhaseInfo = (birthDateStr?: string): { phase: number; text: string } => {
-  if (!birthDateStr) return { phase: 1, text: 'הזינו תאריך לידה לקבלת המלצה מותאמת התפתחותית' };
-  const birthDate = new Date(birthDateStr);
-  const today = new Date();
-  const diffTime = Math.abs(today.getTime() - birthDate.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  const months = diffDays / 30.4375;
+export const getCurrentMilestone = (birthDateStr?: string): DevelopmentalMilestone | null => {
+  const ageInMonths = getBabyAgeInMonths(birthDateStr);
+  if (ageInMonths === null) return null;
 
-  if (months < 4) {
-    return { phase: 0, text: 'המלצה: הנקה או תמ"ל בלבד (מומלץ להתחיל טעימות מגיל 4-6 חודשים בהתאם למוכנות התינוק)' };
-  } else if (months >= 4 && months < 6) {
-    return { phase: 1, text: 'המלצה לשלב 1: טעימות מזעריות במרקם חלק (ירקות/פירות קלים, אלרגנים נפוצים מדוללים)' };
-  } else if (months >= 6 && months < 9) {
-    return { phase: 2, text: 'המלצה לשלב 2: מעבר למרקם מעוך/גושים רכים. חשיפת ביצים, עוף, הודו ובקר' };
-  } else if (months >= 9 && months < 12) {
-    return { phase: 3, text: 'המלצה לשלב 3: מוצרי חלב מותססים (יוגורט/גבינה מ-9 חודשים), מרקם קצוץ, שילוב במנות משפחתיות' };
-  } else {
-    return { phase: 3, text: 'המלצה לגיל שנה ומעלה: מעבר מלא לארוחות משפחתיות מגוונות, מותר לשלב חלב פרה כמשקה' };
+  return (
+    DEVELOPMENTAL_MILESTONES.find(m => ageInMonths >= m.minAge && ageInMonths < m.maxAge) ||
+    DEVELOPMENTAL_MILESTONES[DEVELOPMENTAL_MILESTONES.length - 1]
+  );
+};
+
+export const getRecommendedPhaseInfo = (birthDateStr?: string): { phase: number; text: string } => {
+  const milestone = getCurrentMilestone(birthDateStr);
+  if (!milestone) {
+    return { phase: 1, text: 'הזינו תאריך לידה בפרופיל לקבלת המלצה מותאמת לגיל התינוק' };
   }
+  return {
+    phase: milestone.recommendedStage,
+    text: `${milestone.label} (${milestone.title}): ${milestone.desc}`,
+  };
 };
 
 export const getLast7DaysStats = (foods: FoodItem[]): { name: string; 'מספר טעימות': number }[] => {
   const result = [];
-  const allAttemptsList = foods.flatMap(food => 
+  const allAttemptsList = foods.flatMap(food =>
     food.attempts.map(attempt => ({ ...attempt, foodName: food.name }))
   );
+
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const dateString = d.toISOString().split('T')[0];
+    const dateString = getLocalDateString(d);
     const count = allAttemptsList.filter(a => a.date === dateString).length;
     result.push({
       name: d.toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric' }),
-      'מספר טעימות': count
+      'מספר טעימות': count,
     });
   }
   return result;

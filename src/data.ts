@@ -2,10 +2,10 @@ import { FoodItem } from './types';
 
 export const tipsData: Record<string, { title: string, content: string, icon: string, sub: string, bg: string, border: string, textMain: string, textDark: string }> = {
   'הכל': {
-     title: 'חוק ה-1 עד 2 ימים',
-     content: 'ההנחיה העדכנית היא להמתין כיומיים בין חשיפה למזונות חדשים (ולא 3 ימים כפי שהיה נהוג בעבר). הציעו כל מאכל בנפרד במרקם חלק כדי שתוכלו לזהות רגישויות בקלות.',
+     title: 'חשיפה הדרגתית ומרווח חכם לאלרגנים',
+     content: 'הציעו כל מאכל 3 פעמים לביסוס סבילות והיכרות עם הטעם. באלרגנים שכיחים (בוטנים, ביצה, שומשום, דגים, אגוזים) מומלץ לחשוף בבוקר ולהמתין 1–2 ימים לפני אלרגן חדש אחר.',
      icon: '🕒',
-     sub: 'טיפ מנצח לטעימות',
+     sub: 'טיפ מנצח מטעימלי',
      bg: 'bg-white',
      border: 'border-brand-sand/50 shadow-soft',
      textMain: 'text-brand-olive/70',
@@ -99,13 +99,13 @@ export const initialFoods: FoodItem[] = [
   { id: 'f11', name: 'תפוח', icon: '🍎', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "אידוי קל וטחינה, או גרור דק מאוד.", image: "/images/f11.jpg" },
   { id: 'f12', name: 'אגס', icon: '🍐', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "קילוף וטחינה (בשלב מתקדם אפשר לגרד).", image: "/images/f12.jpg" },
   { id: 'f13', name: 'בננה', icon: '🍌', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "מעיכה במזלג למרקם חלק.", image: "/images/f13.jpg" },
-  { id: 'f14', name: 'מלון', icon: '🍈', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, image: "/images/f14.jpg" },
-  { id: 'f15', name: 'אבטיח', icon: '🍉', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, image: "/images/f15.jpg" },
+  { id: 'f14', name: 'מלון', icon: '🍈', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "קילוף הקליפה, סילוק הגרעינים וטחינה למחית חלקה, או חיתוך לקוביות רכות מאוד בשלב מתקדם.", image: "/images/f14.jpg" },
+  { id: 'f15', name: 'אבטיח', icon: '🍉', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "סילוק מלא של הגרעינים והקליפה, ומעיכה או חיתוך לרצועות רכות וגדולות (ללא קוביות קשות).", image: "/images/f15.jpg" },
   { id: 'f31', name: 'שזיף', icon: '🍇', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "קילוף הקליפה, אידוי הפרי במעט מים חמימים, וטחינה למחית דלילה וחלקה.", image: "/images/f31.jpg" },
   // חלבונים
   { id: 'f20', name: 'הודו (אדום)', icon: '🦃', category: 'חלבונים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "בישול ארוך עם ירקות שורש וטחינה דקה מאוד.", image: "/images/f20.jpg" },
   { id: 'f22', name: 'עדשים (כתומות)', icon: '🍛', category: 'חלבונים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "בישול עד ריכוך מלא (מתפרק בקלות) וטחינה.", image: "/images/f22.jpg" },
-  { id: 'f23', name: 'חומוס', icon: '🧆', category: 'חלבונים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, image: "/images/f23.jpg" },
+  { id: 'f23', name: 'חומוס', icon: '🧆', category: 'חלבונים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "השריה ממושכת, בישול עד ריכוך מלא, קילוף קליפות (מומלץ בהתחלה) וטחינה חלקה עם מעט מים.", image: "/images/f23.jpg" },
   // אלרגנים
   { id: 'f24', name: 'טחינה (שומשום)', icon: '🫙', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "טחינה גולמית מדוללת מאוד במים.", image: "/images/f24.jpg" },
   { id: 'f25', name: 'חמאת בוטנים', icon: '🥜', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: 'חובה לדלל במים או חלב אם/תמ"ל עד מרקם נוזלי מאוד. אסור לתת כגוש.', image: "/images/f25.jpg" },
@@ -125,26 +125,26 @@ export const initialFoods: FoodItem[] = [
   { id: 'f6', name: 'ברוקולי', icon: '🥦', category: 'ירקות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "אידוי פרחי הברוקולי וטחינה.", image: "/images/f6.jpg" },
   { id: 'f7', name: 'כרובית', icon: '🥦', category: 'ירקות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "אידוי פרחי הכרובית וטחינה.", image: "/images/f7.jpg" },
   { id: 'f8', name: 'אפונה', icon: '🫛', category: 'ירקות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול וטחינה דקה מאוד (מומלץ לסנן קליפות בשלב ראשון).", image: "/images/f8.jpg" },
-  { id: 'f9', name: 'שעועית ירוקה', icon: '🫛', category: 'ירקות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, image: "/images/f9.jpg" },
+  { id: 'f9', name: 'שעועית ירוקה', icon: '🫛', category: 'ירקות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "קיצוץ הקצוות, אידוי או בישול עד ריכוך מוחלט וטחינה דקה (מומלץ לסנן סיבים בשלב ראשון).", image: "/images/f9.jpg" },
   { id: 'f36', name: 'תרד', icon: '🥬', category: 'ירקות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "אידוי קצר, סחיטה יסודית של נוזלים עודפים וטחינה למחית חלקה.", image: "/images/f36.jpg" },
   // פירות
   { id: 'f16', name: 'מנגו', icon: '🥭', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "טחינה למחית חלקה.", image: "/images/f16.jpg" },
-  { id: 'f17', name: 'פפאיה', icon: '🥭', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, image: "/images/f17.jpg" },
-  { id: 'f18', name: 'אפרסק', icon: '🍑', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, image: "/images/f18.jpg" },
+  { id: 'f17', name: 'פפאיה', icon: '🥭', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "קילוף מלא, סילוק הגרעינים השחורים ומעיכה במזלג למחית רכה ונימוחה.", image: "/images/f17.jpg" },
+  { id: 'f18', name: 'אפרסק', icon: '🍑', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "קילוף הקליפה השעירה, סילוק הגלעין, אידוי קצר אם אינו בשל במיוחד וטחינה למחית חלקה.", image: "/images/f18.jpg" },
   { id: 'f38', name: 'תות שדה', icon: '🍓', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "שטיפה יסודית, הסרת העלים הירוקים וטחינה למחית חלקה, או חיתוך לרבעים לאורך (למניעת חנק).", image: "/images/f38.jpg" },
-  { id: 'f43', name: 'תפוז', icon: '🍊', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "סחיטה למיץ טרי, או פילוט יסודי (הסרת הקליפה הלבנה והקרומים) וחיתוך לחתיכות קטנות.", image: "/images/f43.jpg" },
+  { id: 'f43', name: 'תפוז', icon: '🍊', category: 'פירות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "פילוט יסודי (הסרת הקליפה הלבנה, הגרעינים והקרומים) ומעיכה או חיתוך דק של בשר הפרי הרך. אין לתת מיץ פירות מתחת לגיל שנה.", image: "/images/f43.jpg" },
   // חלבונים
-  { id: 'f19', name: 'עוף', icon: '🍗', category: 'חלבונים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, image: "/images/f19.jpg" },
+  { id: 'f19', name: 'עוף', icon: '🍗', category: 'חלבונים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול ארוך במרק עד ריכוך מלא וטחינה חלקה מאוד עם נוזלי הבישול או מחית ירקות (למניעת יובש).", image: "/images/f19.jpg" },
   { id: 'f21', name: 'בקר', icon: '🥩', category: 'חלבונים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול ארוך וטחינה חלקה במיוחד.", image: "/images/f21.jpg" },
   // אלרגנים
   { id: 'f26', name: 'ביצה', icon: '🥚', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "ביצה קשה מבושלת היטב, טחונה בתוך מחית ירקות.", image: "/images/f26.jpg" },
-  { id: 'f27', name: 'דג', icon: '🐟', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, image: "/images/f27.jpg" },
+  { id: 'f27', name: 'דג', icon: '🐟', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "אפייה או אידוי מלא של פילה דג לבן (כמו בקלה/דניס), בדיקה ידנית קפדנית להיעדר עצמות ומעיכה לחה.", image: "/images/f27.jpg" },
   { id: 'f32', name: 'סלמון', icon: '🐟', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול יסודי של הפילה, פירוק קפדני לווידוא היעדר עצמות ומעיכה דקה.", image: "/images/f32.jpg" },
   { id: 'f41', name: 'טופו (סויה)', icon: '🫘', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול או אידוי של טופו רך ומעיכה למרקם חלק או חיתוך לקוביות קטנות במיוחד.", image: "/images/f41.jpg" },
   { id: 'f45', name: 'חמאת שקדים / אגוזים', icon: '🌰', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: 'חובה לדלל היטב במים חמימים, דייסה או מחית פירות עד מרקם נוזלי לחלוטין. אסור לתת במרקם סמיך או כגוש.', image: "/images/f45.jpg" },
   // דגנים
   { id: 'f34', name: 'קינואה', icon: '🌾', category: 'דגנים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול יסודי במים עד ריכוך מלא ופתיחת הגרגרים, וטחינה או מעיכה.", image: "/images/f34.jpg" },
-  { id: 'f37', name: 'גריסי פנינה', icon: '🌾', category: 'דגנים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול ארוך מאוד עד ריכוך מוחלט וטחינה חלקה.", image: "/images/f37.jpg" },
+  { id: 'f37', name: 'גריסי פנינה', icon: '🌾', category: 'דגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול ארוך מאוד עד ריכוך מוחלט וטחינה חלקה (מכיל גלוטן).", image: "/images/f37.jpg" },
   { id: 'f42', name: 'פסטה (חיטה)', icon: '🍝', category: 'דגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 2, servingSuggestion: "בישול פסטה קטנה (פתיתים/כוכבים) עד רכות יתרה, או חיתוך לחלקים קטנים מאוד.", image: "/images/f42.jpg" },
   // תיבול
   { id: 's3', name: 'כמון', icon: '🧂', category: 'תיבול', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 2, isAromaticOnly: false, servingSuggestion: "הוספת קמצוץ קטן למחית ירקות או קטניות.", image: "/images/s3.jpg" },

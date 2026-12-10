@@ -1,32 +1,32 @@
-import React from 'react';
-import { Star } from 'lucide-react';
+import React, { useState } from 'react';
+import { Star, AlertTriangle, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import { FoodItem } from '../types';
 
 const statusStyles = {
-  'נעול': { 
-    wrapper: 'bg-white/50 border-brand-sand/50 grayscale opacity-60', 
-    text: 'text-brand-olive/40', 
+  'נעול': {
+    wrapper: 'bg-white border-brand-sand/70 shadow-soft hover:border-brand-sage/40',
+    badge: 'bg-brand-cream text-brand-olive/60 border-brand-sand',
     iconText: 'טרם נוסה',
-    icon: null 
+    icon: null,
   },
-  'בתהליך': { 
-    wrapper: 'bg-white border-brand-sage/20 shadow-soft', 
-    text: 'text-brand-sage', 
+  'בתהליך': {
+    wrapper: 'bg-white border-brand-sage/35 shadow-soft',
+    badge: 'bg-brand-cream text-brand-sage border-brand-sage/20',
     iconText: 'בתהליך',
-    icon: 'stars' 
+    icon: 'stars',
   },
-  'הושלם': { 
-    wrapper: 'bg-white border-brand-sage border shadow-soft', 
-    text: 'text-brand-sage', 
+  'הושלם': {
+    wrapper: 'bg-white border-brand-sage border shadow-soft',
+    badge: 'bg-brand-on-primary-container text-brand-sage border-brand-sage/20',
     iconText: 'הושלם',
-    icon: '✓' 
+    icon: '✓',
   },
-  'רגישות/תגובה': { 
-    wrapper: 'bg-white border-brand-blush border shadow-soft', 
-    text: 'text-brand-charcoal', 
+  'רגישות/תגובה': {
+    wrapper: 'bg-red-50/40 border-red-300 border shadow-soft',
+    badge: 'bg-red-100 text-red-700 border-red-200',
     iconText: 'רגישות',
-    icon: '⚠️' 
+    icon: '⚠️',
   },
 };
 
@@ -36,98 +36,89 @@ interface FoodCardProps {
 }
 
 export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
+  const [imgError, setImgError] = useState(false);
   const style = statusStyles[food.status];
-  
+  const hasRefusal = food.attempts.some(a => a.reaction === 'סירב/ה');
+  const requiredStars = hasRefusal ? 4 : 3;
+
   return (
-    <motion.button 
+    <motion.button
+      type="button"
       whileHover={{ y: -2 }}
       whileTap={{ scale: 0.98 }}
       onClick={onClick}
-      className={`relative overflow-hidden flex flex-col items-start p-4 rounded-xl border text-right w-full h-full transition-all ${style.wrapper} ${
-        food.isAllergen && food.status !== 'הושלם' ? 'border-amber-300 bg-amber-50/20' : ''
+      className={`relative overflow-hidden flex flex-col items-start rounded-xl border text-right w-full h-full transition-all ${style.wrapper} ${
+        food.isAllergen && food.status === 'נעול' ? 'border-amber-300/80' : ''
       }`}
     >
-      {food.status === 'הושלם' && (
-        <motion.div 
-          key={`shimmer-${food.status}-${food.attempts.length}`}
-          className="absolute inset-0 z-10 pointer-events-none"
-          style={{
-            background: 'linear-gradient(to right, transparent, rgba(255,255,255,0.4), transparent)',
-            transform: 'skewX(-20deg)',
-            width: '200%'
-          }}
-          initial={{ x: '150%' }}
-          animate={{ x: '-150%' }}
-          transition={{ duration: 1.2, ease: 'easeInOut', repeat: Infinity, repeatDelay: 3 }}
-        />
-      )}
-      
-      <div className="w-full flex justify-between items-start mb-3">
-        <span className={`text-[10px] font-bold uppercase tracking-wider ${style.text}`}>
-          {style.iconText}
-        </span>
-        
-        {style.icon === 'stars' && (
-          <span className="flex gap-0.5">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <Star 
-                key={idx} 
-                size={11} 
-                className={idx < food.attempts.length ? 'fill-brand-sage text-brand-sage' : 'text-brand-sand fill-brand-cream'} 
-              />
-            ))}
-          </span>
-        )}
-
-        {typeof style.icon === 'string' && style.icon !== 'stars' && (
-          <span className={`font-bold text-base leading-none ${food.status === 'רגישות/תגובה' ? 'text-brand-charcoal' : 'text-brand-sage'}`}>
-            {food.status === 'הושלם' ? (
-              <motion.span
-                key={`check-${food.status}-${food.attempts.length}`}
-                initial={{ scale: 0, rotate: -45 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 15 }}
-                className="block"
-              >
-                {style.icon}
-              </motion.span>
-            ) : (
-              style.icon
-            )}
-          </span>
-        )}
-      </div>
-      
-      <div className="flex flex-col gap-1 mb-3">
-        {food.image ? (
-          <div className="w-12 h-12 rounded-lg overflow-hidden bg-brand-cream border border-brand-sand/55 shadow-soft mb-1 select-none flex items-center justify-center">
-            <img src={food.image} alt={food.name} className="w-full h-full object-cover" />
-          </div>
+      {/* Visual Photo Header */}
+      <div className="relative w-full aspect-[4/3] bg-brand-cream overflow-hidden border-b border-brand-sand/40 shrink-0">
+        {food.image && !imgError ? (
+          <img
+            src={food.image}
+            alt={food.name}
+            loading="lazy"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+          />
         ) : (
-          <span className="text-3xl select-none leading-none mb-1">{food.icon}</span>
+          <div className="w-full h-full flex items-center justify-center text-5xl select-none bg-brand-cream">
+            {food.icon}
+          </div>
         )}
-        <span className={`font-serif font-bold text-lg leading-tight ${food.status === 'נעול' ? 'text-brand-olive/50' : 'text-brand-olive'}`}>
-          {food.name}
-        </span>
-        <p className="text-[10px] text-brand-olive/40 font-bold uppercase tracking-wider">
-          {food.attempts.length > 0 
-            ? `${food.attempts.length} ניסיונות` 
-            : (food.status === 'נעול' && food.isAllergen ? 'מזון אלרגני' : food.category)
-          }
-        </p>
-      </div>
 
-      <div className="w-full flex flex-wrap gap-1 justify-end mt-auto">
-        {food.recommendedPhase && (
-          <span className="text-[9px] bg-brand-cream border border-brand-sand text-brand-sage px-2 py-0.5 rounded-lg font-bold uppercase tracking-wider shadow-soft">
-            שלב {food.recommendedPhase}
+        {/* Top Status Overlay Pill */}
+        <div className="absolute top-2 right-2 flex items-center gap-1">
+          <span
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border backdrop-blur-sm shadow-soft flex items-center gap-1 ${style.badge}`}
+          >
+            {food.status === 'הושלם' && <Check size={10} strokeWidth={3} />}
+            {food.status === 'רגישות/תגובה' && <AlertTriangle size={10} strokeWidth={2.5} />}
+            <span>{style.iconText}</span>
           </span>
-        )}
+        </div>
+
+        {/* Allergen Tag */}
         {food.isAllergen && (
-          <span className="text-[9px] bg-brand-blush/30 border border-brand-blush text-brand-olive px-2 py-0.5 rounded-lg font-bold uppercase tracking-wider shadow-soft">
+          <span className="absolute top-2 left-2 text-[9px] bg-amber-100/95 border border-amber-300 text-amber-900 px-1.5 py-0.5 rounded-md font-bold shadow-soft">
             אלרגן
           </span>
         )}
+      </div>
+
+      {/* Card Body */}
+      <div className="p-3.5 flex flex-col flex-1 w-full gap-1.5">
+        <div className="flex items-start justify-between gap-2 w-full">
+          <span className="font-serif font-bold text-base leading-tight text-brand-olive truncate">
+            {food.name}
+          </span>
+          {style.icon === 'stars' && (
+            <span className="flex gap-0.5 shrink-0 mt-1" title={`${food.attempts.length} מתוך ${requiredStars} חשיפות`}>
+              {Array.from({ length: requiredStars }).map((_, idx) => (
+                <Star
+                  key={idx}
+                  size={10}
+                  className={
+                    idx < food.attempts.length
+                      ? 'fill-brand-sage text-brand-sage'
+                      : 'text-brand-sand fill-brand-cream'
+                  }
+                />
+              ))}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 w-full mt-auto pt-1">
+          <span className="text-[10px] text-brand-olive/50 font-bold truncate">
+            {food.attempts.length > 0 ? `${food.attempts.length} טעימות` : food.category}
+          </span>
+          {food.recommendedPhase && (
+            <span className="text-[9px] bg-brand-cream border border-brand-sand text-brand-sage px-2 py-0.5 rounded-md font-bold shrink-0">
+              שלב {food.recommendedPhase}
+            </span>
+          )}
+        </div>
       </div>
     </motion.button>
   );

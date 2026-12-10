@@ -1,23 +1,22 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { 
-  format, 
-  addMonths, 
-  subMonths, 
-  startOfMonth, 
-  endOfMonth, 
-  startOfWeek, 
-  endOfWeek, 
-  isSameMonth, 
-  isSameDay, 
-  addDays, 
+import {
+  format,
+  addMonths,
+  subMonths,
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  endOfWeek,
+  isSameMonth,
+  isSameDay,
   eachDayOfInterval,
-  parseISO
 } from 'date-fns';
 import { he } from 'date-fns/locale';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
+import { parseLocalDate } from '../utils/babyUtils';
 
-interface Attempt {
+interface CalendarAttempt {
   id: string;
   foodId: string;
   foodName: string;
@@ -28,16 +27,22 @@ interface Attempt {
 }
 
 interface CalendarViewProps {
-  attempts: Attempt[];
+  attempts: CalendarAttempt[];
   onDateSelect: (date: Date | null) => void;
   selectedDate: Date | null;
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSelect, selectedDate }) => {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [currentMonth, setCurrentMonth] = useState(() => new Date());
+  const today = new Date();
+  const isViewingCurrentMonth = isSameMonth(currentMonth, today);
 
   const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
   const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
+  const goToToday = () => {
+    setCurrentMonth(new Date());
+    onDateSelect(new Date());
+  };
 
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(monthStart);
@@ -50,87 +55,114 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
   });
 
   const getAttemptsForDay = (day: Date) => {
-    return attempts.filter(a => isSameDay(parseISO(a.date), day));
+    return attempts.filter(a => {
+      const d = parseLocalDate(a.date);
+      return d ? isSameDay(d, day) : false;
+    });
   };
 
-  const renderHeader = () => {
-    return (
-      <div className="flex items-center justify-between px-4 py-3 bg-white rounded-t-[2rem] border-b border-brand-sand">
+  const monthAttempts = attempts.filter(a => {
+    const d = parseLocalDate(a.date);
+    return d ? isSameMonth(d, monthStart) : false;
+  });
+  const allergiesCount = monthAttempts.filter(a => a.reaction === 'תגובה אלרגית').length;
+
+  const daysName = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+
+  return (
+    <div className="flex flex-col border border-brand-sand/60 rounded-xl shadow-soft overflow-hidden bg-white">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3.5 bg-white border-b border-brand-sand/50">
         <button
+          type="button"
           onClick={prevMonth}
-          className="p-2 hover:bg-brand-sand/30 rounded-xl transition-all text-brand-olive active:scale-90"
+          aria-label="חודש קודם"
+          className="p-2 hover:bg-brand-cream rounded-lg transition-all text-brand-sage active:scale-90"
         >
-          <ChevronRight size={20} />
+          <ChevronRight size={19} />
         </button>
-        <div className="flex flex-col items-center">
-          <span className="text-base font-black text-slate-800 capitalize leading-none mb-1">
-            {format(currentMonth, 'MMMM', { locale: he })}
-          </span>
-          <span className="text-[10px] font-bold text-slate-400">
-            {format(currentMonth, 'yyyy')}
-          </span>
+
+        <div className="flex items-center gap-2.5">
+          <div className="flex flex-col items-center">
+            <span className="text-base font-serif font-bold text-brand-olive leading-none mb-0.5">
+              {format(currentMonth, 'MMMM', { locale: he })}
+            </span>
+            <span className="text-[10px] font-bold text-brand-olive/45">
+              {format(currentMonth, 'yyyy')}
+            </span>
+          </div>
+
+          {!isViewingCurrentMonth && (
+            <button
+              type="button"
+              onClick={goToToday}
+              className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-brand-cream text-brand-sage border border-brand-sand hover:bg-brand-sand/40 transition-colors"
+            >
+              היום
+            </button>
+          )}
         </div>
+
         <button
+          type="button"
           onClick={nextMonth}
-          className="p-2 hover:bg-brand-sand/30 rounded-xl transition-all text-brand-olive active:scale-90"
+          aria-label="חודש הבא"
+          className="p-2 hover:bg-brand-cream rounded-lg transition-all text-brand-sage active:scale-90"
         >
-          <ChevronLeft size={20} />
+          <ChevronLeft size={19} />
         </button>
       </div>
-    );
-  };
 
-  const renderDays = () => {
-    const daysName = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
-    return (
-      <div className="grid grid-cols-7 mb-2 border-b border-brand-sand bg-white/50">
+      {/* Days of week */}
+      <div className="grid grid-cols-7 border-b border-brand-sand/40 bg-brand-cream/40">
         {daysName.map((day, i) => (
-          <div key={i} className="py-2 text-[10px] font-black text-slate-400 text-center uppercase tracking-widest">
+          <div key={i} className="py-2 text-[10px] font-bold text-brand-olive/50 text-center">
             {day}
           </div>
         ))}
       </div>
-    );
-  };
 
-  const renderCells = () => {
-    return (
-      <div className="grid grid-cols-7 bg-white rounded-b-[2rem] overflow-hidden">
+      {/* Calendar grid */}
+      <div className="grid grid-cols-7 bg-white">
         {days.map((day, i) => {
           const dayAttempts = getAttemptsForDay(day);
           const isSelected = selectedDate && isSameDay(day, selectedDate);
           const isCurrentMonth = isSameMonth(day, monthStart);
-          const isToday = isSameDay(day, new Date());
+          const isToday = isSameDay(day, today);
 
-          // Colors for dots
           const hasAllergy = dayAttempts.some(a => a.reaction === 'תגובה אלרגית');
           const hasLiked = dayAttempts.some(a => a.reaction === 'אהב/ה');
-          const hasRegular = dayAttempts.some(a => a.reaction !== 'אהב/ה' && a.reaction !== 'תגובה אלרגית');
+          const hasOther = dayAttempts.some(a => a.reaction === 'ניטרלי' || a.reaction === 'סירב/ה');
 
           return (
             <button
               key={i}
+              type="button"
               onClick={() => onDateSelect(isSelected ? null : day)}
-              className={`relative h-14 flex flex-col items-center justify-center transition-all border-[0.5px] border-brand-sand/30 ${
-                !isCurrentMonth ? 'bg-slate-50/50' : 'bg-white'
-              } ${isSelected ? 'bg-brand-sage/10 ring-1 ring-inset ring-brand-sage' : 'hover:bg-brand-cream'}`}
+              className={`relative h-13 flex flex-col items-center justify-center transition-all border-[0.5px] border-brand-sand/30 ${
+                !isCurrentMonth ? 'bg-brand-cream/30' : 'bg-white'
+              } ${isSelected ? 'bg-brand-sage/10' : 'hover:bg-brand-cream/70'}`}
             >
-              <span className={`text-sm font-bold ${
-                !isCurrentMonth ? 'text-slate-300' : 
-                isToday ? 'text-brand-sage underline decoration-2 underline-offset-4' : 'text-slate-700'
-              }`}>
+              <span
+                className={`text-xs font-bold leading-none ${
+                  !isCurrentMonth
+                    ? 'text-brand-olive/25'
+                    : isToday
+                      ? 'text-brand-sage underline decoration-2 underline-offset-4 font-extrabold'
+                      : 'text-brand-olive'
+                }`}
+              >
                 {format(day, 'd')}
               </span>
-              
-              <div className="flex gap-0.5 mt-1">
-                {hasAllergy && <div className="w-1.5 h-1.5 rounded-full bg-rose-500 shadow-sm" />}
-                {hasLiked && <div className="w-1.5 h-1.5 rounded-full bg-brand-sage shadow-sm" />}
-                {hasRegular && !hasAllergy && !hasLiked && <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-sm" />}
-                {dayAttempts.length > 3 && <div className="w-1 h-1 rounded-full bg-slate-300" />}
+
+              <div className="flex gap-0.5 mt-1.5 min-h-[6px]">
+                {hasLiked && <div className="w-1.5 h-1.5 rounded-full bg-brand-sage" />}
+                {hasOther && <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                {hasAllergy && <div className="w-1.5 h-1.5 rounded-full bg-red-600" />}
               </div>
 
               {isSelected && (
-                <motion.div 
+                <motion.div
                   layoutId="calendar-select"
                   className="absolute inset-0 border-2 border-brand-sage z-10 pointer-events-none"
                 />
@@ -139,40 +171,42 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
           );
         })}
       </div>
-    );
-  };
 
-  const renderSummary = () => {
-    const monthAttempts = attempts.filter(a => isSameMonth(parseISO(a.date), monthStart));
-    const allergies = monthAttempts.filter(a => a.reaction === 'תגובה אלרגית').length;
-    
-    return (
-      <div className="flex gap-4 p-4 bg-brand-sand/10 border-t border-brand-sand">
-        <div className="flex flex-col">
-          <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider">טעימות החודש</span>
-          <span className="text-xl font-black text-slate-800">{monthAttempts.length}</span>
+      {/* Footer summary + full 3-color legend */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-brand-cream/35 border-t border-brand-sand/50">
+        <div className="flex items-center gap-4">
+          <div className="flex flex-col">
+            <span className="text-[10px] font-bold text-brand-olive/50">טעימות החודש</span>
+            <span className="text-lg font-serif font-bold text-brand-olive leading-tight">{monthAttempts.length}</span>
+          </div>
+          <div className="w-px h-7 bg-brand-sand" />
+          <div className="flex flex-col">
+            <span className="text-[10px] font-bold text-brand-olive/50">תגובות אלרגיות</span>
+            <span
+              className={`text-lg font-serif font-bold leading-tight ${
+                allergiesCount > 0 ? 'text-red-600' : 'text-brand-olive'
+              }`}
+            >
+              {allergiesCount}
+            </span>
+          </div>
         </div>
-        <div className="w-px h-8 bg-brand-sand/50 self-center" />
-        <div className="flex flex-col">
-          <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider">רגישויות קרו</span>
-          <span className={`text-xl font-black ${allergies > 0 ? 'text-rose-500' : 'text-slate-800'}`}>
-            {allergies}
+
+        <div className="flex flex-wrap items-center gap-2.5 bg-white px-3 py-1.5 rounded-lg border border-brand-sand/60 shadow-soft text-[10px] font-bold text-brand-olive/65">
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-brand-sage" />
+            אהב/ה
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-amber-400" />
+            ניטרלי/סירוב
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-red-600" />
+            רגישות
           </span>
         </div>
-        <div className="mr-auto flex items-center gap-1 bg-white px-3 py-1.5 rounded-xl border border-brand-sand shadow-sm">
-           <div className="w-2 h-2 rounded-full bg-brand-sage" />
-           <span className="text-[10px] font-bold text-slate-500">בוצעו חשיפות</span>
-        </div>
       </div>
-    );
-  };
-
-  return (
-    <div className="flex flex-col border border-brand-sand rounded-[2rem] shadow-sm overflow-hidden bg-white mb-6">
-      {renderHeader()}
-      {renderDays()}
-      {renderCells()}
-      {renderSummary()}
     </div>
   );
 };
