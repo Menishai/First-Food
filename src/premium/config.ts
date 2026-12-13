@@ -59,7 +59,7 @@ export const isPremiumGuideFood = (food: Pick<FoodItem, 'id' | 'isAllergen'>): b
   !food.isAllergen && PREMIUM_GUIDE_FOOD_IDS.has(food.id);
 
 /** Why the paywall opened; picks the headline. */
-export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'photos' | 'customFood' | 'settings';
+export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'photos' | 'customFood' | 'growth' | 'settings';
 
 export const PAYWALL_HEADLINES: Record<PaywallReason, string> = {
   babies: 'מעקב אחרי יותר מתינוק אחד',
@@ -68,5 +68,6 @@ export const PAYWALL_HEADLINES: Record<PaywallReason, string> = {
   cloud: 'גיבוי בענן ושיתוף עם בן/בת הזוג',
   photos: `יותר מ-${FREE_PHOTO_LIMIT} תמונות ביומן`,
   customFood: 'הוספת מאכלים שלא ברשימה',
+  growth: 'גרפי גדילה עם עקומות האחוזונים',
   settings: 'טעימלי Premium',
 };

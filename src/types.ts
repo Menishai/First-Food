@@ -44,6 +44,19 @@ export interface ReactionDetails {
   onsetMinutes?: number;
 }
 
+/** One clinic or home measurement. Any of the three values may be missing. */
+export interface GrowthMeasurement {
+  id: string;
+  /** Local date (YYYY-MM-DD). */
+  date: string;
+  weightKg?: number;
+  lengthCm?: number;
+  headCm?: number;
+  notes?: string;
+  /** Last change (ms since epoch), for cloud sync. */
+  updatedAt?: number;
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -59,6 +72,12 @@ export interface Profile {
   supplementLog?: Record<string, SupplementDay>;
   /** Parents can hide the supplement card (e.g. if their doctor gave other advice). */
   supplementsHidden?: boolean;
+  /** Weight, length and head measurements, newest first. */
+  growth?: GrowthMeasurement[];
+  /** Which WHO chart to use when `sex` is left neutral (growth charts differ for boys and girls). */
+  chartSex?: 'boy' | 'girl';
+  /** Deleted measurements (id → ms since epoch). */
+  deletedGrowth?: Record<string, number>;
   foods: FoodItem[];
   /** Last change to the synced profile details (ms since epoch). */
   metaUpdatedAt?: number;

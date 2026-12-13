@@ -11,6 +11,7 @@ import {
   Status,
   SupplementDay,
 } from '../types';
+import { sanitizeGrowthList } from '../growth/growth';
 
 const VALID_CATEGORIES: readonly Category[] = ['ירקות', 'פירות', 'חלבונים', 'אלרגנים', 'דגנים', 'תיבול'];
 const VALID_AMOUNTS: readonly Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
@@ -432,6 +433,9 @@ export const sanitizeImportedProfile = (
   const metaUpdatedAt = sanitizeTimestamp(obj.metaUpdatedAt);
   const deletedAttempts = sanitizeTombstones(obj.deletedAttempts);
   const deletedFoods = sanitizeTombstones(obj.deletedFoods);
+  const growth = sanitizeGrowthList(obj.growth);
+  const deletedGrowth = sanitizeTombstones(obj.deletedGrowth);
+  const chartSex = obj.chartSex === 'boy' || obj.chartSex === 'girl' ? obj.chartSex : undefined;
   const reminderEnabled = typeof obj.reminderEnabled === 'boolean' ? obj.reminderEnabled : undefined;
   const reminderTime =
     typeof obj.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(obj.reminderTime)
@@ -455,6 +459,9 @@ export const sanitizeImportedProfile = (
     ...(metaUpdatedAt ? { metaUpdatedAt } : {}),
     ...(deletedAttempts ? { deletedAttempts } : {}),
     ...(deletedFoods ? { deletedFoods } : {}),
+    ...(growth ? { growth } : {}),
+    ...(deletedGrowth ? { deletedGrowth } : {}),
+    ...(chartSex ? { chartSex } : {}),
     ...(reminderEnabled !== undefined ? { reminderEnabled } : {}),
     ...(reminderTime ? { reminderTime } : {}),
     ...(reminderType ? { reminderType } : {}),

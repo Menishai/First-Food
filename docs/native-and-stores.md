@@ -22,6 +22,7 @@ listings and the testing period. Everything inside the app is already built.
 | Basic doctor report (PDF) | Detailed doctor report (PDF, with charts and a 30-day supplement view) |
 | Up to 10 tasting photos (all babies together) | Unlimited photos |
 | Every food on the list, all allergens with their warnings and safety notes | Adding your own foods that are not on the list |
+| Growth: weight, length and head measurements with the latest WHO percentile, in the basic report too | Growth charts with the WHO percentile curves (in the app and the detailed report) |
 | | Cloud backup and partner sharing (arrives in the apps in Phase 5b; only the inviting parent needs Premium) |
 
 Safety information is never behind the paywall. Nothing already saved is taken away: a

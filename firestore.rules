@@ -116,11 +116,14 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
                'v', 'id', 'deleted', 'deletedAt', 'name', 'birthDate', 'sex', 'gestationalWeeks',
                'allergyRisk', 'supplementsHidden', 'metaUpdatedAt', 'supplementLog', 'foods',
-               'customFoods', 'deletedAttempts', 'deletedFoods', 'serverUpdatedAt'])
+               'customFoods', 'deletedAttempts', 'deletedFoods', 'serverUpdatedAt',
+               'growth', 'deletedGrowth', 'chartSex'])
           && (!('name' in request.resource.data)
               || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
           && (!('foods' in request.resource.data) || request.resource.data.foods is map)
-          && (!('customFoods' in request.resource.data) || request.resource.data.customFoods is list);
+          && (!('customFoods' in request.resource.data) || request.resource.data.customFoods is list)
+          && (!('growth' in request.resource.data) || (request.resource.data.growth is list
+              && request.resource.data.growth.size() <= 400));
       }
     }
 

@@ -40,6 +40,7 @@ export const Paywall: React.FC<{ reason: PaywallReason }> = ({ reason }) => {
     'המדריך המלא לכל המזונות: רכיבים תזונתיים והכנה לפי גיל',
     `תמונות ללא הגבלה ביומן (בחינם: עד ${FREE_PHOTO_LIMIT})`,
     'הוספת מאכלים משלכם שלא מופיעים ברשימה',
+    'גרפי גדילה של משקל, אורך והיקף ראש עם עקומות האחוזונים',
     // Cloud sync is offered where it works (the web app today; the phone apps in the next update).
     ...(isCloudAvailable() ? ['גיבוי בענן ושיתוף עם בן/בת הזוג (בן/בת הזוג מצטרפים בחינם)'] : []),
   ];
