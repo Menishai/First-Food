@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { FoodProvider, useFoodContext } from './context';
 import { CloudProvider } from './cloud/CloudProvider';
-import { PremiumProvider } from './premium/PremiumProvider';
+import { PremiumProvider, usePremium } from './premium/PremiumProvider';
 import { isNativeApp } from './native/platform';
 import { AllergyRisk, Category } from './types';
 import { FoodModal } from './components/FoodModal';
@@ -81,6 +81,11 @@ const Dashboard = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(initialNav.overlay === 'safety');
   const [isCreateFoodModalOpen, setIsCreateFoodModalOpen] = useState(initialNav.overlay === 'new-food');
+  const premium = usePremium();
+  // Adding foods that are not on the list is Premium; the paywall explains it first.
+  const openCreateFood = () => {
+    if (premium.requirePremium('customFood')) setIsCreateFoodModalOpen(true);
+  };
   const [isQuickLogOpen, setIsQuickLogOpen] = useState(initialNav.overlay === 'quick-log');
   const [sortOrder, setSortOrder] = useState<
     'recommended' | 'name-asc' | 'name-desc' | 'status-tried' | 'status-untried' | 'completed'
@@ -367,7 +372,7 @@ const Dashboard = () => {
                 type="button"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => setIsCreateFoodModalOpen(true)}
+                onClick={openCreateFood}
                 className="w-10 h-10 bg-brand-sage text-white rounded-lg flex items-center justify-center relative cursor-pointer shadow-soft border border-brand-sage transition-all"
                 title="הוספת מאכל חדש"
                 aria-label="הוספת מאכל חדש"
@@ -421,7 +426,7 @@ const Dashboard = () => {
             selectedStage={selectedStage}
             setSelectedStage={setSelectedStage}
             setSelectedFoodId={setSelectedFoodId}
-            setIsCreateFoodModalOpen={setIsCreateFoodModalOpen}
+            setIsCreateFoodModalOpen={open => (open ? openCreateFood() : setIsCreateFoodModalOpen(false))}
             setIsGuidelinesOpen={setIsGuidelinesOpen}
           />
         )}

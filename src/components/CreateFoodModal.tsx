@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { X, Plus, AlertCircle, Sparkles } from 'lucide-react';
 import { Category } from '../types';
 import { useFoodContext } from '../context';
+import { usePremium } from '../premium/PremiumProvider';
 import { STAGES_CONFIG, StageNumber } from '../data/stages';
 import { useToast } from './ToastProvider';
 
@@ -25,6 +26,7 @@ const QUICK_EMOJIS = ['🥑', '🍐', '🍌', '🍠', '🥕', '🍅', '🥒', '�
 export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => {
   const { foods, addCustomFood } = useFoodContext();
   const { showToast } = useToast();
+  const premium = usePremium();
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState<Category>('ירקות');
@@ -51,6 +53,9 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+
+    // Custom foods are Premium (the entry points check too; this covers a direct link).
+    if (!premium.requirePremium('customFood')) return;
 
     const alreadyExists = foods.some(f => f.name.trim().toLowerCase() === trimmed.toLowerCase());
     if (alreadyExists) {

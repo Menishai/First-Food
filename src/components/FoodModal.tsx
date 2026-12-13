@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { FoodItem, Amount, Reaction, Preparation, Attempt, ReactionDetails } from '../types';
 import { useFoodContext } from '../context';
+import { usePremium } from '../premium/PremiumProvider';
+import { FREE_PHOTO_LIMIT, countStoredPhotos } from '../premium/config';
 import { getBabyAge, getLocalDateString } from '../utils/babyUtils';
 import {
   exportSingleFoodToCSV,
@@ -61,8 +63,11 @@ const toggleSymptomInText = (currentText: string, symptom: string): string => {
 };
 
 export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose }) => {
-  const { foods, addAttempt, editAttempt, deleteAttempt, deleteCustomFood, activeProfile, acknowledgeAllergen } =
+  const { foods, profiles, addAttempt, editAttempt, deleteAttempt, deleteCustomFood, activeProfile, acknowledgeAllergen } =
     useFoodContext();
+  const premium = usePremium();
+  const storedPhotos = countStoredPhotos(profiles);
+  const photosLeft = Math.max(0, FREE_PHOTO_LIMIT - storedPhotos);
   const { showToast, confirmDialog } = useToast();
   const food = foods.find(f => f.id === initialFood.id) || initialFood;
 
@@ -718,11 +723,23 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     )}
 
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-brand-olive/70">הוספת תמונה של הטעימה</label>
+                      <label className="text-xs font-bold text-brand-olive/70">
+                        הוספת תמונה של הטעימה
+                        {!premium.isPremium && (
+                          <span className="font-semibold text-brand-olive/50">
+                            {' '}
+                            · {Math.min(storedPhotos, FREE_PHOTO_LIMIT)} מתוך {FREE_PHOTO_LIMIT} בגרסה החינמית
+                          </span>
+                        )}
+                      </label>
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
-                          onClick={() => photoInputRef.current?.click()}
+                          onClick={() => {
+                            // Free plan: up to FREE_PHOTO_LIMIT photos. Replacing the chosen photo is always fine.
+                            if (!photo && photosLeft === 0 && !premium.requirePremium('photos')) return;
+                            photoInputRef.current?.click();
+                          }}
                           className="flex items-center gap-2 px-4 py-2 bg-white border border-brand-sand rounded-lg text-xs font-bold text-brand-sage shadow-soft hover:bg-brand-cream transition-all"
                         >
                           <ImageIcon size={14} />

@@ -135,3 +135,31 @@ describe('files', () => {
     expect(safeFileName('דוח לרופא: נועה/12.pdf')).toBe('דוח לרופא_ נועה_12.pdf');
   });
 });
+
+describe('Premium limits: photos and custom foods', () => {
+  const withPhotos = (n: number, id: string) => ({
+    id,
+    foods: [
+      {
+        id: 'f1',
+        attempts: Array.from({ length: n }, (_, i) => ({ id: `${id}-${i}`, date: '2026-12-01', photo: 'data:image/jpeg;base64,AA' })),
+      },
+      { id: 'f2', attempts: [{ id: `${id}-x`, date: '2026-12-02' }] },
+    ],
+  });
+
+  it('counts tasting photos across all babies', async () => {
+    const { countStoredPhotos, FREE_PHOTO_LIMIT } = await import('../premium/config');
+    expect(FREE_PHOTO_LIMIT).toBe(10);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(countStoredPhotos([withPhotos(6, 'a'), withPhotos(4, 'b')] as any)).toBe(10);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(countStoredPhotos([{ foods: undefined }] as any)).toBe(0);
+  });
+
+  it('has paywall headlines for photos and custom foods', async () => {
+    const { PAYWALL_HEADLINES } = await import('../premium/config');
+    expect(PAYWALL_HEADLINES.photos).toContain('10');
+    expect(PAYWALL_HEADLINES.customFood).toContain('מאכלים');
+  });
+});
