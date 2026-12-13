@@ -57,7 +57,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // 4. Daily reminder scheduled by the phone
   await page.getByRole('tab', { name: /פרופיל/ }).click();
-  const card = page.locator('div', { has: page.getByRole('heading', { name: 'תזכורות יומיות', exact: true }) }).last();
+  // The reminder card is the innermost white card around its heading.
+  const card = page.locator('div.shadow-soft', { has: page.getByRole('heading', { name: 'תזכורות יומיות', exact: true }) }).last();
   await card.getByRole('checkbox').first().setChecked(true, { force: true });
   await page.getByRole('button', { name: 'שמירת תזכורת' }).click();
   check('reminder saved', await has('תזכורת יומית נקבעה'));
