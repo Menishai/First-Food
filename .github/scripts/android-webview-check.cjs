@@ -116,9 +116,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(800);
   await page.getByRole('tab', { name: /דוחות/ }).click();
   await page.getByRole('button', { name: 'דו"ח בסיסי' }).click();
-  await sleep(6000);
+  // The emulator draws without a GPU, so this is much slower than on a phone. Wait up to 2 minutes.
+  const started = Date.now();
+  let cache = '';
+  while (Date.now() - started < 120000) {
+    await sleep(2000);
+    cache = await shell(`run-as ${PKG} ls -R cache`).catch(e => String(e));
+    if (/\.pdf/.test(cache)) break;
+  }
+  console.log(`report file after ${Math.round((Date.now() - started) / 1000)} s`);
+  await sleep(2500);
   await shot('6-share-sheet');
-  const cache = await shell(`run-as ${PKG} ls -R cache`).catch(e => String(e));
   check('PDF written for sharing', /\.pdf/.test(cache), cache.split('\n').filter(l => l.includes('.pdf')).join(' '));
   const focus = (await shell('dumpsys window')).split('\n').find(l => l.includes('mCurrentFocus')) || '';
   const sheetOpen = !focus.includes('com.teimali.app.MainActivity');
