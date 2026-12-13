@@ -33,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const webview = await device.webView({ pkg: PKG }, { timeout: 90000 });
   const page = await webview.page();
   const errors = [];
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${m.text()} [${m.location()?.url || ''}]`); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url()}`); });
   const has = async (text, timeout = 8000) => page.getByText(text, { exact: false }).first().waitFor({ timeout }).then(() => true, () => false);
@@ -134,9 +134,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await shot('7-detailed-paywall');
   });
 
+  const failedResources = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(e => e.responseStatus >= 400).map(e => `${e.responseStatus} ${e.name}`)).catch(() => []);
+  if (failedResources.length) console.log("failed resources:", failedResources.join(' | '));
   const ignorable = /favicon|ERR_FILE_NOT_FOUND.*\.map/;
   const realErrors = errors.filter(e => !ignorable.test(e));
   check('no console errors', realErrors.length === 0, [...new Set(realErrors)].join(' | '));
+  if (realErrors.length) console.log('console errors:\n' + [...new Set(realErrors)].join('\n'));
 
   console.log(results.join('\n'));
   const failed = results.filter(r => r.startsWith('FAIL')).length;

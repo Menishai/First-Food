@@ -35,6 +35,9 @@ export const scheduleNativeDailyReminder = async (time: string, title: string, b
         title,
         body,
         schedule: { on: { hour, minute }, allowWhileIdle: true },
+        // A feeding reminder does not need to-the-minute timing. Without this, Android 12+
+        // sends the parent to the system "Alarms & reminders" screen the first time.
+        isExactNotification: false,
       },
     ],
   });
