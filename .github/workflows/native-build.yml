@@ -68,6 +68,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: teimali-debug-apk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install Playwright (for driving the app's web view)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@^1.49.1
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

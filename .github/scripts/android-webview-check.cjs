@@ -1,0 +1,92 @@
+// Drives the debug app on the emulator through its web view (Playwright's Android support).
+// Run by .github/workflows/native-build.yml after the APK is installed. Screens go to ./launch-check/.
+const { _android: android } = require('playwright');
+const fs = require('fs');
+
+const OUT = 'launch-check';
+const PKG = 'com.teimali.app';
+const results = [];
+const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + String(extra).slice(0, 200) : ''}`);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const [device] = await android.devices();
+  const shell = async cmd => (await device.shell(cmd)).toString();
+  const shot = name => device.screenshot({ path: `${OUT}/${name}.png` });
+
+  await shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`).catch(() => {});
+  await shell(`am force-stop ${PKG}`);
+  await shell(`am start -W -n ${PKG}/.MainActivity`);
+  const webview = await device.webView({ pkg: PKG }, { timeout: 90000 });
+  const page = await webview.page();
+  const errors = [];
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  const has = async (text, timeout = 8000) => page.getByText(text, { exact: false }).first().waitFor({ timeout }).then(() => true, () => false);
+
+  // 1. First launch: onboarding with the disclaimer
+  check('first screen shows onboarding', await has('ברוכים הבאים לטעימלי', 60000));
+  await shot('1-onboarding');
+  const onboarding = page.getByRole('dialog', { name: 'ברוכים הבאים לטעימלי' });
+  await onboarding.getByRole('checkbox').check({ force: true });
+  await onboarding.getByRole('button', { name: /דלג בינתיים/ }).click();
+  check('home screen after onboarding', await has('מסע הטעימות'));
+  check('no service worker in the app', (await page.evaluate(async () => (await navigator.serviceWorker?.getRegistrations?.() || []).length)) === 0);
+  check('native-app class is set', await page.evaluate(() => document.documentElement.classList.contains('native-app') || document.body.classList.contains('native-app')));
+  await shot('2-home');
+
+  // 2. A Premium guide is locked; a basic one is open
+  await page.evaluate(() => { location.hash = '#/home/food/f6'; });
+  await sleep(1200);
+  await page.getByRole('button', { name: 'פרטי המאכל', exact: true }).click().catch(() => {});
+  check('broccoli guide locked', await has('ב-Premium'));
+  await shot('3-locked-guide');
+
+  // 3. Paywall from Settings; the Android back button closes it
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await sleep(1200);
+  await page.getByRole('button', { name: /Premium/ }).first().click();
+  check('paywall opens', await has('טעימלי Premium'));
+  check('paywall says purchases are not set up in this build', await has('הרכישה עדיין לא זמינה'));
+  await shot('4-paywall');
+  await shell('input keyevent 4');
+  await sleep(1000);
+  check('back button closes the paywall', (await page.locator('[data-paywall-open]').count()) === 0);
+  check('app still open after back', (await shell(`pidof ${PKG}`)).trim() !== '');
+
+  // 4. Daily reminder scheduled by the phone
+  await page.getByRole('tab', { name: /פרופיל/ }).click();
+  const card = page.locator('div', { has: page.getByRole('heading', { name: 'תזכורות יומיות', exact: true }) }).last();
+  await card.getByRole('checkbox').first().setChecked(true, { force: true });
+  await page.getByRole('button', { name: 'שמירת תזכורת' }).click();
+  check('reminder saved', await has('תזכורת יומית נקבעה'));
+  const alarms = await shell('dumpsys alarm');
+  check('alarm registered with Android', alarms.includes(PKG));
+  await shot('5-reminder');
+
+  // 5. Basic PDF report → file in the app's cache + share sheet
+  await page.getByRole('tab', { name: /דוחות/ }).click();
+  await page.getByRole('button', { name: 'דו"ח בסיסי' }).click();
+  await sleep(6000);
+  await shot('6-share-sheet');
+  const cache = await shell(`run-as ${PKG} ls -R cache`).catch(e => String(e));
+  check('PDF written for sharing', /\.pdf/.test(cache), cache.split('\n').filter(l => l.includes('.pdf')).join(' '));
+  await shell('input keyevent 4');
+  await sleep(1000);
+
+  // 6. Detailed report needs Premium
+  await page.getByRole('button', { name: /^דו"ח מפורט/ }).click();
+  check('detailed report opens the paywall', await has('דו"ח מפורט לרופא').catch(() => false) || (await page.locator('[data-paywall-open]').count()) > 0);
+  await shot('7-detailed-paywall');
+
+  const ignorable = /favicon|ERR_FILE_NOT_FOUND.*\.map/;
+  const realErrors = errors.filter(e => !ignorable.test(e));
+  check('no console errors', realErrors.length === 0, [...new Set(realErrors)].join(' | '));
+
+  console.log(results.join('\n'));
+  const failed = results.filter(r => r.startsWith('FAIL')).length;
+  console.log(`${results.length - failed}/${results.length} passed`);
+  await device.close();
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.log(results.join('\n')); console.log('CRASH', e.stack || e); process.exit(1); });
