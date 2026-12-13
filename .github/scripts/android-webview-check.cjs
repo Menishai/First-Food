@@ -81,8 +81,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await shot('6-share-sheet');
   const cache = await shell(`run-as ${PKG} ls -R cache`).catch(e => String(e));
   check('PDF written for sharing', /\.pdf/.test(cache), cache.split('\n').filter(l => l.includes('.pdf')).join(' '));
-  await shell('input keyevent 4');
-  await sleep(1000);
+  const focus = (await shell('dumpsys window')).split('\n').find(l => l.includes('mCurrentFocus')) || '';
+  const sheetOpen = !focus.includes('com.teimali.app.MainActivity');
+  check('share sheet opened', sheetOpen, focus.trim());
+  if (sheetOpen) { await shell('input keyevent 4'); await sleep(1500); }
 
   // 6. Detailed report needs Premium
   await page.getByRole('button', { name: /^דו"ח מפורט/ }).click();
