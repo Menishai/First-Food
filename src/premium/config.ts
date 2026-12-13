@@ -5,7 +5,7 @@
  * (it wraps the App Store and Google Play billing). The public API keys come
  * from Vite environment variables; they are safe to ship in the app.
  */
-import type { FoodItem } from '../types';
+import type { FoodItem, Profile } from '../types';
 
 const env = import.meta.env;
 
@@ -22,6 +22,17 @@ export const isPremiumPreview = (): boolean => env.VITE_PREMIUM_PREVIEW === 'tru
 
 /** Free plan: one baby profile. */
 export const FREE_PROFILE_LIMIT = 1;
+
+/** Free plan: up to this many tasting photos on the device (all babies together). */
+export const FREE_PHOTO_LIMIT = 10;
+
+/** Tasting photos stored on this device, across every baby. */
+export const countStoredPhotos = (profiles: Pick<Profile, 'foods'>[]): number =>
+  profiles.reduce(
+    (sum, profile) =>
+      sum + (profile.foods || []).reduce((n, food) => n + (food.attempts || []).filter(a => Boolean(a.photo)).length, 0),
+    0
+  );
 
 /**
  * Foods whose full guide (nutrients and age-by-age preparation) is Premium.
@@ -48,12 +59,14 @@ export const isPremiumGuideFood = (food: Pick<FoodItem, 'id' | 'isAllergen'>): b
   !food.isAllergen && PREMIUM_GUIDE_FOOD_IDS.has(food.id);
 
 /** Why the paywall opened; picks the headline. */
-export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'settings';
+export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'photos' | 'customFood' | 'settings';
 
 export const PAYWALL_HEADLINES: Record<PaywallReason, string> = {
   babies: 'מעקב אחרי יותר מתינוק אחד',
   report: 'דו"ח מפורט עם גרפים לרופא',
   guide: 'המדריך המלא לכל המזונות',
   cloud: 'גיבוי בענן ושיתוף עם בן/בת הזוג',
+  photos: `יותר מ-${FREE_PHOTO_LIMIT} תמונות ביומן`,
+  customFood: 'הוספת מאכלים שלא ברשימה',
   settings: 'טעימלי Premium',
 };

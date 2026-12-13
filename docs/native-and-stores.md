@@ -20,10 +20,12 @@ listings and the testing period. Everything inside the app is already built.
 | Logging every food, with the safety card and a short serving tip | Full preparation guides for 12 advanced foods (potato, broccoli, cauliflower, peas, green beans, spinach, mango, papaya, peach, strawberry, orange, quinoa) |
 | Full guides for stage-1 foods, all allergens, meat, fish and legumes | |
 | Basic doctor report (PDF) | Detailed doctor report (PDF, with charts and a 30-day supplement view) |
-| Unlimited photos | |
+| Up to 10 tasting photos (all babies together) | Unlimited photos |
+| Every food on the list, all allergens with their warnings and safety notes | Adding your own foods that are not on the list |
 | | Cloud backup and partner sharing (arrives in the apps in Phase 5b; only the inviting parent needs Premium) |
 
-Safety information is never behind the paywall. The website shows Premium as locked
+Safety information is never behind the paywall. Nothing already saved is taken away: a
+parent over the photo limit keeps every photo, and custom foods added earlier stay usable. The website shows Premium as locked
 and sells nothing; purchases happen only in the apps.
 
 ---
@@ -192,7 +194,8 @@ Check RevenueCat's privacy page for the current list before submitting.
 >
 > הנתונים נשמרים במכשיר שלך. אין פרסומות.
 >
-> טעימלי Premium: יותר מתינוק אחד, מדריכים מלאים למאכלים מתקדמים ודו״ח מפורט לרופא.
+> טעימלי Premium: יותר מתינוק אחד, מדריכים מלאים למאכלים מתקדמים, דו״ח מפורט לרופא,
+> תמונות ללא הגבלה והוספת מאכלים משלכם.
 > שבוע ניסיון חינם, ואפשר לבטל בכל עת בהגדרות החנות.
 >
 > המידע באפליקציה הוא כללי ואינו מחליף ייעוץ רפואי. בכל שאלה או תגובה חריגה יש לפנות

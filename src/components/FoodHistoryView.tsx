@@ -7,6 +7,8 @@ import { compressImage } from '../utils/security';
 import { useToast } from './ToastProvider';
 import { REACTION_SYMPTOMS, formatReactionDetails } from '../data/symptoms';
 import { useFoodContext } from '../context';
+import { usePremium } from '../premium/PremiumProvider';
+import { FREE_PHOTO_LIMIT, countStoredPhotos } from '../premium/config';
 import { reactionLabel } from '../utils/gender';
 
 const AMOUNTS: Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
@@ -57,7 +59,9 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
   onOpenLightbox,
 }) => {
   const { showToast } = useToast();
-  const babySex = useFoodContext().activeProfile?.sex;
+  const { activeProfile, profiles } = useFoodContext();
+  const babySex = activeProfile?.sex;
+  const premium = usePremium();
   const [editingAttemptId, setEditingAttemptId] = useState<string | null>(null);
   const [editDate, setEditDate] = useState('');
   const [editAmount, setEditAmount] = useState<Amount>('טעימה');
@@ -359,7 +363,13 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                     <div className="flex items-center gap-2.5 pt-0.5">
                       <button
                         type="button"
-                        onClick={() => editPhotoRef.current?.click()}
+                        onClick={() => {
+                          // Adding a photo to an entry without one counts toward the free limit; replacing does not.
+                          const original = food.attempts.find(a => a.id === editingAttemptId);
+                          const adding = !editPhoto && !original?.photo;
+                          if (adding && countStoredPhotos(profiles) >= FREE_PHOTO_LIMIT && !premium.requirePremium('photos')) return;
+                          editPhotoRef.current?.click();
+                        }}
                         className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-brand-sand rounded text-xs font-bold text-brand-sage hover:bg-brand-cream"
                       >
                         <ImageIcon size={12} />
