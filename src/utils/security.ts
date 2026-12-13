@@ -245,6 +245,7 @@ const sanitizeAttempt = (raw: unknown): Attempt | null => {
   const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.slice(0, 80) : generateId('att-');
   const time = typeof obj.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.time) ? obj.time : undefined;
   const reactionDetails = sanitizeReactionDetails(obj.reactionDetails);
+  const updatedAt = sanitizeTimestamp(obj.updatedAt);
 
   return {
     id,
@@ -256,7 +257,30 @@ const sanitizeAttempt = (raw: unknown): Attempt | null => {
     ...(photo ? { photo } : {}),
     ...(time ? { time } : {}),
     ...(reactionDetails ? { reactionDetails } : {}),
+    ...(updatedAt ? { updatedAt } : {}),
   };
+};
+
+/** A plausible ms-since-epoch timestamp (2020 to 2100), or undefined. */
+export const sanitizeTimestamp = (raw: unknown): number | undefined =>
+  typeof raw === 'number' && Number.isFinite(raw) && raw > 1_577_836_800_000 && raw < 4_102_444_800_000
+    ? Math.round(raw)
+    : undefined;
+
+/** Tombstones older than this are dropped; every device syncs well within it. */
+export const TOMBSTONE_MAX_AGE_MS = 400 * 24 * 60 * 60 * 1000;
+
+/** id → deletion time map, capped and pruned. */
+export const sanitizeTombstones = (raw: unknown, now = Date.now()): Record<string, number> | undefined => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .map(([id, ts]) => [id.slice(0, 120), sanitizeTimestamp(ts)] as const)
+    .filter((e): e is readonly [string, number] => Boolean(e[0]) && e[1] !== undefined && now - e[1] < TOMBSTONE_MAX_AGE_MS)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5000);
+  for (const [id, ts] of entries) out[id] = ts;
+  return Object.keys(out).length > 0 ? out : undefined;
 };
 
 const sanitizeReactionDetails = (raw: unknown): ReactionDetails | undefined => {
@@ -297,7 +321,9 @@ const sanitizeSupplementLog = (raw: unknown): Record<string, SupplementDay> | un
     const day: SupplementDay = {};
     if (v.vitaminD === true) day.vitaminD = true;
     if (v.iron === true) day.iron = true;
-    if (day.vitaminD || day.iron) out[date] = day;
+    const at = sanitizeTimestamp(v.at);
+    if (at) day.at = at;
+    if (day.vitaminD || day.iron || day.at) out[date] = day;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 };
@@ -355,6 +381,7 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
     const servingSuggestion =
       typeof obj.servingSuggestion === 'string' ? obj.servingSuggestion.trim().slice(0, 500) : undefined;
     const image = isSafeImageDataUrl(obj.image) ? obj.image : undefined;
+    const updatedAt = sanitizeTimestamp(obj.updatedAt);
     const attempts = Array.isArray(obj.attempts)
       ? obj.attempts
           .map(sanitizeAttempt)
@@ -371,6 +398,7 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
       recommendedPhase,
       ...(servingSuggestion ? { servingSuggestion } : {}),
       ...(image ? { image } : {}),
+      ...(updatedAt ? { updatedAt } : {}),
       attempts,
       status: calculateFoodStatusSafe(attempts),
       allergenWarningAcknowledged: Boolean(obj.allergenWarningAcknowledged),
@@ -401,6 +429,9 @@ export const sanitizeImportedProfile = (
   const allergyRisk = sanitizeAllergyRisk(obj.allergyRisk);
   const supplementLog = sanitizeSupplementLog(obj.supplementLog);
   const supplementsHidden = obj.supplementsHidden === true;
+  const metaUpdatedAt = sanitizeTimestamp(obj.metaUpdatedAt);
+  const deletedAttempts = sanitizeTombstones(obj.deletedAttempts);
+  const deletedFoods = sanitizeTombstones(obj.deletedFoods);
   const reminderEnabled = typeof obj.reminderEnabled === 'boolean' ? obj.reminderEnabled : undefined;
   const reminderTime =
     typeof obj.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(obj.reminderTime)
@@ -421,6 +452,9 @@ export const sanitizeImportedProfile = (
     ...(allergyRisk ? { allergyRisk } : {}),
     ...(supplementLog ? { supplementLog } : {}),
     ...(supplementsHidden ? { supplementsHidden } : {}),
+    ...(metaUpdatedAt ? { metaUpdatedAt } : {}),
+    ...(deletedAttempts ? { deletedAttempts } : {}),
+    ...(deletedFoods ? { deletedFoods } : {}),
     ...(reminderEnabled !== undefined ? { reminderEnabled } : {}),
     ...(reminderTime ? { reminderTime } : {}),
     ...(reminderType ? { reminderType } : {}),

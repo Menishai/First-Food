@@ -80,8 +80,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const log = { ...(activeProfile?.supplementLog ?? {}) };
     const day = { ...(log[today] ?? {}) };
     day[key] = !day[key] || undefined;
-    if (day.vitaminD || day.iron) log[today] = day;
-    else delete log[today];
+    // Keep the day with its timestamp even when un-ticked, so the change syncs to other devices.
+    log[today] = { ...day, at: Date.now() };
     updateActiveProfile({ supplementLog: log });
   };
 

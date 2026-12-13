@@ -20,6 +20,8 @@ export interface Attempt {
   time?: string;
   /** Structured details when reaction is 'תגובה אלרגית'. */
   reactionDetails?: ReactionDetails;
+  /** Last change (ms since epoch); lets cloud sync keep the newest edit. */
+  updatedAt?: number;
 }
 
 export interface AllergyRisk {
@@ -31,6 +33,8 @@ export interface AllergyRisk {
 export interface SupplementDay {
   vitaminD?: boolean;
   iron?: boolean;
+  /** Last change (ms since epoch), so an un-tick on one device reaches the others. */
+  at?: number;
 }
 
 export interface ReactionDetails {
@@ -56,6 +60,12 @@ export interface Profile {
   /** Parents can hide the supplement card (e.g. if their doctor gave other advice). */
   supplementsHidden?: boolean;
   foods: FoodItem[];
+  /** Last change to the synced profile details (ms since epoch). */
+  metaUpdatedAt?: number;
+  /** Deleted tastes (id → ms since epoch), so a deletion reaches other devices. */
+  deletedAttempts?: Record<string, number>;
+  /** Deleted custom foods (id → ms since epoch). */
+  deletedFoods?: Record<string, number>;
   reminderEnabled?: boolean;
   reminderTime?: string;
   reminderType?: string;
@@ -76,4 +86,6 @@ export interface FoodItem {
   allergenWarningAcknowledged?: boolean;
   image?: string;
   allergenGroup?: AllergenGroup;
+  /** Custom foods only: last change (ms since epoch). */
+  updatedAt?: number;
 }

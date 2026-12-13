@@ -17,7 +17,10 @@ import {
   supportsWebNotifications,
 } from '../utils/reminderUtils';
 import { STAGES_CONFIG } from '../data/stages';
-import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../data/legal';
+import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE, PRIVACY_POLICY_URL, TERMS_URL } from '../data/legal';
+import { AccountPanel } from './AccountPanel';
+import { isCloudConfigured } from '../cloud/config';
+import { OPEN_ACCOUNT_TAB_KEY, readFlag, writeFlag } from '../cloud/localState';
 import { BabySexPicker } from './BabySexPicker';
 import { HealthBackgroundFields } from './HealthBackgroundFields';
 import { initialFoods } from '../data';
@@ -41,13 +44,14 @@ import {
   Lock,
   SlidersHorizontal,
   FileText,
+  Cloud,
 } from 'lucide-react';
 
 interface SettingsViewProps {
   setIsGuidelinesOpen: (open: boolean) => void;
 }
 
-type ProfileSubTab = 'progress' | 'profile' | 'data';
+type ProfileSubTab = 'progress' | 'profile' | 'account' | 'data';
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen }) => {
   const {
@@ -63,7 +67,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
   } = useFoodContext();
   const { showToast, confirmDialog } = useToast();
 
-  const [subTab, setSubTab] = useState<ProfileSubTab>('progress');
+  const cloudConfigured = isCloudConfigured();
+  // After an email sign-in link (or a deep link), open the account tab.
+  const [subTab, setSubTab] = useState<ProfileSubTab>(() => {
+    if (cloudConfigured && readFlag(OPEN_ACCOUNT_TAB_KEY)) {
+      writeFlag(OPEN_ACCOUNT_TAB_KEY, null);
+      return 'account';
+    }
+    return 'progress';
+  });
   const [expandedStage, setExpandedStage] = useState<1 | 2 | 3 | null>(null);
 
   const [newProfileName, setNewProfileName] = useState('');
@@ -490,14 +502,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
       {/* 3-Tab Segmented Switcher */}
       <div
-        className="grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-brand-sand/50 shadow-soft"
+        className={`grid ${cloudConfigured ? 'grid-cols-4' : 'grid-cols-3'} gap-1 bg-white p-1 rounded-xl border border-brand-sand/50 shadow-soft`}
         role="tablist"
         aria-label="תתי לשוניות פרופיל"
       >
         {[
           { id: 'progress' as const, label: 'הישגים', icon: Award },
-          { id: 'profile' as const, label: 'פרופיל ותזכורות', icon: SlidersHorizontal },
-          { id: 'data' as const, label: 'דוחות וגיבוי', icon: FileText },
+          { id: 'profile' as const, label: cloudConfigured ? 'פרופיל' : 'פרופיל ותזכורות', icon: SlidersHorizontal },
+          ...(cloudConfigured ? [{ id: 'account' as const, label: 'חשבון', icon: Cloud }] : []),
+          { id: 'data' as const, label: cloudConfigured ? 'דוחות' : 'דוחות וגיבוי', icon: FileText },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = subTab === tab.id;
@@ -950,7 +963,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
             )}
           </div>
 
-          {/* Partner Sync Collapsible Card */}
+          {/* Partner Sync Collapsible Card — replaced by account-based sharing when the cloud is set up */}
+          {!cloudConfigured && (
           <div className="bg-white rounded-xl border border-brand-sand/50 shadow-soft overflow-hidden text-right">
             <button
               type="button"
@@ -1029,10 +1043,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               </div>
             )}
           </div>
+          )}
         </div>
       )}
 
       {/* TAB 3: REPORTS, EXPORT & BACKUP */}
+      {subTab === 'account' && cloudConfigured && <AccountPanel />}
+
       {subTab === 'data' && (
         <div className="flex flex-col gap-3.5 duration-300">
           {/* Clinical Medical Report Card */}
@@ -1121,7 +1138,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
             <p className="text-xs text-brand-olive/80 font-semibold leading-relaxed">{MEDICAL_DISCLAIMER_TEXT}</p>
             <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed">
               מקורות עיקריים: חוזר אגף התזונה של משרד הבריאות על הזנת תינוקות ופעוטות (אוקטובר 2021) והנחיות עזרה ראשונה
-              לתינוקות. כל הנתונים שתזינו נשמרים במכשיר זה בלבד ואינם נשלחים לשרת.
+              לתינוקות. הנתונים שתזינו נשמרים במכשיר זה
+              {cloudConfigured ? ', ונשמרים גם בענן רק אם בחרתם להיכנס לחשבון.' : ' בלבד ואינם נשלחים לשרת.'}
+            </p>
+            <p className="text-xs font-bold text-brand-olive/80 flex gap-3">
+              <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener" className="underline">
+                מדיניות הפרטיות
+              </a>
+              <a href={TERMS_URL} target="_blank" rel="noopener" className="underline">
+                תנאי השימוש
+              </a>
             </p>
           </div>
 
