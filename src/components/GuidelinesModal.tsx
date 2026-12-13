@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { motion } from 'motion/react';
-import { X, AlertTriangle, Droplets, Egg, Fish, Info, PhoneCall, ShieldAlert, CupSoda } from 'lucide-react';
+import { X, AlertTriangle, Droplets, Egg, Eye, Info, PhoneCall, ShieldAlert, CupSoda } from 'lucide-react';
 
 interface GuidelinesModalProps {
   onClose: () => void;
@@ -36,7 +36,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
     },
     {
       title: 'חלב פרה ומוצרי חלב',
-      desc: 'חלב פרה ניגר כמשקה מותר מגיל שנה בלבד. מוצרי חלב מותססים לא ממותקים (יוגורט טבעי, גבינה לבנה 5%) ניתן לשלב בהדרגה החל מגיל 9 חודשים.',
+      desc: 'חלב פרה כמשקה — רק מגיל שנה. מוצרי חלב לא ממותקים (יוגורט טבעי, גבינה לבנה, לבן) אפשר להציע כבר מגיל 6 חודשים, כחלק מהמזון המשלים (חוזר משרד הבריאות, 2021).',
       icon: '🥛',
       alert: false,
     },
@@ -55,7 +55,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
     {
       title: 'השגחה מלאה וישיבה זקופה',
       desc: 'האכילו תמיד בישיבה זקופה ויציבה (בכיסא אוכל או על הברכיים), לעולם לא בשכיבה, בנסיעה או ללא השגחת מבוגר צמודה.',
-      element: <Fish size={20} className="text-brand-sage" />,
+      element: <Eye size={20} className="text-brand-sage" />,
       alert: false,
     },
   ];
@@ -88,7 +88,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
                 דגשי בטיחות וחירום — טעימלי
               </h2>
               <p className="text-[10px] font-bold text-brand-olive/50 mt-1">
-                על פי הנחיות משרד הבריאות לחשיפה בטוחה
+                מידע כללי לחירום ולבטיחות — אינו מחליף ייעוץ רפואי
               </p>
             </div>
           </div>
@@ -112,10 +112,10 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
               </div>
               <a
                 href="tel:101"
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold shadow-soft hover:bg-red-700 transition-colors shrink-0"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-red-600 text-white text-sm font-bold shadow-soft hover:bg-red-700 transition-colors shrink-0"
               >
-                <PhoneCall size={12} />
-                101
+                <PhoneCall size={16} />
+                חיוג 101
               </a>
             </div>
             <p className="text-xs text-red-900 font-semibold leading-relaxed">
@@ -143,10 +143,26 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
               <div className="bg-red-50/70 p-3 rounded-lg border border-red-200">
                 <div className="text-xs font-bold text-red-700 mb-1">🔴 חנק אמיתי (מצב חירום!)</div>
                 <p className="text-[11px] text-red-900/85 font-semibold leading-relaxed">
-                  <strong>שקט:</strong> התינוק אינו מסוגל להשתעל, לבכות או להוציא קול, ועורו מאדים/מכחיל. יש לבצע מיד פעולות החייאה/הוצאת גוף זר ולהזעיק 101.
+                  <strong>שקט:</strong> התינוק אינו מסוגל להשתעל, לבכות או לנשום, והשפתיים והעור מכחילים. פעלו מיד לפי השלבים שלמטה והזעיקו 101.
                 </p>
               </div>
             </div>
+          </div>
+
+          {/* Infant choking first aid (under 1 year) */}
+          <div className="bg-white border-2 border-red-200 rounded-xl p-4 flex flex-col gap-2.5 shadow-soft">
+            <h3 className="font-serif font-bold text-sm text-red-800">מה עושים כשתינוק (עד גיל שנה) נחנק</h3>
+            <ol className="list-decimal list-inside space-y-1.5 text-xs text-brand-olive/85 font-semibold leading-relaxed">
+              <li>אם התינוק משתעל בכוח — אל תתערבו. השגיחו ועודדו אותו להמשיך להשתעל.</li>
+              <li>אם הוא לא משתעל, לא בוכה ולא נושם — בקשו ממישהו לחייג 101 מיד. לבד? חייגו 101 ברמקול והמשיכו לפעול.</li>
+              <li>השכיבו את התינוק על הבטן לאורך האמה, ראשו נמוך מגופו, ותמכו בלסת. תנו עד 5 טפיחות חזקות בין השכמות, בבסיס כף היד.</li>
+              <li>הפכו אותו על הגב, ראש נמוך, ובצעו עד 5 לחיצות חזה בשתי אצבעות, במרכז בית החזה מעט מתחת לקו הפטמות.</li>
+              <li>חזרו על 5 טפיחות ו-5 לחיצות עד שהגוף הזר נפלט או עד שצוות מד"א מגיע.</li>
+              <li>אם התינוק מאבד הכרה — התחילו החייאה והמשיכו עד הגעת מד"א.</li>
+            </ol>
+            <p className="text-[11px] text-brand-olive/70 font-bold leading-relaxed">
+              אל תכניסו אצבע לפה כדי לחפש את הגוף הזר. מומלץ מאוד לעבור קורס עזרה ראשונה לתינוקות.
+            </p>
           </div>
 
           {/* Core Guidelines */}
@@ -166,6 +182,11 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
               </div>
             </div>
           ))}
+
+          <p className="text-[11px] text-brand-olive/70 font-semibold leading-relaxed px-1 pb-1">
+            מקורות: חוזר אגף התזונה של משרד הבריאות על הזנת תינוקות ופעוטות (אוקטובר 2021); הנחיות עזרה ראשונה לתינוקות של
+            קופות החולים ומשרד החינוך. המידע כללי ואינו מחליף ייעוץ רפואי — בכל שאלה פנו לרופא הילדים או לטיפת חלב.
+          </p>
         </div>
       </motion.div>
     </motion.div>

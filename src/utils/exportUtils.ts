@@ -2,6 +2,7 @@ import { Profile, FoodItem, Status } from '../types';
 import { STAGES_CONFIG } from '../data/stages';
 import { escapeHtml, sanitizeFilename, sanitizeSpreadsheetCell } from './security';
 import { downloadXlsxWorkbook } from './xlsxBuilder';
+import { REPORT_DISCLAIMER_TEXT } from '../data/legal';
 
 const formatHebrewDate = (isoDate: string): string => {
   const parts = isoDate.split('-').map(Number);
@@ -251,10 +252,10 @@ export const printMedicalPDFAll = (
       let statusText = 'טרם נחשף';
       if (a.status === 'הושלם') {
         statusClass = 'badge-success';
-        statusText = 'נחשף בהצלחה';
+        statusText = '3 טעימות ללא תגובה';
       } else if (a.status === 'רגישות/תגובה') {
         statusClass = 'badge-danger';
-        statusText = 'רגישות / תגובה';
+        statusText = 'חשד לתגובה';
       } else if (a.status === 'בתהליך') {
         statusClass = 'badge-warning';
         statusText = 'בתהליך חשיפה';
@@ -451,7 +452,10 @@ export const printMedicalPDFAll = (
          : '<p style="font-size: 11px; color: #64748b; font-weight: 600;">אין טעימות מתועדות ביומן כרגע.</p>'
      }
 
-     <div class="footer">הופק באמצעות אפליקציית <strong>טעימלי</strong> — יומן טעימות ראשונות</div>
+     <div class="footer">
+       <p>${escapeHtml(REPORT_DISCLAIMER_TEXT)}</p>
+       <p>הופק באמצעות אפליקציית <strong>טעימלי</strong> — יומן טעימות ראשונות</p>
+     </div>
    </body>
   </html>`;
 

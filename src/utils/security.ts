@@ -11,12 +11,21 @@ const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB raw input before compression
 const MAX_IMPORT_JSON_CHARS = 8 * 1024 * 1024; // 8 MB max backup file
 const MAX_DATA_URL_CHARS = 450_000; // ~330 KB decoded
 
+/** Number of eaten exposures needed before a food counts as introduced. */
+export const REQUIRED_EXPOSURES = 3;
+
+/**
+ * Exposures that count toward introducing a food: the baby actually ate it and
+ * no reaction was logged. Refusals do not count, so three refusals never mark a
+ * food as introduced.
+ */
+export const countEatenExposures = (attempts: Attempt[]): number =>
+  attempts.filter(a => a.reaction !== 'סירב/ה' && a.reaction !== 'תגובה אלרגית').length;
+
 export const calculateFoodStatusSafe = (attempts: Attempt[]): Status => {
   if (attempts.length === 0) return 'נעול';
   if (attempts.some(a => a.reaction === 'תגובה אלרגית')) return 'רגישות/תגובה';
-  const hasRefusal = attempts.some(a => a.reaction === 'סירב/ה');
-  const requiredAttempts = hasRefusal ? 4 : 3;
-  if (attempts.length >= requiredAttempts) return 'הושלם';
+  if (countEatenExposures(attempts) >= REQUIRED_EXPOSURES) return 'הושלם';
   return 'בתהליך';
 };
 

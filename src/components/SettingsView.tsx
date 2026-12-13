@@ -16,6 +16,7 @@ import {
   supportsWebNotifications,
 } from '../utils/reminderUtils';
 import { STAGES_CONFIG } from '../data/stages';
+import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../data/legal';
 import { initialFoods } from '../data';
 import { useToast } from './ToastProvider';
 import {
@@ -543,12 +544,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
             <div className="bg-white rounded-xl p-3 border border-brand-sand/50 shadow-soft flex flex-col justify-between text-right">
               <div className="flex items-center gap-1 text-brand-sage">
                 <CheckCircle2 size={13} />
-                <span className="text-[10px] font-bold text-brand-olive/60">בטוחים</span>
+                <span className="text-[10px] font-bold text-brand-olive/60">הוכנסו לתפריט</span>
               </div>
               <span className="font-serif text-xl font-bold text-brand-olive leading-none mt-1">
                 {completedFoods.length}
               </span>
-              <span className="text-[9px] font-bold text-brand-olive/45 mt-1">סבילות מאושרת</span>
+              <span className="text-[9px] font-bold text-brand-olive/45 mt-1">3 טעימות ללא תגובה</span>
             </div>
 
             <div
@@ -1078,6 +1079,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               accept=".json,application/json"
               className="hidden"
             />
+          </div>
+
+          {/* About and legal */}
+          <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-2 text-right">
+            <h3 className="font-serif text-sm font-bold text-brand-olive">{MEDICAL_DISCLAIMER_TITLE}</h3>
+            <p className="text-xs text-brand-olive/80 font-semibold leading-relaxed">{MEDICAL_DISCLAIMER_TEXT}</p>
+            <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed">
+              מקורות עיקריים: חוזר אגף התזונה של משרד הבריאות על הזנת תינוקות ופעוטות (אוקטובר 2021) והנחיות עזרה ראשונה
+              לתינוקות. כל הנתונים שתזינו נשמרים במכשיר זה בלבד ואינם נשלחים לשרת.
+            </p>
           </div>
 
           {/* App Info / Version — Unified טעימלי Branding */}

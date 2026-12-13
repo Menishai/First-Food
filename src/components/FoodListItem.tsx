@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Star, AlertTriangle, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import { FoodItem } from '../types';
+import { countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 
 const statusStyles = {
   'נעול': {
@@ -31,8 +32,8 @@ interface FoodListItemProps {
 export const FoodListItem: React.FC<FoodListItemProps> = ({ food, onClick }) => {
   const [imgError, setImgError] = useState(false);
   const style = statusStyles[food.status];
-  const hasRefusal = food.attempts.some(a => a.reaction === 'סירב/ה');
-  const requiredStars = hasRefusal ? 4 : 3;
+  const eatenExposures = countEatenExposures(food.attempts);
+  const requiredStars = REQUIRED_EXPOSURES;
 
   return (
     <motion.button
@@ -80,7 +81,7 @@ export const FoodListItem: React.FC<FoodListItemProps> = ({ food, onClick }) => 
                   key={idx}
                   size={8}
                   className={
-                    idx < food.attempts.length
+                    idx < eatenExposures
                       ? 'fill-brand-sage text-brand-sage'
                       : 'text-brand-sand fill-brand-cream'
                   }
