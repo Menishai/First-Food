@@ -4,7 +4,7 @@ import { FoodItem } from '../types';
 import { getScientificDetails } from '../data/foodDetails';
 
 export const FOOD_STATUS_LABELS: Record<FoodItem['status'], { text: string; bg: string }> = {
-  'נעול': { text: 'טרם נוסה', bg: 'bg-brand-sand/50 text-brand-olive/60 border border-brand-sand' },
+  'נעול': { text: 'טרם נוסה', bg: 'bg-brand-sand/50 text-brand-olive/70 border border-brand-sand' },
   'בתהליך': { text: 'בתהליך חשיפה', bg: 'bg-brand-cream text-brand-sage border border-brand-sand shadow-soft' },
   'הושלם': { text: 'נאכל 3 פעמים', bg: 'bg-brand-on-primary-container text-brand-sage border border-brand-sage/20 shadow-soft' },
   'רגישות/תגובה': { text: 'חשד לתגובה', bg: 'bg-red-50 text-red-700 border border-red-200 shadow-soft' },
@@ -20,7 +20,7 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
   const statusLabel = FOOD_STATUS_LABELS[food.status] || { text: food.status, bg: 'bg-brand-sand text-brand-olive' };
 
   return (
-    <div className="flex flex-col gap-4 text-right animate-in fade-in duration-200">
+    <div className="flex flex-col gap-4 text-right duration-200">
       {/* Hero Image */}
       <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl border border-brand-sand/65 shadow-soft shrink-0">
         {food.image ? (
@@ -33,12 +33,12 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
         <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
         <div className="absolute bottom-3 right-4 flex items-center gap-2">
           {food.recommendedPhase && (
-            <span className="px-2.5 py-0.5 rounded-lg bg-brand-cream text-brand-sage font-bold text-[10px] border border-brand-sand shadow-soft">
+            <span className="px-2.5 py-0.5 rounded-lg bg-brand-cream text-brand-sage font-bold text-xs border border-brand-sand shadow-soft">
               שלב {food.recommendedPhase}
             </span>
           )}
           {food.isAllergen && (
-            <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-[10px] border border-amber-300 shadow-soft">
+            <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300 shadow-soft">
               אלרגן
             </span>
           )}
@@ -61,7 +61,7 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
       <div className="bg-white p-5 rounded-xl border border-brand-sand/40 shadow-soft flex flex-col gap-2">
         <div className="flex justify-between items-center gap-2">
           <h1 className="font-serif text-lg font-bold text-brand-olive">{food.name}</h1>
-          <span className={`px-2.5 py-0.5 rounded-lg font-bold text-[10px] shrink-0 ${statusLabel.bg}`}>
+          <span className={`px-2.5 py-0.5 rounded-lg font-bold text-xs shrink-0 ${statusLabel.bg}`}>
             {statusLabel.text}
           </span>
         </div>
@@ -105,7 +105,7 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
 
       {/* Age-Based Preparation Guide */}
       <div className="flex flex-col gap-2.5">
-        <h3 className="font-serif text-xs font-bold text-brand-olive/50 mb-0.5 mr-1">מדריך הכנה והגשה בטוחה לפי גיל</h3>
+        <h3 className="font-serif text-xs font-bold text-brand-olive/70 mb-0.5 mr-1">מדריך הכנה והגשה בטוחה לפי גיל</h3>
 
         {[
           { badge: '6ח׳', title: 'גיל 6 חודשים (חשיפה ראשונית)', body: scientific.preparation.age6m },
@@ -113,12 +113,12 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
           { badge: '12+', title: 'גיל 12 חודשים ומעלה (פעוטות)', body: scientific.preparation.age12m },
         ].map((step) => (
           <div key={step.badge} className="p-3.5 rounded-xl bg-white border border-brand-sand/50 shadow-soft flex gap-3 items-start text-right">
-            <div className="w-10 h-10 rounded-full bg-brand-cream border border-brand-sand flex items-center justify-center shrink-0 text-brand-sage font-extrabold text-[11px] shadow-soft">
+            <div className="w-10 h-10 rounded-full bg-brand-cream border border-brand-sand flex items-center justify-center shrink-0 text-brand-sage font-extrabold text-xs shadow-soft">
               {step.badge}
             </div>
             <div className="flex flex-col gap-0.5">
               <h4 className="text-xs font-bold text-brand-sage">{step.title}</h4>
-              <p className="text-[11px] text-brand-olive/70 mt-1 font-semibold leading-relaxed">{step.body}</p>
+              <p className="text-xs text-brand-olive/70 mt-1 font-semibold leading-relaxed">{step.body}</p>
             </div>
           </div>
         ))}
@@ -136,12 +136,12 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
             דגשי בטיחות ואלרגיות
           </h4>
         </div>
-        <p className="text-[11px] text-brand-olive/80 font-semibold leading-relaxed">
+        <p className="text-xs text-brand-olive/80 font-semibold leading-relaxed">
           {scientific.safety.overview}
         </p>
         <div className="flex flex-col gap-1.5 mt-1 border-t border-brand-sand/40 pt-2">
           {scientific.safety.tips.map((tip, idx) => (
-            <div key={idx} className="flex items-start gap-1.5 text-[11px] text-brand-olive/75 font-semibold leading-relaxed">
+            <div key={idx} className="flex items-start gap-1.5 text-xs text-brand-olive/75 font-semibold leading-relaxed">
               <span className="text-brand-sage mt-0.5">•</span>
               <span>{tip}</span>
             </div>

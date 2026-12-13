@@ -7,7 +7,7 @@ import { countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 const statusStyles = {
   'נעול': {
     wrapper: 'bg-white border-brand-sand/70 shadow-soft hover:border-brand-sage/40',
-    badge: 'bg-white/90 text-brand-olive/65 border-brand-sand',
+    badge: 'bg-white/90 text-brand-olive/70 border-brand-sand',
     iconText: 'טרם נוסה',
     icon: null,
   },
@@ -70,7 +70,7 @@ export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
         {/* Top Status Pill */}
         {food.status !== 'נעול' && (
           <span
-            className={`absolute top-1.5 right-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md border backdrop-blur-sm shadow-soft flex items-center gap-0.5 ${style.badge}`}
+            className={`absolute top-1.5 right-1.5 text-xs font-bold px-1.5 py-0.5 rounded-md border backdrop-blur-sm shadow-soft flex items-center gap-0.5 ${style.badge}`}
           >
             {food.status === 'הושלם' && <Check size={9} strokeWidth={3} />}
             {food.status === 'רגישות/תגובה' && <AlertTriangle size={9} strokeWidth={2.5} />}
@@ -80,7 +80,7 @@ export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
 
         {/* Allergen Tag */}
         {food.isAllergen && (
-          <span className="absolute top-1.5 left-1.5 text-[9px] bg-amber-100/95 border border-amber-300 text-amber-900 px-1.5 py-0.5 rounded-md font-bold shadow-soft">
+          <span className="absolute top-1.5 left-1.5 text-xs bg-amber-100/95 border border-amber-300 text-amber-900 px-1.5 py-0.5 rounded-md font-bold shadow-soft">
             אלרגן
           </span>
         )}
@@ -110,11 +110,11 @@ export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
         </div>
 
         <div className="flex items-center justify-between gap-1 w-full mt-auto">
-          <span className="text-[10px] text-brand-olive/50 font-bold truncate">
+          <span className="text-xs text-brand-olive/70 font-bold truncate">
             {food.attempts.length > 0 ? `${food.attempts.length} טעימות` : food.category}
           </span>
           {food.recommendedPhase && (
-            <span className="text-[9px] bg-brand-cream border border-brand-sand text-brand-sage px-1.5 py-0.5 rounded font-bold shrink-0">
+            <span className="text-xs bg-brand-cream border border-brand-sand text-brand-sage px-1.5 py-0.5 rounded font-bold shrink-0">
               שלב {food.recommendedPhase}
             </span>
           )}

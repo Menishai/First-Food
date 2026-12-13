@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Sparkles, Calendar, Baby, ShieldAlert } from 'lucide-react';
+import { BabySexPicker } from './BabySexPicker';
+import type { BabySex } from '../utils/gender';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE, recordDisclaimerAccepted } from '../data/legal';
 import { getBabyAge, getCurrentMilestone, getLocalDateString } from '../utils/babyUtils';
 
 interface OnboardingModalProps {
   initialName?: string;
-  onComplete: (name: string, birthDate?: string) => void;
+  onComplete: (name: string, birthDate?: string, sex?: BabySex) => void;
   onSkip: () => void;
 }
 
@@ -15,8 +17,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onComplete,
   onSkip,
 }) => {
-  const [name, setName] = useState(initialName === 'אריאל' ? '' : initialName);
+  const [name, setName] = useState(initialName === 'אריאל' || initialName === 'התינוק/ת' ? '' : initialName);
   const [birthDate, setBirthDate] = useState('');
+  const [sex, setSex] = useState<BabySex | undefined>(undefined);
   const [acceptedDisclaimer, setAcceptedDisclaimer] = useState(false);
 
   const today = getLocalDateString();
@@ -28,7 +31,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     if (!acceptedDisclaimer) return;
     recordDisclaimerAccepted();
     const finalName = name.trim() || 'הקטנטן/ה';
-    onComplete(finalName, birthDate || undefined);
+    onComplete(finalName, birthDate || undefined, sex);
   };
 
   return (
@@ -69,7 +72,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </p>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="onboarding-name" className="text-[11px] font-bold text-brand-olive/70 flex items-center gap-1.5">
+            <label htmlFor="onboarding-name" className="text-xs font-bold text-brand-olive/70 flex items-center gap-1.5">
               <Baby size={14} className="text-brand-sage" />
               שם התינוק/ת
             </label>
@@ -86,7 +89,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="onboarding-dob" className="text-[11px] font-bold text-brand-olive/70 flex items-center gap-1.5">
+            <span className="text-xs font-bold text-brand-olive/70">איך לפנות לתינוק/ת באפליקציה?</span>
+            <BabySexPicker value={sex} onChange={setSex} />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="onboarding-dob" className="text-xs font-bold text-brand-olive/70 flex items-center gap-1.5">
               <Calendar size={14} className="text-brand-sage" />
               תאריך לידה (להתאמת שלבי הטעימות)
             </label>
@@ -105,7 +113,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <span className="text-xs font-bold text-brand-sage">
                 ✨ {previewAge} • {previewMilestone.label}
               </span>
-              <span className="text-[11px] text-brand-olive/75 font-semibold leading-relaxed">
+              <span className="text-xs text-brand-olive/75 font-semibold leading-relaxed">
                 {previewMilestone.desc}
               </span>
             </div>
@@ -145,7 +153,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 recordDisclaimerAccepted();
                 onSkip();
               }}
-              className="w-full py-2 text-xs font-bold text-brand-olive/60 hover:text-brand-olive transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2 text-xs font-bold text-brand-olive/70 hover:text-brand-olive transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               דלג בינתיים (אפשר להגדיר בכל עת)
             </button>

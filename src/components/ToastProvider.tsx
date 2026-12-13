@@ -146,7 +146,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                       toast.onAction?.();
                       dismissToast(toast.id);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-brand-sage text-white text-[11px] font-bold hover:bg-brand-sage/90 transition-colors"
+                    className="px-2.5 py-1 rounded-lg bg-brand-sage text-white text-xs font-bold hover:bg-brand-sage/90 transition-colors"
                   >
                     {toast.actionLabel}
                   </button>
@@ -155,7 +155,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                   type="button"
                   onClick={() => dismissToast(toast.id)}
                   aria-label="סגירת הודעה"
-                  className="p-1 rounded-lg text-brand-olive/40 hover:text-brand-olive transition-colors"
+                  className="p-1 rounded-lg text-brand-olive/70 hover:text-brand-olive transition-colors"
                 >
                   <X size={14} />
                 </button>

@@ -6,6 +6,8 @@ import { formatLocalDateHe, getLocalDateString } from '../utils/babyUtils';
 import { compressImage } from '../utils/security';
 import { useToast } from './ToastProvider';
 import { REACTION_SYMPTOMS } from '../data/symptoms';
+import { useFoodContext } from '../context';
+import { reactionLabel } from '../utils/gender';
 
 const AMOUNTS: Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
 const REACTIONS: Reaction[] = ['אהב/ה', 'ניטרלי', 'סירב/ה', 'תגובה אלרגית'];
@@ -55,6 +57,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
   onOpenLightbox,
 }) => {
   const { showToast } = useToast();
+  const babySex = useFoodContext().activeProfile?.sex;
   const [editingAttemptId, setEditingAttemptId] = useState<string | null>(null);
   const [editDate, setEditDate] = useState('');
   const [editAmount, setEditAmount] = useState<Amount>('טעימה');
@@ -112,7 +115,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
         </h3>
 
         <div
-          className="flex flex-wrap items-center gap-2.5 text-[10px] font-bold text-brand-olive/55 bg-white border border-brand-sand p-2 rounded-lg shadow-soft"
+          className="flex flex-wrap items-center gap-2.5 text-xs font-bold text-brand-olive/70 bg-white border border-brand-sand p-2 rounded-lg shadow-soft"
           dir="rtl"
         >
           <span className="text-brand-sage">מקרא:</span>
@@ -200,17 +203,17 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-brand-olive">טעימה של {food.name}</p>
                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                      <span className="text-[10px] font-bold text-brand-olive/50">
+                      <span className="text-xs font-bold text-brand-olive/70">
                         {formatLocalDateHe(attempt.date)}
                       </span>
                       <span className="text-brand-sand text-xs">•</span>
-                      <span className="text-[10px] font-bold text-brand-sage">
+                      <span className="text-xs font-bold text-brand-sage">
                         {AMOUNT_ICONS[attempt.amount]} {attempt.amount}
                       </span>
                       {attempt.preparation && (
                         <>
                           <span className="text-brand-sand text-xs">•</span>
-                          <span className="text-[10px] font-semibold text-brand-olive/55">
+                          <span className="text-xs font-semibold text-brand-olive/70">
                             {attempt.preparation}
                           </span>
                         </>
@@ -220,7 +223,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
 
                   <div className="flex items-center gap-1 shrink-0">
                     <div
-                      className={`text-[10px] px-2 py-0.5 rounded font-bold flex items-center gap-1 shadow-soft border ${
+                      className={`text-xs px-2 py-0.5 rounded font-bold flex items-center gap-1 shadow-soft border ${
                         attempt.reaction === 'אהב/ה'
                           ? 'bg-brand-on-primary-container text-brand-sage border-brand-sage/20'
                           : attempt.reaction === 'תגובה אלרגית'
@@ -230,18 +233,18 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                               : 'bg-brand-sand/80 text-brand-olive border-brand-sand'
                       }`}
                     >
-                      {attempt.reaction === 'אהב/ה' && <span className="text-[10px]">😍</span>}
-                      {attempt.reaction === 'ניטרלי' && <span className="text-[10px]">😐</span>}
-                      {attempt.reaction === 'סירב/ה' && <span className="text-[10px]">🙅</span>}
+                      {attempt.reaction === 'אהב/ה' && <span className="text-xs">😍</span>}
+                      {attempt.reaction === 'ניטרלי' && <span className="text-xs">😐</span>}
+                      {attempt.reaction === 'סירב/ה' && <span className="text-xs">🙅</span>}
                       {attempt.reaction === 'תגובה אלרגית' && <AlertCircle size={10} strokeWidth={2.5} />}
-                      <span>{attempt.reaction}</span>
+                      <span>{reactionLabel(attempt.reaction, babySex)}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleStartEdit(attempt)}
                       title="עריכת טעימה"
                       aria-label="עריכת טעימה"
-                      className="p-1.5 rounded text-brand-olive/45 hover:text-brand-sage hover:bg-brand-cream transition-colors"
+                      className="p-1.5 rounded text-brand-olive/70 hover:text-brand-sage hover:bg-brand-cream transition-colors"
                     >
                       <Edit3 size={13} />
                     </button>
@@ -250,7 +253,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                       onClick={() => onDeleteAttempt(attempt.id)}
                       title="מחיקת טעימה"
                       aria-label="מחיקת טעימה"
-                      className="p-1.5 rounded text-brand-olive/45 hover:text-red-600 hover:bg-red-50 transition-colors"
+                      className="p-1.5 rounded text-brand-olive/70 hover:text-red-600 hover:bg-red-50 transition-colors"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -259,10 +262,10 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
 
                 {editingAttemptId === attempt.id ? (
                   <div className="flex flex-col gap-2.5 mt-3 bg-brand-cream/30 p-3 rounded-lg border border-brand-sand/50 text-right">
-                    <div className="text-[10px] font-bold text-brand-sage">עריכת פרטי טעימה</div>
+                    <div className="text-xs font-bold text-brand-sage">עריכת פרטי טעימה</div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="flex flex-col gap-1">
-                        <label className="text-[9px] font-bold text-brand-olive/50">תאריך</label>
+                        <label className="text-xs font-bold text-brand-olive/70">תאריך</label>
                         <input
                           type="date"
                           max={getLocalDateString()}
@@ -272,7 +275,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[9px] font-bold text-brand-olive/50">כמות</label>
+                        <label className="text-xs font-bold text-brand-olive/70">כמות</label>
                         <select
                           value={editAmount}
                           onChange={(e) => setEditAmount(e.target.value as Amount)}
@@ -286,19 +289,19 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="flex flex-col gap-1">
-                        <label className="text-[9px] font-bold text-brand-olive/50">תגובה</label>
+                        <label className="text-xs font-bold text-brand-olive/70">תגובה</label>
                         <select
                           value={editReaction}
                           onChange={(e) => setEditReaction(e.target.value as Reaction)}
                           className="p-1.5 bg-white border border-brand-sand rounded text-xs text-brand-olive outline-none"
                         >
                           {REACTIONS.map(r => (
-                            <option key={r} value={r}>{r}</option>
+                            <option key={r} value={r}>{reactionLabel(r, babySex)}</option>
                           ))}
                         </select>
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[9px] font-bold text-brand-olive/50">צורת הגשה</label>
+                        <label className="text-xs font-bold text-brand-olive/70">צורת הגשה</label>
                         <select
                           value={editPreparation}
                           onChange={(e) => setEditPreparation(e.target.value as Preparation)}
@@ -320,7 +323,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                               key={s}
                               type="button"
                               onClick={() => setEditNotes(toggleSymptomInText(editNotes, s))}
-                              className={`py-0.5 px-2 text-[10px] font-bold rounded border ${
+                              className={`py-0.5 px-2 text-xs font-bold rounded border ${
                                 isSelected
                                   ? 'bg-red-700 text-white border-red-700'
                                   : 'bg-white text-red-800 border-red-200'
@@ -334,7 +337,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                     )}
 
                     <div className="flex flex-col gap-1">
-                      <label className="text-[9px] font-bold text-brand-olive/50">הערות</label>
+                      <label className="text-xs font-bold text-brand-olive/70">הערות</label>
                       <input
                         type="text"
                         maxLength={2000}
@@ -350,7 +353,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                       <button
                         type="button"
                         onClick={() => editPhotoRef.current?.click()}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-brand-sand rounded text-[11px] font-bold text-brand-sage hover:bg-brand-cream"
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-brand-sand rounded text-xs font-bold text-brand-sage hover:bg-brand-cream"
                       >
                         <ImageIcon size={12} />
                         {editPhoto ? 'החלפת תמונה' : 'הוספת תמונה'}
@@ -369,7 +372,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                             type="button"
                             onClick={() => setEditPhoto(undefined)}
                             aria-label="הסרת תמונה"
-                            className="absolute -top-1 -left-1 w-4 h-4 bg-red-600 text-white rounded-full text-[9px] flex items-center justify-center font-bold"
+                            className="absolute -top-1 -left-1 w-4 h-4 bg-red-600 text-white rounded-full text-xs flex items-center justify-center font-bold"
                           >
                             ✕
                           </button>

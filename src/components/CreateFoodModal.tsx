@@ -83,7 +83,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
         initial={{ scale: 0.98, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.98, opacity: 0, y: 5 }}
-        className="bg-white w-full max-w-md rounded-xl shadow-xl flex flex-col max-h-[90vh] relative z-10 overflow-hidden border border-brand-sand/50 m-4 touch-pan-y"
+        className="bg-white w-full max-w-md rounded-xl shadow-xl flex flex-col max-h-[90dvh] relative z-10 overflow-hidden border border-brand-sand/50 m-4 touch-pan-y"
       >
         <div className="px-5 py-3.5 flex justify-between items-center bg-white border-b border-brand-sand/40 relative select-none">
           <div className="flex items-center gap-3">
@@ -92,14 +92,14 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
             </div>
             <div className="flex flex-col">
               <h2 className="text-base font-serif font-bold text-brand-olive leading-none">הוספת מאכל חדש</h2>
-              <p className="text-[10px] font-bold text-brand-olive/45 mt-0.5">יצירת מאכל שאינו מופיע ברשימה</p>
+              <p className="text-xs font-bold text-brand-olive/70 mt-0.5">יצירת מאכל שאינו מופיע ברשימה</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="סגירת חלון"
-            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-brand-cream text-brand-olive/50 transition-colors active:scale-90"
+            className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-brand-cream text-brand-olive/70 transition-colors active:scale-90"
           >
             <X size={18} />
           </button>
@@ -108,7 +108,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
         <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4 overflow-y-auto no-scrollbar">
           {/* Name Input */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-brand-olive/50">שם המאכל</label>
+            <label className="text-xs font-bold text-brand-olive/70">שם המאכל</label>
             <input
               type="text"
               required
@@ -117,14 +117,14 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="למשל: דלעת ערמונים, ארטישוק ירושלמי..."
-              className="p-3 bg-brand-cream/30 border border-brand-sand/60 rounded-lg w-full text-brand-olive focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage focus:outline-none transition-all font-semibold text-sm placeholder:text-brand-olive/30"
+              className="p-3 bg-brand-cream/30 border border-brand-sand/60 rounded-lg w-full text-brand-olive focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage focus:outline-none transition-all font-semibold text-sm placeholder:text-brand-olive/55"
             />
           </div>
 
           {/* Icon Picker */}
           <div className="flex flex-col gap-1.5">
             <div className="flex justify-between items-center">
-              <label className="text-[10px] font-bold text-brand-olive/50">אייקון / אמוג׳י</label>
+              <label className="text-xs font-bold text-brand-olive/70">אייקון / אמוג׳י</label>
               <div className="bg-brand-cream border border-brand-sand/60 px-3 py-0.5 rounded-lg text-lg shadow-soft font-bold">
                 {icon}
               </div>
@@ -149,7 +149,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
 
           {/* Category Picker */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-brand-olive/50">קטגוריה</label>
+            <label className="text-xs font-bold text-brand-olive/70">קטגוריה</label>
             <div className="grid grid-cols-2 gap-2">
               {CATEGORIES.map(cat => (
                 <button
@@ -163,7 +163,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
                   }`}
                 >
                   <span className="text-xs p-1 rounded bg-white border border-brand-sand/30 shadow-soft">{cat.icon}</span>
-                  <span className={`text-xs font-bold ${category === cat.id ? 'text-brand-sage' : 'text-brand-olive/60'}`}>
+                  <span className={`text-xs font-bold ${category === cat.id ? 'text-brand-sage' : 'text-brand-olive/70'}`}>
                     {cat.label}
                   </span>
                 </button>
@@ -173,7 +173,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
 
           {/* Stage Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-brand-olive/50">שלב מומלץ</label>
+            <label className="text-xs font-bold text-brand-olive/70">שלב מומלץ</label>
             <div className="grid grid-cols-3 gap-2">
               {([1, 2, 3] as StageNumber[]).map(stageNum => {
                 const st = STAGES_CONFIG[stageNum];
@@ -189,7 +189,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
                     }`}
                   >
                     <div className="text-xs font-bold">{st.label}</div>
-                    <div className={`text-[9px] font-semibold ${recommendedPhase === stageNum ? 'text-white/80' : 'text-brand-olive/45'}`}>
+                    <div className={`text-xs font-semibold ${recommendedPhase === stageNum ? 'text-white/80' : 'text-brand-olive/70'}`}>
                       {st.ageBadge}
                     </div>
                   </button>
@@ -215,7 +215,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
 
           {/* Optional serving note */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-brand-olive/50">הצעת הגשה (אופציונלי)</label>
+            <label className="text-xs font-bold text-brand-olive/70">הצעת הגשה (אופציונלי)</label>
             <input
               type="text"
               maxLength={300}
