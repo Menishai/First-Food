@@ -145,7 +145,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const failedResources = await page.evaluate(() => performance.getEntriesByType('resource')
     .filter(e => e.responseStatus >= 400).map(e => `${e.responseStatus} ${e.name}`)).catch(() => []);
   if (failedResources.length) console.log("failed resources:", failedResources.join(' | '));
-  const ignorable = /favicon|ERR_FILE_NOT_FOUND.*\.map/;
+  // favicon: the web view asks for one the app doesn't need. "Share canceled": Capacitor's debug
+  // bridge logs the share sheet being closed (the check closes it on purpose; the app ignores it).
+  const ignorable = /favicon|ERR_FILE_NOT_FOUND.*\.map|Share canceled/;
   const realErrors = errors.filter(e => !ignorable.test(e));
   check('no console errors', realErrors.length === 0, [...new Set(realErrors)].join(' | '));
   if (realErrors.length) console.log('console errors:\n' + [...new Set(realErrors)].join('\n'));
