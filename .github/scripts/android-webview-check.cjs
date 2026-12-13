@@ -64,7 +64,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.getByRole('tab', { name: /פרופיל/ }).click();
   // The reminder card is the innermost white card around its heading.
   const card = page.locator('div.shadow-soft', { has: page.getByRole('heading', { name: 'תזכורות יומיות', exact: true }) }).last();
-  await card.getByRole('checkbox').first().setChecked(true, { force: true });
+  const toggle = card.getByRole('checkbox').first();
+  // The switch is a visually hidden input; a DOM click is what a tap on its label does.
+  if (!(await toggle.isChecked())) await toggle.evaluate(el => el.click());
+  check('reminder switch on', await toggle.isChecked());
   await page.getByRole('button', { name: 'שמירת תזכורת' }).click();
   check('reminder saved', await has('תזכורת יומית נקבעה'));
   const alarms = await shell('dumpsys alarm');
