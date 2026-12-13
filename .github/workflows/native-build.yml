@@ -71,10 +71,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Use the newest Xcode (Capacitor 9 needs Xcode 27+)
+      - name: Use the newest Xcode on the runner
         if: steps.check.outputs.ok == 'true'
         run: |
-          XC=$(ls -d /Applications/Xcode_2[7-9]*.app 2>/dev/null | sort -V | tail -1)
+          XC=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
       - name: Build web app and sync

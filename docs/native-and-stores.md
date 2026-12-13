@@ -137,7 +137,7 @@ minutes, so you can watch a whole trial and renewal in under an hour.
    primary language Hebrew, bundle ID `com.teimali.app`, SKU `teimali`.
 3. The first release is iPhone-only (it still runs on iPads, in iPhone size), so only
    iPhone screenshots are needed.
-4. Building for the App Store needs signing. On a Mac with Xcode 27 or later:
+4. Building for the App Store needs signing. On a Mac with a current Xcode (the GitHub check uses Xcode 26.6):
    `npm run cap:ios`, then in Xcode select the team, **Product → Archive → Distribute → TestFlight**.
    Without a Mac this can run on GitHub's Mac machines with an App Store Connect API key; that
    is part of Phase 5b.
@@ -220,7 +220,7 @@ environment variable for the website). Never set it for Production.
 
 ## 9. Building on your own computer (optional)
 
-Needs Node 24, Android Studio (Android) and Xcode 27+ (iPhone).
+Needs Node 24, Android Studio (Android) and a current Xcode (iPhone).
 
 ```bash
 npm ci
