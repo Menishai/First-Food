@@ -26,6 +26,9 @@ export const FREE_PROFILE_LIMIT = 1;
 /** Free plan: up to this many tasting photos on the device (all babies together). */
 export const FREE_PHOTO_LIMIT = 10;
 
+/** Free plan: up to this many growth measurements per baby. Existing ones are never removed. */
+export const FREE_GROWTH_LIMIT = 5;
+
 /** Tasting photos stored on this device, across every baby. */
 export const countStoredPhotos = (profiles: Pick<Profile, 'foods'>[]): number =>
   profiles.reduce(
@@ -59,7 +62,7 @@ export const isPremiumGuideFood = (food: Pick<FoodItem, 'id' | 'isAllergen'>): b
   !food.isAllergen && PREMIUM_GUIDE_FOOD_IDS.has(food.id);
 
 /** Why the paywall opened; picks the headline. */
-export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'photos' | 'customFood' | 'growth' | 'settings';
+export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'photos' | 'customFood' | 'growth' | 'growthEntries' | 'settings';
 
 export const PAYWALL_HEADLINES: Record<PaywallReason, string> = {
   babies: 'מעקב אחרי יותר מתינוק אחד',
@@ -69,5 +72,6 @@ export const PAYWALL_HEADLINES: Record<PaywallReason, string> = {
   photos: `יותר מ-${FREE_PHOTO_LIMIT} תמונות ביומן`,
   customFood: 'הוספת מאכלים שלא ברשימה',
   growth: 'גרפי גדילה עם עקומות האחוזונים',
+  growthEntries: `יותר מ-${FREE_GROWTH_LIMIT} מדידות גדילה`,
   settings: 'טעימלי Premium',
 };

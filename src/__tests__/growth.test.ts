@@ -200,3 +200,11 @@ describe('sync and reports', () => {
     expect(buildDoctorReport({ profile: baby(), foods: baby().foods, detailed: true, today: '2026-07-01' }).body).not.toContain('📏');
   });
 });
+
+describe('free growth limit', () => {
+  it('allows 5 measurements before Premium', async () => {
+    const { FREE_GROWTH_LIMIT, PAYWALL_HEADLINES } = await import('../premium/config');
+    expect(FREE_GROWTH_LIMIT).toBe(5);
+    expect(PAYWALL_HEADLINES.growthEntries).toContain('5');
+  });
+});

@@ -5,6 +5,7 @@ import type { GrowthMeasurement } from '../types';
 import { useFoodContext } from '../context';
 import { useToast } from './ToastProvider';
 import { usePremium } from '../premium/PremiumProvider';
+import { FREE_GROWTH_LIMIT } from '../premium/config';
 import { formatLocalDateHe, getLocalDateString } from '../utils/babyUtils';
 import {
   assessMeasurement,
@@ -81,6 +82,8 @@ export const GrowthSheet: React.FC<GrowthSheetProps> = ({ onClose }) => {
     if (!next.weight && !next.length && !next.head && Object.keys(values).length === 0) next.empty = 'מלאו לפחות מדידה אחת.';
     setErrors(next);
     if (Object.keys(next).length) return;
+    // Free plan: up to FREE_GROWTH_LIMIT measurements. Editing is always allowed.
+    if (!editingId && list.length >= FREE_GROWTH_LIMIT && !premium.requirePremium('growthEntries')) return;
 
     const measurement = {
       date: draft.date,
@@ -287,7 +290,15 @@ export const GrowthSheet: React.FC<GrowthSheetProps> = ({ onClose }) => {
 
           {/* Add / edit */}
           <form id="growth-form" onSubmit={save} className="flex flex-col gap-2.5 border border-brand-sand/60 rounded-lg p-3" noValidate>
-            <h3 className="font-serif font-bold text-sm text-brand-olive">{editingId ? 'עריכת מדידה' : 'הוספת מדידה'}</h3>
+            <h3 className="font-serif font-bold text-sm text-brand-olive">
+              {editingId ? 'עריכת מדידה' : 'הוספת מדידה'}
+              {!editingId && !premium.isPremium && (
+                <span className="font-sans text-xs font-semibold text-brand-olive/55">
+                  {' '}
+                  · {Math.min(list.length, FREE_GROWTH_LIMIT)} מתוך {FREE_GROWTH_LIMIT} בגרסה החינמית
+                </span>
+              )}
+            </h3>
             <label className="flex flex-col gap-1">
               <span className="text-xs font-bold text-brand-olive/70">תאריך המדידה</span>
               <input
