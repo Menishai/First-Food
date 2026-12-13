@@ -32,6 +32,8 @@ export interface FamilyInfo {
   id: string;
   ownerUid: string;
   members: FamilyMember[];
+  /** A member's Premium covers the family until this time (ms since epoch). */
+  premiumUntil: number | null;
 }
 
 export type SignInMethod = 'google' | 'apple';
@@ -249,6 +251,7 @@ const parseFamily = (snap: DocumentSnapshot): FamilyInfo | null => {
   return {
     id: snap.id,
     ownerUid: data.ownerUid,
+    premiumUntil: typeof data.premiumUntil === 'number' && Number.isFinite(data.premiumUntil) ? data.premiumUntil : null,
     members: (data.memberUids as string[]).map(uid => ({
       uid,
       name: members[uid]?.name || 'הורה',
@@ -282,7 +285,12 @@ export const ensureFamily = async (user: CloudUser): Promise<FamilyInfo> => {
   });
   batch.set(fsMod.doc(db, 'users', user.uid), { familyId: familyRef.id }, { merge: true });
   await batch.commit();
-  return { id: familyRef.id, ownerUid: user.uid, members: [{ uid: user.uid, name: (await memberEntry(user)).name, isOwner: true }] };
+  return {
+    id: familyRef.id,
+    ownerUid: user.uid,
+    premiumUntil: null,
+    members: [{ uid: user.uid, name: (await memberEntry(user)).name, isOwner: true }],
+  };
 };
 
 /** Live family membership. `onLost` fires if the family is deleted or this parent is removed. */
@@ -364,6 +372,12 @@ export const joinFamily = async (codeInput: string, user: CloudUser): Promise<st
   }
   await fsMod.setDoc(fsMod.doc(db, 'users', user.uid), { familyId: data.familyId }, { merge: true });
   return data.familyId;
+};
+
+/** A subscribed member extends Premium to the whole family (partners join free). */
+export const setFamilyPremiumUntil = async (familyId: string, until: number): Promise<void> => {
+  const { db, fsMod } = await getFirebase();
+  await fsMod.updateDoc(fsMod.doc(db, 'families', familyId), { premiumUntil: Math.round(until) });
 };
 
 /** Owner removes another parent, or a parent removes themself (leaving). */

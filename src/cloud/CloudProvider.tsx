@@ -2,7 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useFoodContext } from '../context';
 import { useToast } from '../components/ToastProvider';
 import { PRIVACY_POLICY_VERSION } from '../data/legal';
-import { isAppleSignInEnabled, isCloudConfigured } from './config';
+import { isAppleSignInEnabled, isCloudAvailable } from './config';
+import { usePremium } from '../premium/PremiumProvider';
 import {
   cloudErrorMessage,
   completeEmailSignIn,
@@ -18,6 +19,7 @@ import {
   recordConsent,
   removeFamilyMember,
   sendEmailSignInLink,
+  setFamilyPremiumUntil,
   signInWith,
   signOutCloud,
   urlHasEmailLink,
@@ -43,6 +45,8 @@ export type CloudPhase = 'off' | 'signed-out' | 'loading' | 'needs-email' | 'nee
 interface CloudContextValue {
   configured: boolean;
   appleEnabled: boolean;
+  /** Backup and sync are allowed (Premium, own or the family's). */
+  cloudAllowed: boolean;
   phase: CloudPhase;
   user: CloudUser | null;
   family: FamilyInfo | null;
@@ -71,7 +75,10 @@ let emailLinkHandled = false;
 export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { profiles, replaceProfiles, activeProfileId, switchProfile } = useFoodContext();
   const { showToast } = useToast();
-  const configured = isCloudConfigured();
+  const premium = usePremium();
+  const configured = isCloudAvailable();
+  // Backup and sync are Premium; a partner in a Premium family is covered by it.
+  const cloudAllowed = premium.isPremium;
 
   const [phase, setPhase] = useState<CloudPhase>(configured ? 'signed-out' : 'off');
   const [user, setUser] = useState<CloudUser | null>(null);
@@ -100,13 +107,17 @@ export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [showToast]
   );
 
-  const stopSync = useCallback(() => {
+  const stopEngine = useCallback(() => {
     engineRef.current?.stop();
     engineRef.current = null;
-    familyUnsubRef.current?.();
-    familyUnsubRef.current = null;
     setSync(null);
   }, []);
+
+  const stopSync = useCallback(() => {
+    stopEngine();
+    familyUnsubRef.current?.();
+    familyUnsubRef.current = null;
+  }, [stopEngine]);
 
   const startSync = useCallback(
     (familyId: string) => {
@@ -145,7 +156,6 @@ export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const fam = await ensureFamily(u);
         if (token !== activationRef.current) return;
         setFamily(fam);
-        startSync(fam.id);
         familyUnsubRef.current?.();
         familyUnsubRef.current = await watchFamily(
           fam.id,
@@ -167,7 +177,7 @@ export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setPhase('ready');
       }
     },
-    [report, showToast, startSync, stopSync]
+    [report, showToast, stopSync]
   );
 
   /** Loads Firebase and follows the sign-in state (once). */
@@ -231,6 +241,35 @@ export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     engineRef.current?.notifyLocalChange();
   }, [profiles]);
+
+  // Sync runs only while Premium covers this parent (own subscription or the family's).
+  const familyId = family?.id ?? null;
+  useEffect(() => {
+    if (phase !== 'ready' || !familyId) return;
+    if (cloudAllowed && !engineRef.current) startSync(familyId);
+    if (!cloudAllowed && engineRef.current) stopEngine();
+  }, [cloudAllowed, familyId, phase, startSync, stopEngine]);
+
+  // The family record tells the app whether the family has Premium.
+  const { setFamilyPremiumUntil: shareFamilyPremium, storePremium, expiresAt, linkStoreUser } = premium;
+  useEffect(() => {
+    shareFamilyPremium(family?.premiumUntil ?? null);
+  }, [family?.premiumUntil, shareFamilyPremium]);
+
+  // A subscriber extends Premium to the family, so a partner can sync without paying again.
+  useEffect(() => {
+    if (!storePremium || !family) return;
+    const DAY = 24 * 60 * 60 * 1000;
+    const until = Math.min(expiresAt ?? Date.now() + 35 * DAY, Date.now() + 400 * DAY);
+    if (family.premiumUntil !== null && family.premiumUntil >= until - DAY) return;
+    setFamilyPremiumUntil(family.id, until).catch(err => console.warn('Sharing Premium with the family failed', err));
+  }, [expiresAt, family, storePremium]);
+
+  // Attach the store subscription to the account, so it follows the parent to a new phone.
+  const userUid = user?.uid ?? null;
+  useEffect(() => {
+    void linkStoreUser(userUid);
+  }, [linkStoreUser, userUid]);
 
   const withBusy = useCallback(async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
     setBusy(true);
@@ -335,10 +374,10 @@ export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return true;
       });
       if (ok) showToast('הצטרפתם למשפחה! הטעימות של כולם מסונכרנות עכשיו.', { type: 'success' });
-      else if (previous && !engineRef.current) startSync(previous.id);
+      else if (previous && !engineRef.current && cloudAllowed) startSync(previous.id);
       return ok === true;
     },
-    [activate, showToast, startSync, stopSync, withBusy]
+    [activate, cloudAllowed, showToast, startSync, stopSync, withBusy]
   );
 
   const removeMember = useCallback(
@@ -393,6 +432,7 @@ export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     () => ({
       configured,
       appleEnabled: isAppleSignInEnabled(),
+      cloudAllowed,
       phase,
       user,
       family,
@@ -413,6 +453,7 @@ export const CloudProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }),
     [
       configured,
+      cloudAllowed,
       phase,
       user,
       family,

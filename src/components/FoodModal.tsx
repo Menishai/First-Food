@@ -22,8 +22,11 @@ import { getBabyAge, getLocalDateString } from '../utils/babyUtils';
 import {
   exportSingleFoodToCSV,
   exportSingleFoodToExcel,
-  printMedicalPDFAll,
 } from '../utils/exportUtils';
+import { buildDoctorReport } from '../reports/doctorReport';
+import { dataUrlToBlob, deliverFile } from '../native/files';
+import { isNativeApp } from '../native/platform';
+import { tapFeedback } from '../native/shell';
 import { compressImage, openSafeExternalUrl, sanitizeFilename, countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
@@ -137,6 +140,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
       photo,
       ...(reactionDetails ? { reactionDetails } : {}),
     });
+    tapFeedback();
     showToast(`טעימת ${food.name} נשמרה ביומן!`, { type: 'success' });
     setAmount('טעימה');
     setReaction('אהב/ה');
@@ -201,9 +205,10 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
       setShowShareMenu(false);
       return;
     }
-    exportSingleFoodToCSV(food);
-    showToast('קובץ CSV ירד בהצלחה!', { type: 'success' });
     setShowShareMenu(false);
+    void exportSingleFoodToCSV(food).then(ok => {
+      if (ok && !isNativeApp()) showToast('קובץ CSV ירד בהצלחה!', { type: 'success' });
+    });
   };
 
   const handleExportExcel = () => {
@@ -212,24 +217,23 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
       setShowShareMenu(false);
       return;
     }
-    const ok = exportSingleFoodToExcel(food);
-    showToast(ok ? 'קובץ Excel ירד בהצלחה!' : 'אירעה שגיאה בייצוא ל-Excel.', {
-      type: ok ? 'success' : 'error',
-    });
     setShowShareMenu(false);
+    void exportSingleFoodToExcel(food).then(ok => {
+      if (ok && !isNativeApp()) showToast('קובץ Excel ירד בהצלחה!', { type: 'success' });
+    });
   };
 
-  const handlePrintMedicalPDF = () => {
-    const ok = printMedicalPDFAll(
-      foods,
-      activeProfile?.name,
-      activeProfile?.birthDate,
-      getBabyAge(activeProfile?.birthDate)
-    );
-    if (!ok) {
-      showToast('הדפדפן חסם חלון קופץ להדפסה. אפשרו חלונות קופצים ונסו שוב.', { type: 'warning' });
-    }
+  const handlePrintMedicalPDF = async () => {
     setShowShareMenu(false);
+    if (!activeProfile) return;
+    try {
+      const { shareReportPdf } = await import('../reports/pdf');
+      const ok = await shareReportPdf(buildDoctorReport({ profile: activeProfile, foods, detailed: false }));
+      if (ok && !isNativeApp()) showToast('הדו"ח ירד כקובץ PDF.', { type: 'success' });
+    } catch (err) {
+      console.error('Report failed', err);
+      showToast('לא הצלחנו להכין את הדו"ח. נסו שוב.', { type: 'error' });
+    }
   };
 
   const downloadImage = () => {
@@ -242,11 +246,9 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
           pixelRatio: 2,
           quality: 1,
         });
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = `טעימלי_${sanitizeFilename(food.name)}.png`;
-        link.click();
-        showToast('תמונת השיתוף נשמרה!', { type: 'success' });
+        const blob = dataUrlToBlob(dataUrl);
+        const ok = await deliverFile(blob, `טעימלי_${sanitizeFilename(food.name)}.png`, food.name);
+        if (ok && !isNativeApp()) showToast('תמונת השיתוף נשמרה!', { type: 'success' });
       } catch (error) {
         console.error('Failed to capture image', error);
         showToast('שגיאה ביצירת תמונת השיתוף.', { type: 'error' });
@@ -371,7 +373,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                         className="flex items-center gap-2 w-full text-right px-2.5 py-2 text-xs font-bold text-brand-olive/80 hover:bg-brand-cream rounded-lg transition-colors"
                       >
                         <div className="p-1 bg-brand-cream text-brand-sage rounded"><File size={14} /></div>
-                        דו"ח רפואי מלא (PDF)
+                        דו"ח לרופא (PDF)
                       </button>
                     </div>
                   </motion.div>

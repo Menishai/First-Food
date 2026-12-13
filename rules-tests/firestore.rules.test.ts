@@ -221,6 +221,19 @@ describe('families', () => {
     expect((await getDoc(doc(client('carol'), 'families', 'fam'))).data()?.ownerUid).toBe('carol');
   });
 
+  it('lets members (only) record the family Premium, with a bounded date', async () => {
+    await adminSet('families/fam', {
+      ownerUid: 'alice',
+      memberUids: ['alice', 'bob'],
+      members: { alice: { name: 'alice' }, bob: { name: 'bob' } },
+    });
+    const month = Date.now() + 30 * 24 * 3600 * 1000;
+    await updateDoc(doc(client('bob'), 'families', 'fam'), { premiumUntil: month });
+    await denied(updateDoc(doc(client('mallory'), 'families', 'fam'), { premiumUntil: month }));
+    await denied(updateDoc(doc(client('bob'), 'families', 'fam'), { premiumUntil: Date.now() + 5 * 365 * 24 * 3600 * 1000 }));
+    await denied(updateDoc(doc(client('bob'), 'families', 'fam'), { premiumUntil: month, ownerUid: 'bob' }));
+  });
+
   it('can be deleted by the owner only', async () => {
     await adminSet('families/fam', {
       ownerUid: 'alice',

@@ -85,6 +85,14 @@ service cloud.firestore {
           && !(request.auth.uid in after().members);
       }
 
+      // A subscribed member extends Premium to the family (ms since epoch, at most ~400 days ahead).
+      function isSettingPremium() {
+        return request.auth.uid in before().memberUids
+          && changed().hasOnly(['premiumUntil'])
+          && after().premiumUntil is int
+          && after().premiumUntil <= request.time.toMillis() + 400 * 24 * 60 * 60 * 1000;
+      }
+
       allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
 
       allow create: if signedIn()
@@ -95,7 +103,7 @@ service cloud.firestore {
         && validMemberEntry(request.resource.data.members[request.auth.uid])
         && request.resource.data.createdAt == request.time;
 
-      allow update: if signedIn() && (isJoining() || isOwnerManaging() || isLeaving());
+      allow update: if signedIn() && (isJoining() || isOwnerManaging() || isLeaving() || isSettingPremium());
 
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
 
