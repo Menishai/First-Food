@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { FoodProvider, useFoodContext } from './context';
+import { CloudProvider } from './cloud/CloudProvider';
 import { AllergyRisk, Category } from './types';
 import { FoodModal } from './components/FoodModal';
 import { GuidelinesModal } from './components/GuidelinesModal';
@@ -861,7 +862,9 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <FoodProvider>
-        <Dashboard />
+        <CloudProvider>
+          <Dashboard />
+        </CloudProvider>
       </FoodProvider>
     </MotionConfig>
   );

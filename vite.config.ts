@@ -2,19 +2,33 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
-const productionCspPlugin = (): Plugin => ({
+/**
+ * Firebase sign-in and Firestore endpoints. Only used after a parent chooses to
+ * sign in; keep in sync with the header in vercel.json.
+ */
+const FIREBASE_CONNECT = [
+  'https://firestore.googleapis.com',
+  'https://identitytoolkit.googleapis.com',
+  'https://securetoken.googleapis.com',
+  'https://www.googleapis.com',
+  'https://apis.google.com',
+];
+
+const productionCspPlugin = (useEmulators: boolean): Plugin => ({
   name: 'teimali-production-csp',
   apply: 'build',
   transformIndexHtml(html) {
+    const emulators = useEmulators ? ['http://127.0.0.1:9099', 'http://127.0.0.1:8080'] : [];
     const csp = [
       "default-src 'self'",
-      "script-src 'self'",
+      "script-src 'self' https://apis.google.com",
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self'",
       "img-src 'self' data: blob:",
-      "connect-src 'self'",
+      `connect-src 'self' ${[...FIREBASE_CONNECT, ...emulators].join(' ')}`,
+      `frame-src https://*.firebaseapp.com${useEmulators ? ' http://127.0.0.1:9099' : ''}`,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -26,22 +40,35 @@ const productionCspPlugin = (): Plugin => ({
   },
 });
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
     plugins: [
       react(),
       tailwindcss(),
-      productionCspPlugin(),
+      productionCspPlugin(env.VITE_FIREBASE_EMULATORS === 'true'),
       VitePWA({
         // 'prompt': a new version waits until the user taps "refresh" (see
         // PwaUpdatePrompt), so the page never reloads in the middle of a form.
         registerType: 'prompt',
         workbox: {
           cleanupOutdatedCaches: true,
+          // The privacy policy and terms are their own pages, not app routes.
+          navigateFallbackDenylist: [/^\/(privacy|terms)\.html$/],
           // App shell, icons, and the Hebrew/Latin font files (other font subsets load on demand).
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}', 'assets/*-{hebrew,latin}-*.woff2'],
-          globIgnores: ['images/**'],
+          // The Firebase SDK is only for parents who sign in: cached when first used, not at install.
+          globIgnores: ['images/**', 'assets/vendor-firebase-*.js'],
           runtimeCaching: [
+            {
+              urlPattern: ({ url }) => /\/assets\/vendor-firebase-[\w-]+\.js$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'firebase-sdk',
+                expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
             {
               // Food photos: cached the first time they are seen, then work offline.
               urlPattern: ({ url }) => url.pathname.startsWith('/images/'),
@@ -87,6 +114,9 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('node_modules/firebase/') || id.includes('node_modules/@firebase/')) {
+              return 'vendor-firebase';
+            }
             if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
               return 'vendor-charts';
             }

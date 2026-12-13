@@ -27,3 +27,8 @@ export const recordDisclaimerAccepted = (): void => {
     // Storage can be unavailable (private mode); acceptance then lasts for this session only.
   }
 };
+
+/** Privacy policy and terms (public pages, also linked from the store listings). */
+export const PRIVACY_POLICY_VERSION = '2026-12';
+export const PRIVACY_POLICY_URL = '/privacy.html';
+export const TERMS_URL = '/terms.html';

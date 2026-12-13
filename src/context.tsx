@@ -9,6 +9,17 @@ import {
 } from './utils/security';
 import { getLocalDateString, getLocalTimeString } from './utils/babyUtils';
 import { LEGACY_PROFILES_KEY, loadStoredProfiles, requestPersistentStorage, saveProfiles } from './utils/storage';
+import { addPendingProfileDelete, isCloudLinked } from './cloud/localState';
+
+/** Profile fields that sync between devices; changing one stamps metaUpdatedAt. */
+const SYNCED_META_KEYS: readonly (keyof Profile)[] = [
+  'name',
+  'birthDate',
+  'sex',
+  'gestationalWeeks',
+  'allergyRisk',
+  'supplementsHidden',
+];
 
 const ACTIVE_PROFILE_KEY = 'babyFirstTastesActiveProfile';
 
@@ -38,6 +49,8 @@ interface FoodContextType {
   importBackupData: (jsonData: string) => boolean;
   storageError: string | null;
   clearStorageError: () => void;
+  /** For cloud sync only: replace the whole profile list (already merged and sanitised). */
+  replaceProfiles: (updater: (prev: Profile[]) => Profile[]) => void;
 }
 
 export const calculateFoodStatus = calculateFoodStatusSafe;
@@ -186,6 +199,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id: generateId('profile-'),
       name: trimmed,
       foods: cloneInitialFoods(),
+      metaUpdatedAt: Date.now(),
     };
     setProfiles(prev => [...prev, newProfile]);
     setActiveProfileId(newProfile.id);
@@ -196,6 +210,8 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfiles(prev => {
         if (prev.length <= 1) return prev;
         const remaining = prev.filter(p => p.id !== id);
+        // Signed in: leave a tombstone so the deletion reaches the family's other devices.
+        if (remaining.length !== prev.length && isCloudLinked()) addPendingProfileDelete(id);
         if (resolvedProfileId === id && remaining[0]) {
           setActiveProfileId(remaining[0].id);
         }
@@ -220,8 +236,25 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateActiveProfile = useCallback(
     (data: Partial<Profile>) => {
+      const touchesSyncedMeta = SYNCED_META_KEYS.some(key => key in data);
       setProfiles(prev =>
-        prev.map(p => (p.id === resolvedProfileId ? { ...p, ...data } : p))
+        prev.map(p =>
+          p.id === resolvedProfileId
+            ? { ...p, ...data, ...(touchesSyncedMeta ? { metaUpdatedAt: Date.now() } : {}) }
+            : p
+        )
+      );
+    },
+    [resolvedProfileId]
+  );
+
+  /** Records a deleted taste or custom food on the active profile. */
+  const addTombstone = useCallback(
+    (kind: 'deletedAttempts' | 'deletedFoods', id: string) => {
+      setProfiles(prev =>
+        prev.map(p =>
+          p.id === resolvedProfileId ? { ...p, [kind]: { ...(p[kind] ?? {}), [id]: Date.now() } } : p
+        )
       );
     },
     [resolvedProfileId]
@@ -244,6 +277,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...(options.image ? { image: options.image } : {}),
         status: 'נעול',
         attempts: [],
+        updatedAt: Date.now(),
       };
       updateProfileFoods(current => [newFood, ...current]);
     },
@@ -253,8 +287,9 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const deleteCustomFood = useCallback(
     (foodId: string) => {
       updateProfileFoods(current => current.filter(f => f.id !== foodId));
+      addTombstone('deletedFoods', foodId);
     },
-    [updateProfileFoods]
+    [updateProfileFoods, addTombstone]
   );
 
   const addAttempt = useCallback(
@@ -266,7 +301,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           // Stamp the time for tastes logged today (useful for allergen timing and reaction onset).
           const time = attempt.time ?? (attempt.date === getLocalDateString() ? getLocalTimeString() : undefined);
-          const newAttempt: Attempt = { ...attempt, ...(time ? { time } : {}), id: newId };
+          const newAttempt: Attempt = { ...attempt, ...(time ? { time } : {}), id: newId, updatedAt: Date.now() };
           const updatedAttempts = [newAttempt, ...food.attempts].sort((a, b) =>
             b.date.localeCompare(a.date)
           );
@@ -286,7 +321,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (food.id !== foodId) return food;
 
           const updatedAttempts = food.attempts
-            .map(a => (a.id === attemptId ? { ...a, ...updated } : a))
+            .map(a => (a.id === attemptId ? { ...a, ...updated, updatedAt: Date.now() } : a))
             .sort((a, b) => b.date.localeCompare(a.date));
 
           const newStatus = calculateFoodStatusSafe(updatedAttempts);
@@ -308,8 +343,9 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return { ...food, attempts: updatedAttempts, status: newStatus };
         })
       );
+      addTombstone('deletedAttempts', attemptId);
     },
-    [updateProfileFoods]
+    [updateProfileFoods, addTombstone]
   );
 
   const updateStatus = useCallback(
@@ -340,6 +376,14 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   }, []);
 
+  const replaceProfiles = useCallback((updater: (prev: Profile[]) => Profile[]) => {
+    setProfiles(prev => {
+      const next = updater(prev);
+      // Never leave the app without a profile.
+      return next.length > 0 ? next : [{ id: generateId('profile-'), name: 'התינוק/ת', foods: cloneInitialFoods() }];
+    });
+  }, []);
+
   return (
     <FoodContext.Provider
       value={{
@@ -361,6 +405,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         importBackupData,
         storageError,
         clearStorageError,
+        replaceProfiles,
       }}
     >
       {hydrated ? children : <div className="min-h-screen bg-brand-cream" aria-busy="true" />}

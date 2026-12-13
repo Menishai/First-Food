@@ -1,0 +1,137 @@
+rules_version = '2';
+
+// Security rules for TeimaLI cloud backup and family sharing.
+// Deploy: Firebase console → Firestore → Rules (paste this file), or `firebase deploy --only firestore:rules`.
+// Tested in rules-tests/ against the Firestore emulator (`npm run test:rules`).
+//
+//   users/{uid}                        the parent's pointer to their family + consent record
+//   families/{familyId}                owner, members (max 6)
+//   families/{familyId}/profiles/{id}  one baby profile, readable and writable by members only
+//   invites/{code}                     8-character code, valid up to 8 days, used to join a family
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(familyId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/families/$(familyId)).data.memberUids;
+    }
+
+    function validMemberEntry(m) {
+      return m is map
+        && m.keys().hasOnly(['name', 'email', 'joinedAt'])
+        && m.name is string && m.name.size() > 0 && m.name.size() <= 60
+        && (!('email' in m) || m.email == null || (m.email is string && m.email.size() <= 254));
+    }
+
+    // ---------------------------------------------------------------- users
+    match /users/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['familyId', 'consentVersion', 'consentAt'])
+        && (!('familyId' in request.resource.data)
+            || (request.resource.data.familyId is string && request.resource.data.familyId.size() <= 64))
+        && (!('consentVersion' in request.resource.data)
+            || (request.resource.data.consentVersion is string && request.resource.data.consentVersion.size() <= 20));
+    }
+
+    // ------------------------------------------------------------- families
+    match /families/{familyId} {
+      function before() { return resource.data; }
+      function after() { return request.resource.data; }
+      function changed() { return after().diff(before()).affectedKeys(); }
+
+      function membersConsistent() {
+        return after().members.keys().toSet() == after().memberUids.toSet()
+          && after().memberUids.size() <= 6;
+      }
+
+      // A parent joins with a valid, unexpired invite code for this family.
+      function isJoining() {
+        return 'joinInvite' in after() && after().joinInvite is string
+          && !(request.auth.uid in before().memberUids)
+          && changed().hasOnly(['memberUids', 'members', 'joinInvite'])
+          && get(/databases/$(database)/documents/invites/$(after().joinInvite)).data.familyId == familyId
+          && get(/databases/$(database)/documents/invites/$(after().joinInvite)).data.expiresAt > request.time
+          && after().memberUids.toSet() == before().memberUids.toSet().union([request.auth.uid].toSet())
+          && after().members.diff(before().members).affectedKeys().hasOnly([request.auth.uid])
+          && validMemberEntry(after().members[request.auth.uid])
+          && after().ownerUid == before().ownerUid
+          && membersConsistent();
+      }
+
+      // The owner removes members, or hands ownership to another member (and may leave).
+      function isOwnerManaging() {
+        return request.auth.uid == before().ownerUid
+          && changed().hasOnly(['memberUids', 'members', 'ownerUid'])
+          && after().memberUids.hasOnly(before().memberUids)
+          && after().ownerUid in after().memberUids
+          && after().members.diff(before().members).addedKeys().size() == 0
+          && after().members.diff(before().members).changedKeys().size() == 0
+          && membersConsistent();
+      }
+
+      // A member (not the owner) leaves.
+      function isLeaving() {
+        return request.auth.uid in before().memberUids
+          && request.auth.uid != before().ownerUid
+          && changed().hasOnly(['memberUids', 'members'])
+          && after().memberUids.toSet() == before().memberUids.toSet().difference([request.auth.uid].toSet())
+          && after().members.diff(before().members).affectedKeys().hasOnly([request.auth.uid])
+          && !(request.auth.uid in after().members);
+      }
+
+      allow read: if signedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'memberUids', 'members', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && validMemberEntry(request.resource.data.members[request.auth.uid])
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if signedIn() && (isJoining() || isOwnerManaging() || isLeaving());
+
+      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+
+      // ------------------------------------------------------ baby profiles
+      match /profiles/{profileId} {
+        allow read, delete: if isMember(familyId);
+        allow create, update: if isMember(familyId)
+          && request.resource.data.v == 1
+          && request.resource.data.id == profileId
+          && request.resource.data.keys().hasOnly([
+               'v', 'id', 'deleted', 'deletedAt', 'name', 'birthDate', 'sex', 'gestationalWeeks',
+               'allergyRisk', 'supplementsHidden', 'metaUpdatedAt', 'supplementLog', 'foods',
+               'customFoods', 'deletedAttempts', 'deletedFoods', 'serverUpdatedAt'])
+          && (!('name' in request.resource.data)
+              || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+          && (!('foods' in request.resource.data) || request.resource.data.foods is map)
+          && (!('customFoods' in request.resource.data) || request.resource.data.customFoods is list);
+      }
+    }
+
+    // -------------------------------------------------------------- invites
+    match /invites/{code} {
+      // Anyone signed in may look up a code they were given; codes cannot be listed.
+      allow get: if signedIn();
+      allow list: if signedIn() && resource.data.createdBy == request.auth.uid;
+      allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['familyId', 'createdBy', 'createdAt', 'expiresAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.familyId is string
+        && isMember(request.resource.data.familyId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+    }
+  }
+}
