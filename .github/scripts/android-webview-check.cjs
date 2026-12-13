@@ -47,7 +47,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.evaluate(() => { location.hash = '#/settings'; });
   await sleep(1200);
   await page.getByRole('button', { name: /Premium/ }).first().click();
-  check('paywall opens', await has('טעימלי Premium'));
+  check('paywall opens', await page.locator('[data-paywall-open]').waitFor({ timeout: 8000 }).then(() => true, () => false));
   check('paywall says purchases are not set up in this build', await has('הרכישה עדיין לא זמינה'));
   await shot('4-paywall');
   await shell('input keyevent 4');
@@ -77,7 +77,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // 6. Detailed report needs Premium
   await page.getByRole('button', { name: /^דו"ח מפורט/ }).click();
-  check('detailed report opens the paywall', await has('דו"ח מפורט לרופא').catch(() => false) || (await page.locator('[data-paywall-open]').count()) > 0);
+  check('detailed report opens the paywall', ((await page.locator('#paywall-title').textContent({ timeout: 8000 }).catch(() => '')) || '').includes('דו"ח מפורט'));
   await shot('7-detailed-paywall');
 
   const ignorable = /favicon|ERR_FILE_NOT_FOUND.*\.map/;
