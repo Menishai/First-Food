@@ -5,7 +5,7 @@ import { Amount, Attempt, FoodItem, Preparation, Reaction } from '../types';
 import { formatLocalDateHe, getLocalDateString } from '../utils/babyUtils';
 import { compressImage } from '../utils/security';
 import { useToast } from './ToastProvider';
-import { REACTION_SYMPTOMS } from '../data/symptoms';
+import { REACTION_SYMPTOMS, formatReactionDetails } from '../data/symptoms';
 import { useFoodContext } from '../context';
 import { reactionLabel } from '../utils/gender';
 
@@ -78,7 +78,13 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
   };
 
   const handleSaveEdit = (attemptId: string) => {
+    const original = food.attempts.find(a => a.id === attemptId);
+    const editingReaction = editReaction === 'תגובה אלרגית';
     onEditAttempt(attemptId, {
+      // A logged time only makes sense for the day it was logged.
+      ...(original && original.date !== editDate ? { time: undefined } : {}),
+      // Severity/onset belong to an allergic-reaction entry only.
+      ...(!editingReaction ? { reactionDetails: undefined } : {}),
       date: editDate,
       amount: editAmount,
       reaction: editReaction,
@@ -205,6 +211,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                       <span className="text-xs font-bold text-brand-olive/70">
                         {formatLocalDateHe(attempt.date)}
+                        {attempt.time ? ` · ${attempt.time}` : ''}
                       </span>
                       <span className="text-brand-sand text-xs">•</span>
                       <span className="text-xs font-bold text-brand-sage">
@@ -409,6 +416,12 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                         />
                       </div>
                     )}
+                    {attempt.reaction === 'תגובה אלרגית' && attempt.reactionDetails &&
+                      formatReactionDetails(attempt.reactionDetails, { includeSymptoms: false }) && (
+                        <p className="text-xs font-bold text-red-800 mt-2">
+                          {formatReactionDetails(attempt.reactionDetails, { includeSymptoms: false })}
+                        </p>
+                      )}
                     {attempt.notes && (
                       <div className="text-xs text-brand-olive/80 mt-2 bg-brand-cream/30 p-2.5 rounded-lg italic font-medium leading-relaxed border border-brand-sand/30">
                         {renderNotes(attempt.notes)}

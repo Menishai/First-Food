@@ -31,7 +31,7 @@ describe('mergeProfileFoods (partner sync)', () => {
     const incoming = [food('f1', [shared, attempt('ניטרלי', '2026-12-02', 'theirs')])];
 
     const [merged] = mergeProfileFoods(local, incoming);
-    expect(merged.attempts.map(a => a.id)).toEqual(['shared', 'theirs', 'mine']);
+    expect(merged.attempts.map(a => a.id)).toEqual(['mine', 'theirs', 'shared']);
     expect(merged.status).toBe('הושלם');
   });
 

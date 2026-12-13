@@ -19,6 +19,7 @@ import {
 import { STAGES_CONFIG } from '../data/stages';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../data/legal';
 import { BabySexPicker } from './BabySexPicker';
+import { HealthBackgroundFields } from './HealthBackgroundFields';
 import { initialFoods } from '../data';
 import { useToast } from './ToastProvider';
 import {
@@ -760,6 +761,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               <span className="text-xs font-bold text-brand-olive/70">איך לפנות לתינוק/ת באפליקציה</span>
               <BabySexPicker value={activeProfile?.sex} onChange={(sex) => updateActiveProfile({ sex })} />
             </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-bold text-brand-olive/70">רקע רפואי (משנה את ההמלצות)</span>
+              <HealthBackgroundFields
+                gestationalWeeks={activeProfile?.gestationalWeeks}
+                allergyRisk={activeProfile?.allergyRisk}
+                onChange={(update) => updateActiveProfile(update)}
+              />
+            </div>
+
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!activeProfile?.supplementsHidden}
+                onChange={(e) => updateActiveProfile({ supplementsHidden: !e.target.checked || undefined })}
+                className="mt-0.5 w-5 h-5 accent-[#475B4C] shrink-0"
+              />
+              <span className="text-sm font-semibold text-brand-olive leading-snug">
+                הצגת סימון יומי של ויטמין D וברזל במסך הבית (לפי גיל)
+              </span>
+            </label>
 
             <div className="h-px bg-brand-sand/45" />
 

@@ -1,4 +1,16 @@
-import { Amount, Attempt, Category, FoodItem, Preparation, Profile, Reaction, Status } from '../types';
+import {
+  AllergyRisk,
+  Amount,
+  Attempt,
+  Category,
+  FoodItem,
+  Preparation,
+  Profile,
+  Reaction,
+  ReactionDetails,
+  Status,
+  SupplementDay,
+} from '../types';
 
 const VALID_CATEGORIES: readonly Category[] = ['ירקות', 'פירות', 'חלבונים', 'אלרגנים', 'דגנים', 'תיבול'];
 const VALID_AMOUNTS: readonly Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
@@ -45,7 +57,8 @@ export const mergeProfileFoods = (local: FoodItem[], incoming: FoodItem[]): Food
     const known = new Set(food.attempts.map(a => a.id));
     const added = other.attempts.filter(a => !known.has(a.id));
     if (added.length === 0 && !other.allergenWarningAcknowledged) return food;
-    const attempts = [...food.attempts, ...added].sort((a, b) => a.date.localeCompare(b.date));
+    // Newest first, matching how the app stores attempts.
+    const attempts = [...food.attempts, ...added].sort((a, b) => b.date.localeCompare(a.date));
     return {
       ...food,
       attempts,
@@ -230,6 +243,8 @@ const sanitizeAttempt = (raw: unknown): Attempt | null => {
   const notes = typeof obj.notes === 'string' ? obj.notes.slice(0, 2000) : undefined;
   const photo = isSafeImageDataUrl(obj.photo) ? obj.photo : undefined;
   const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.slice(0, 80) : generateId('att-');
+  const time = typeof obj.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(obj.time) ? obj.time : undefined;
+  const reactionDetails = sanitizeReactionDetails(obj.reactionDetails);
 
   return {
     id,
@@ -239,7 +254,52 @@ const sanitizeAttempt = (raw: unknown): Attempt | null => {
     ...(preparation ? { preparation } : {}),
     ...(notes ? { notes } : {}),
     ...(photo ? { photo } : {}),
+    ...(time ? { time } : {}),
+    ...(reactionDetails ? { reactionDetails } : {}),
   };
+};
+
+const sanitizeReactionDetails = (raw: unknown): ReactionDetails | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const symptoms = Array.isArray(obj.symptoms)
+    ? obj.symptoms.filter((s): s is string => typeof s === 'string').map(s => s.slice(0, 80)).slice(0, 20)
+    : [];
+  const severity =
+    obj.severity === 'mild' || obj.severity === 'moderate' || obj.severity === 'severe' ? obj.severity : undefined;
+  const onset = typeof obj.onsetMinutes === 'number' && Number.isFinite(obj.onsetMinutes) ? obj.onsetMinutes : undefined;
+  const onsetMinutes = onset !== undefined && onset >= 0 && onset <= 72 * 60 ? Math.round(onset) : undefined;
+  if (symptoms.length === 0 && !severity && onsetMinutes === undefined) return undefined;
+  return { symptoms, ...(severity ? { severity } : {}), ...(onsetMinutes !== undefined ? { onsetMinutes } : {}) };
+};
+
+const sanitizeAllergyRisk = (raw: unknown): AllergyRisk | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const risk: AllergyRisk = {};
+  if (obj.eczema === true) risk.eczema = true;
+  if (obj.foodAllergy === true) risk.foodAllergy = true;
+  if (obj.familyHistory === true) risk.familyHistory = true;
+  return Object.keys(risk).length > 0 ? risk : undefined;
+};
+
+const sanitizeSupplementLog = (raw: unknown): Record<string, SupplementDay> | undefined => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, SupplementDay> = {};
+  // Keep the most recent 400 days at most.
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .filter(([date]) => ISO_DATE_REGEX.test(date))
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 400);
+  for (const [date, value] of entries) {
+    if (!value || typeof value !== 'object') continue;
+    const v = value as Record<string, unknown>;
+    const day: SupplementDay = {};
+    if (v.vitaminD === true) day.vitaminD = true;
+    if (v.iron === true) day.iron = true;
+    if (day.vitaminD || day.iron) out[date] = day;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 };
 
 const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodItem[] => {
@@ -333,6 +393,14 @@ export const sanitizeImportedProfile = (
     typeof obj.birthDate === 'string' && ISO_DATE_REGEX.test(obj.birthDate) ? obj.birthDate : undefined;
   const avatar = isSafeImageDataUrl(obj.avatar) ? obj.avatar : undefined;
   const sex = obj.sex === 'boy' || obj.sex === 'girl' ? obj.sex : undefined;
+  const gestationalWeeks =
+    typeof obj.gestationalWeeks === 'number' && Number.isInteger(obj.gestationalWeeks) &&
+    obj.gestationalWeeks >= 22 && obj.gestationalWeeks <= 42
+      ? obj.gestationalWeeks
+      : undefined;
+  const allergyRisk = sanitizeAllergyRisk(obj.allergyRisk);
+  const supplementLog = sanitizeSupplementLog(obj.supplementLog);
+  const supplementsHidden = obj.supplementsHidden === true;
   const reminderEnabled = typeof obj.reminderEnabled === 'boolean' ? obj.reminderEnabled : undefined;
   const reminderTime =
     typeof obj.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(obj.reminderTime)
@@ -349,6 +417,10 @@ export const sanitizeImportedProfile = (
     ...(birthDate ? { birthDate } : {}),
     ...(avatar ? { avatar } : {}),
     ...(sex ? { sex } : {}),
+    ...(gestationalWeeks ? { gestationalWeeks } : {}),
+    ...(allergyRisk ? { allergyRisk } : {}),
+    ...(supplementLog ? { supplementLog } : {}),
+    ...(supplementsHidden ? { supplementsHidden } : {}),
     ...(reminderEnabled !== undefined ? { reminderEnabled } : {}),
     ...(reminderTime ? { reminderTime } : {}),
     ...(reminderType ? { reminderType } : {}),
