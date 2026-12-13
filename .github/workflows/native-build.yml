@@ -1,0 +1,77 @@
+# Builds the native apps on every pull request:
+#   - Android: a debug APK you can install on a phone (download it from the run's Artifacts).
+#   - iOS: a simulator build, to catch compile errors (signing needs an Apple account).
+name: Native builds
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if the Android project is not generated yet
+        id: check
+        run: |
+          if [ -f android/app/build.gradle ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build web app and sync
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npx cap sync android
+      - name: Build debug APK
+        if: steps.check.outputs.ok == 'true'
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          name: teimali-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if the iOS project is not generated yet
+        id: check
+        run: |
+          if [ -d ios/App/App.xcodeproj ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Use the newest Xcode (Capacitor 9 needs Xcode 27+)
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          XC=$(ls -d /Applications/Xcode_2[7-9]*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          xcodebuild -version
+      - name: Build web app and sync
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npx cap sync ios
+      - name: Build for the iOS simulator (no signing)
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          exit ${PIPESTATUS[0]}
