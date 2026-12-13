@@ -14,8 +14,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const [device] = await android.devices();
   const shell = async cmd => (await device.shell(cmd)).toString();
   const shot = name => device.screenshot({ path: `${OUT}/${name}.png` });
+  const focusedWindow = async () => ((await shell('dumpsys window')).split('\n').find(l => l.includes('mCurrentFocus')) || '').trim();
+  // Taps "Allow" on Android's permission dialog, if one is showing. Returns what it found.
+  const allowSystemDialog = async () => {
+    const focus = await focusedWindow();
+    if (!/permissioncontroller|GrantPermissions/i.test(focus)) return focus;
+    await shell('uiautomator dump /sdcard/perm.xml');
+    const xml = await shell('cat /sdcard/perm.xml');
+    const node = (xml.match(/<node[^>]*>/g) || []).find(n => /permission_allow_button|text="Allow"/.test(n));
+    const b = node && node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    if (!b) return focus + ' (no Allow button found)';
+    await shell(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`);
+    return focus + ' (tapped Allow)';
+  };
 
-  await shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`).catch(() => {});
   await shell(`am force-stop ${PKG}`);
   await shell(`am start -W -n ${PKG}/.MainActivity`);
   const webview = await device.webView({ pkg: PKG }, { timeout: 90000 });
@@ -23,6 +35,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('response', r => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url()}`); });
   const has = async (text, timeout = 8000) => page.getByText(text, { exact: false }).first().waitFor({ timeout }).then(() => true, () => false);
 
   const step = async (name, fn) => {
@@ -87,6 +100,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (!(await toggle.isChecked())) await toggle.evaluate(el => el.click());
   check('reminder switch on', await toggle.isChecked());
   await page.getByRole('button', { name: 'שמירת תזכורת' }).click();
+  await sleep(2500);
+  const dialog = await allowSystemDialog();
+  console.log('window after saving the reminder:', dialog);
+  check('notification permission asked by Android', /tapped Allow/.test(dialog), dialog);
   check('reminder saved', await has('תזכורת יומית נקבעה'));
   const alarms = await shell('dumpsys alarm');
   check('alarm registered with Android', alarms.includes(PKG));
