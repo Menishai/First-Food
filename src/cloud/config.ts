@@ -4,6 +4,8 @@
  * access is enforced by the Firestore security rules in firestore.rules.
  * Without them the app runs exactly as before: local only, no account option.
  */
+import { isNativeApp } from '../native/platform';
+
 const env = import.meta.env;
 
 export const firebaseConfig = {
@@ -16,6 +18,12 @@ export const firebaseConfig = {
 
 export const isCloudConfigured = (): boolean =>
   Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId);
+
+/**
+ * Accounts can be used here. In the phone apps, sign-in needs native Google/Apple
+ * sign-in (web pop-ups are blocked inside apps); until that ships the apps stay local-only.
+ */
+export const isCloudAvailable = (): boolean => isCloudConfigured() && !isNativeApp();
 
 /** Sign in with Apple needs an Apple Developer account; the button stays hidden until it is set up. */
 export const isAppleSignInEnabled = (): boolean => env.VITE_AUTH_APPLE === 'true';

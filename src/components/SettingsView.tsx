@@ -1,7 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useFoodContext } from '../context';
 import { getBabyAge, getLocalDateString } from '../utils/babyUtils';
-import { exportBackupJSON, exportAllToExcel, printMedicalPDFAll } from '../utils/exportUtils';
+import { exportBackupJSON, exportAllToExcel } from '../utils/exportUtils';
+import { isNativeApp } from '../native/platform';
+import {
+  cancelNativeDailyReminder,
+  nativeNotificationPermission,
+  requestNativeNotificationPermission,
+  scheduleNativeDailyReminder,
+} from '../native/notifications';
+import { usePremium } from '../premium/PremiumProvider';
+import { FREE_PROFILE_LIMIT } from '../premium/config';
+import { DoctorReportButtons } from './DoctorReportButtons';
+import { PremiumCard } from './PremiumCard';
 import {
   compressImage,
   encodeUtf8Base64,
@@ -17,9 +28,9 @@ import {
   supportsWebNotifications,
 } from '../utils/reminderUtils';
 import { STAGES_CONFIG } from '../data/stages';
-import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE, PRIVACY_POLICY_URL, TERMS_URL } from '../data/legal';
+import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE, PRIVACY_POLICY_URL, TERMS_URL, legalUrl } from '../data/legal';
 import { AccountPanel } from './AccountPanel';
-import { isCloudConfigured } from '../cloud/config';
+import { isCloudAvailable } from '../cloud/config';
 import { OPEN_ACCOUNT_TAB_KEY, readFlag, writeFlag } from '../cloud/localState';
 import { BabySexPicker } from './BabySexPicker';
 import { HealthBackgroundFields } from './HealthBackgroundFields';
@@ -66,8 +77,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
     foods,
   } = useFoodContext();
   const { showToast, confirmDialog } = useToast();
+  const premium = usePremium();
 
-  const cloudConfigured = isCloudConfigured();
+  const cloudConfigured = isCloudAvailable();
   // After an email sign-in link (or a deep link), open the account tab.
   const [subTab, setSubTab] = useState<ProfileSubTab>(() => {
     if (cloudConfigured && readFlag(OPEN_ACCOUNT_TAB_KEY)) {
@@ -222,7 +234,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
     });
 
     if (!reminderEnabled) {
+      if (isNativeApp()) await cancelNativeDailyReminder();
       showToast('התזכורות היומיות כובו.', { type: 'info' });
+      return;
+    }
+
+    if (isNativeApp()) {
+      // Phone app: a real daily notification that fires even when the app is closed.
+      const granted =
+        (await nativeNotificationPermission()) === 'granted' || (await requestNativeNotificationPermission());
+      if (!granted) {
+        setNotificationPerm('denied');
+        showToast('ההתראות כבויות לטעימלי. אפשרו אותן בהגדרות הטלפון ונסו שוב.', { type: 'warning' });
+        return;
+      }
+      const copy = getReminderCopy(activeProfile?.name || 'התינוק/ת', reminderType);
+      await scheduleNativeDailyReminder(reminderTime, copy.title, copy.body);
+      setNotificationPerm('granted');
+      showToast(`תזכורת יומית נקבעה לשעה ${reminderTime}.`, { type: 'success' });
       return;
     }
 
@@ -309,6 +338,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
   const handleAddProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    // Free plan: one baby. Premium: as many as needed.
+    if (profiles.length >= FREE_PROFILE_LIMIT && !premium.requirePremium('babies')) return;
     if (newProfileName.trim()) {
       addProfile(newProfileName.trim());
       showToast(`נוסף פרופיל חדש עבור ${newProfileName.trim()}`, { type: 'success' });
@@ -331,19 +362,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
     }
   };
 
-  const handleExportExcel = () => {
-    const ok = exportAllToExcel(foods, activeProfile?.name);
+  const handleExportExcel = async () => {
+    const ok = await exportAllToExcel(foods, activeProfile?.name);
     if (ok) {
-      showToast('קובץ ה-Excel ירד בהצלחה!', { type: 'success' });
-    } else {
-      showToast('אירעה שגיאה בייצוא ל-Excel.', { type: 'error' });
-    }
-  };
-
-  const handlePrintMedicalReport = () => {
-    const ok = printMedicalPDFAll(foods, activeProfile?.name, activeProfile?.birthDate, babyAge);
-    if (!ok) {
-      showToast('הדפדפן חסם חלון קופץ להדפסה. אפשרו חלונות קופצים ונסו שוב.', { type: 'warning' });
+      showToast(isNativeApp() ? 'קובץ ה-Excel מוכן לשיתוף.' : 'קובץ ה-Excel ירד בהצלחה!', { type: 'success' });
     }
   };
 
@@ -499,6 +521,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
           <span>הנחיות</span>
         </button>
       </div>
+
+      <PremiumCard />
 
       {/* 3-Tab Segmented Switcher */}
       <div
@@ -804,7 +828,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                 {!isAddingProfile && (
                   <button
                     type="button"
-                    onClick={() => setIsAddingProfile(true)}
+                    onClick={() => {
+                      // Free plan: one baby. The paywall explains Premium before the parent types a name.
+                      if (profiles.length >= FREE_PROFILE_LIMIT && !premium.requirePremium('babies')) return;
+                      setIsAddingProfile(true);
+                    }}
                     className="text-xs font-bold text-brand-sage flex items-center gap-1 hover:underline"
                   >
                     <UserPlus size={13} />
@@ -928,11 +956,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
                 {notificationPerm === 'denied' && (
                   <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
-                    התראות דפדפן חסומות במכשיר. השתמשו בכפתור היומן למטה לתזכורת אמינה גם כשהאפליקציה סגורה.
+                    {isNativeApp()
+                      ? 'ההתראות כבויות לטעימלי. אפשרו אותן בהגדרות הטלפון ← אפליקציות ← טעימלי.'
+                      : 'התראות דפדפן חסומות במכשיר. השתמשו בכפתור היומן למטה לתזכורת אמינה גם כשהאפליקציה סגורה.'}
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className={`grid ${isNativeApp() ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
                   <button
                     type="button"
                     onClick={handleSaveReminders}
@@ -940,6 +970,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                   >
                     שמירת תזכורת
                   </button>
+                  {!isNativeApp() && (
                   <button
                     type="button"
                     onClick={handleDownloadCalendarReminder}
@@ -948,6 +979,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                     <CalendarPlus size={13} />
                     <span>ליומן הטלפון (.ics)</span>
                   </button>
+                  )}
                 </div>
               </>
             )}
@@ -1056,29 +1088,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
           <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3 text-right">
             <div>
               <h3 className="font-serif text-sm font-bold text-[#2D2D2D]">
-                📋 דו"ח רפואי קליני (לרופא או טיפת חלב)
+                📋 דו"ח לרופא או לטיפת חלב (PDF)
               </h3>
               <p className="text-xs text-brand-olive/70 font-semibold mt-0.5 leading-relaxed">
-                פירוט מלא של כל המזונות שנוסו, 8 קבוצות האלרגנים ורגישויות שנצפו.
+                בסיסי: חשד לתגובות, סטטוס האלרגנים, התקדמות וטעימות של השבועיים האחרונים. מפורט: גם גרפים, יומן מלא
+                ומעקב תוספים.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handlePrintMedicalReport}
-                className="flex items-center justify-center gap-1.5 p-2.5 bg-brand-cream/60 border border-brand-sand text-brand-sage hover:bg-brand-cream rounded-lg font-bold text-xs shadow-soft transition-all active:scale-98"
-              >
-                <File size={14} />
-                <span>דו"ח PDF להדפסה</span>
-              </button>
-              <button
-                type="button"
-                onClick={shareMedicalWhatsApp}
-                className="flex items-center justify-center gap-1.5 p-2.5 bg-[#25D366]/10 border border-[#25D366]/30 text-[#128C7E] hover:bg-[#25D366]/20 rounded-lg font-bold text-xs shadow-soft transition-all active:scale-98"
-              >
-                <span>💬 שיתוף בוואטסאפ</span>
-              </button>
-            </div>
+            <DoctorReportButtons />
+            <button
+              type="button"
+              onClick={shareMedicalWhatsApp}
+              className="flex items-center justify-center gap-1.5 p-2.5 bg-[#25D366]/10 border border-[#25D366]/30 text-[#128C7E] hover:bg-[#25D366]/20 rounded-lg font-bold text-xs shadow-soft transition-all active:scale-98"
+            >
+              <span>💬 סיכום קצר בוואטסאפ</span>
+            </button>
           </div>
 
           {/* Backup, Excel Export & JSON Restore Card */}
@@ -1093,9 +1117,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  exportBackupJSON(profiles, activeProfileId, activeProfile?.name);
-                  showToast('קובץ הגיבוי (JSON) נשמר בהצלחה!', { type: 'success' });
+                onClick={async () => {
+                  if (await exportBackupJSON(profiles, activeProfileId, activeProfile?.name)) {
+                    showToast(isNativeApp() ? 'קובץ הגיבוי מוכן לשיתוף.' : 'קובץ הגיבוי (JSON) נשמר בהצלחה!', {
+                      type: 'success',
+                    });
+                  }
                 }}
                 className="flex items-center justify-center gap-1.5 p-2.5 bg-brand-cream border border-brand-sand/60 text-brand-olive hover:bg-brand-sand/40 transition-all rounded-lg font-bold text-xs shadow-soft"
                 title="ייצוא קובץ JSON לשחזור נתונים במכשיר אחר"
@@ -1142,10 +1169,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               {cloudConfigured ? ', ונשמרים גם בענן רק אם בחרתם להיכנס לחשבון.' : ' בלבד ואינם נשלחים לשרת.'}
             </p>
             <p className="text-xs font-bold text-brand-olive/80 flex gap-3">
-              <a href={PRIVACY_POLICY_URL} target="_blank" rel="noopener" className="underline">
+              <a href={legalUrl(PRIVACY_POLICY_URL, isNativeApp())} target="_blank" rel="noopener" className="underline">
                 מדיניות הפרטיות
               </a>
-              <a href={TERMS_URL} target="_blank" rel="noopener" className="underline">
+              <a href={legalUrl(TERMS_URL, isNativeApp())} target="_blank" rel="noopener" className="underline">
                 תנאי השימוש
               </a>
             </p>

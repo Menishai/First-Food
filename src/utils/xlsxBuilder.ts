@@ -1,4 +1,5 @@
 import { escapeHtml, sanitizeFilename, sanitizeSheetName, sanitizeSpreadsheetCell } from './security';
+import { deliverFile } from '../native/files';
 
 export interface XlsxSheetInput {
   name: string;
@@ -267,14 +268,6 @@ export const buildXlsxBlob = (sheets: XlsxSheetInput[]): Blob => {
   });
 };
 
-export const downloadXlsxWorkbook = (sheets: XlsxSheetInput[], fileBaseName: string): void => {
-  const blob = buildXlsxBlob(sheets);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${sanitizeFilename(fileBaseName, 'teimali')}.xlsx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+/** Saves (web) or shares (app) the workbook. */
+export const downloadXlsxWorkbook = (sheets: XlsxSheetInput[], fileBaseName: string): Promise<boolean> =>
+  deliverFile(buildXlsxBlob(sheets), `${sanitizeFilename(fileBaseName, 'teimali')}.xlsx`, fileBaseName);

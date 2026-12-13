@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { FoodProvider, useFoodContext } from './context';
 import { CloudProvider } from './cloud/CloudProvider';
+import { PremiumProvider } from './premium/PremiumProvider';
+import { isNativeApp } from './native/platform';
 import { AllergyRisk, Category } from './types';
 import { FoodModal } from './components/FoodModal';
 import { GuidelinesModal } from './components/GuidelinesModal';
@@ -220,7 +222,8 @@ const Dashboard = () => {
 
   // Active PWA runtime reminder checker (fires local notification when reminder time arrives)
   useEffect(() => {
-    if (!activeProfile?.reminderEnabled || !activeProfile?.reminderTime) return;
+    // In the phone apps the reminder is a scheduled system notification instead.
+    if (isNativeApp() || !activeProfile?.reminderEnabled || !activeProfile?.reminderTime) return;
     const runCheck = () => {
       checkAndTriggerDailyReminder(
         activeProfile.id,
@@ -862,9 +865,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <FoodProvider>
-        <CloudProvider>
-          <Dashboard />
-        </CloudProvider>
+        <PremiumProvider>
+          <CloudProvider>
+            <Dashboard />
+          </CloudProvider>
+        </PremiumProvider>
       </FoodProvider>
     </MotionConfig>
   );

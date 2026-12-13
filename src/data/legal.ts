@@ -32,3 +32,12 @@ export const recordDisclaimerAccepted = (): void => {
 export const PRIVACY_POLICY_VERSION = '2026-12';
 export const PRIVACY_POLICY_URL = '/privacy.html';
 export const TERMS_URL = '/terms.html';
+
+/** Public website: hosts the privacy policy and terms the stores link to. */
+export const PUBLIC_SITE_URL = 'https://first-food-gamma.vercel.app';
+
+/**
+ * Link to a legal page. Inside the phone apps the page opens from the public
+ * site in the system browser, so the app itself never navigates away.
+ */
+export const legalUrl = (path: string, native: boolean): string => (native ? `${PUBLIC_SITE_URL}${path}` : path);

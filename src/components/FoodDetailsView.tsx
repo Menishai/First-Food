@@ -1,8 +1,10 @@
 import React from 'react';
-import { AlertCircle, Plus } from 'lucide-react';
+import { AlertCircle, Crown, Plus } from 'lucide-react';
 import { FoodItem } from '../types';
 import { getScientificDetails } from '../data/foodDetails';
 import { useFoodContext } from '../context';
+import { usePremium } from '../premium/PremiumProvider';
+import { isPremiumGuideFood } from '../premium/config';
 import { hasAllergyRisk } from './HealthBackgroundFields';
 import { getLastEatenDate } from '../utils/insights';
 import { daysBetween, getLocalDateString } from '../utils/babyUtils';
@@ -21,6 +23,9 @@ interface FoodDetailsViewProps {
 
 export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogClick }) => {
   const scientific = getScientificDetails(food);
+  const premium = usePremium();
+  // Every food can be logged and keeps its safety card for free; the full guide of a few advanced foods is Premium.
+  const guideLocked = isPremiumGuideFood(food) && !premium.isPremium;
   const { activeProfile } = useFoodContext();
   const showRiskNote = food.isAllergen && food.attempts.length === 0 && hasAllergyRisk(activeProfile?.allergyRisk);
   const lastEaten = food.isAllergen ? getLastEatenDate(food) : null;
@@ -103,44 +108,65 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
         )}
       </div>
 
-      {/* Notable nutrients — names only. Quantities are not shown until they are
-          sourced per infant serving and reviewed by a dietitian. */}
-      {scientific.highlights.length > 0 && (
-        <div>
-          <h3 className="font-serif text-xs font-bold text-brand-olive/70 mb-2 mr-1">רכיבים תזונתיים בולטים</h3>
-          <div className="flex flex-wrap gap-2">
-            {scientific.highlights.map((h, i) => (
-              <span
-                key={i}
-                className="px-3 py-1.5 bg-white border border-brand-sand/55 rounded-lg text-xs font-bold text-brand-sage shadow-soft"
-              >
-                {h.label}
-              </span>
-            ))}
+      {guideLocked ? (
+        <button
+          type="button"
+          onClick={() => premium.openPaywall('guide')}
+          className="p-4 rounded-xl bg-brand-cream/60 border border-brand-sand flex items-center gap-3 text-right shadow-soft"
+        >
+          <span className="w-10 h-10 rounded-full bg-brand-sage text-white flex items-center justify-center shrink-0">
+            <Crown size={18} />
+          </span>
+          <span className="flex flex-col">
+            <span className="text-sm font-bold text-brand-olive">המדריך המלא ל{food.name} — ב-Premium</span>
+            <span className="text-xs font-semibold text-brand-olive/70">
+              רכיבים תזונתיים והכנה לפי גיל. כרטיס הבטיחות וההגשה המהירה כאן חינם תמיד.
+            </span>
+          </span>
+        </button>
+      ) : (
+        <>
+        {/* Notable nutrients — names only. Quantities are not shown until they are
+            sourced per infant serving and reviewed by a dietitian. */}
+        {scientific.highlights.length > 0 && (
+          <div>
+            <h3 className="font-serif text-xs font-bold text-brand-olive/70 mb-2 mr-1">רכיבים תזונתיים בולטים</h3>
+            <div className="flex flex-wrap gap-2">
+              {scientific.highlights.map((h, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1.5 bg-white border border-brand-sand/55 rounded-lg text-xs font-bold text-brand-sage shadow-soft"
+                >
+                  {h.label}
+                </span>
+              ))}
+            </div>
           </div>
+        )}
+
+        {/* Age-Based Preparation Guide */}
+        <div className="flex flex-col gap-2.5">
+          <h3 className="font-serif text-xs font-bold text-brand-olive/70 mb-0.5 mr-1">מדריך הכנה והגשה בטוחה לפי גיל</h3>
+
+          {[
+            { badge: '6ח׳', title: 'גיל 6 חודשים (חשיפה ראשונית)', body: scientific.preparation.age6m },
+            { badge: '9ח׳', title: 'גיל 9 חודשים (התקדמות במרקמים)', body: scientific.preparation.age9m },
+            { badge: '12+', title: 'גיל 12 חודשים ומעלה (פעוטות)', body: scientific.preparation.age12m },
+          ].map((step) => (
+            <div key={step.badge} className="p-3.5 rounded-xl bg-white border border-brand-sand/50 shadow-soft flex gap-3 items-start text-right">
+              <div className="w-10 h-10 rounded-full bg-brand-cream border border-brand-sand flex items-center justify-center shrink-0 text-brand-sage font-extrabold text-xs shadow-soft">
+                {step.badge}
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <h4 className="text-xs font-bold text-brand-sage">{step.title}</h4>
+                <p className="text-xs text-brand-olive/70 mt-1 font-semibold leading-relaxed">{step.body}</p>
+              </div>
+            </div>
+          ))}
         </div>
+
+        </>
       )}
-
-      {/* Age-Based Preparation Guide */}
-      <div className="flex flex-col gap-2.5">
-        <h3 className="font-serif text-xs font-bold text-brand-olive/70 mb-0.5 mr-1">מדריך הכנה והגשה בטוחה לפי גיל</h3>
-
-        {[
-          { badge: '6ח׳', title: 'גיל 6 חודשים (חשיפה ראשונית)', body: scientific.preparation.age6m },
-          { badge: '9ח׳', title: 'גיל 9 חודשים (התקדמות במרקמים)', body: scientific.preparation.age9m },
-          { badge: '12+', title: 'גיל 12 חודשים ומעלה (פעוטות)', body: scientific.preparation.age12m },
-        ].map((step) => (
-          <div key={step.badge} className="p-3.5 rounded-xl bg-white border border-brand-sand/50 shadow-soft flex gap-3 items-start text-right">
-            <div className="w-10 h-10 rounded-full bg-brand-cream border border-brand-sand flex items-center justify-center shrink-0 text-brand-sage font-extrabold text-xs shadow-soft">
-              {step.badge}
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <h4 className="text-xs font-bold text-brand-sage">{step.title}</h4>
-              <p className="text-xs text-brand-olive/70 mt-1 font-semibold leading-relaxed">{step.body}</p>
-            </div>
-          </div>
-        ))}
-      </div>
 
       {/* Safety & Allergies Card */}
       <div

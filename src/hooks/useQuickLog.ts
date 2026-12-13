@@ -5,6 +5,7 @@ import type { FoodItem, Reaction } from '../types';
 import { getLocalDateString } from '../utils/babyUtils';
 import { reactionLabel } from '../utils/gender';
 import { getDefaultPreparationForFood } from '../utils/insights';
+import { tapFeedback } from '../native/shell';
 
 /**
  * Logs today's taste in one tap, with an undo toast. Returns false (and logs
@@ -28,6 +29,7 @@ export const useQuickLog = () => {
         preparation: getDefaultPreparationForFood(food),
         notes: '',
       });
+      tapFeedback();
       showToast(`נרשמה טעימה של ${food.name} (${reactionLabel(reaction, activeProfile?.sex)})`, {
         type: 'success',
         actionLabel: 'ביטול',

@@ -17,6 +17,7 @@ import { formatInviteCode } from '../cloud/api';
 import { useFoodContext } from '../context';
 import { useToast } from './ToastProvider';
 import { PRIVACY_POLICY_URL, TERMS_URL } from '../data/legal';
+import { usePremium } from '../premium/PremiumProvider';
 
 const card = 'bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3 text-right';
 const primaryBtn =
@@ -81,7 +82,9 @@ const SignedOut: React.FC = () => {
         <li>אפשר לתעד יחד עם בן/בת הזוג, כל אחד מהטלפון שלו</li>
         <li>בלי חשבון — הכל נשאר רק במכשיר הזה, כמו היום</li>
       </ul>
-      <p className="text-xs text-brand-olive/70 font-semibold">תמונות נשארות במכשיר בלבד בשלב זה. השירות חינמי.</p>
+      <p className="text-xs text-brand-olive/70 font-semibold">
+        גיבוי ושיתוף הם חלק מ-Premium. קיבלתם הזמנה מבן/בת הזוג? ההצטרפות חינם. תמונות נשארות במכשיר בלבד בשלב זה.
+      </p>
 
       <ConsentCheckbox checked={consent} onChange={setConsent} />
 
@@ -265,6 +268,7 @@ const SyncLine: React.FC = () => {
 
 const FamilyCard: React.FC = () => {
   const cloud = useCloud();
+  const premium = usePremium();
   const { activeProfile } = useFoodContext();
   const { showToast, confirmDialog } = useToast();
   const [invite, setInvite] = useState<{ code: string; expiresAt: number } | null>(null);
@@ -383,7 +387,11 @@ const FamilyCard: React.FC = () => {
           <button
             type="button"
             disabled={cloud.busy}
-            onClick={async () => setInvite(await cloud.createInvite())}
+            onClick={async () => {
+              // Inviting is part of Premium; the partner joins free.
+              if (!premium.requirePremium('cloud')) return;
+              setInvite(await cloud.createInvite());
+            }}
             className={`${primaryBtn} bg-brand-sage text-white flex items-center justify-center gap-2`}
           >
             <UserPlus size={16} />
@@ -441,6 +449,7 @@ const FamilyCard: React.FC = () => {
 
 const SignedIn: React.FC = () => {
   const cloud = useCloud();
+  const premium = usePremium();
   const { confirmDialog } = useToast();
 
   const askWipeLocal = () =>
@@ -480,8 +489,29 @@ const SignedIn: React.FC = () => {
             <LogOut size={14} /> התנתקות
           </button>
         </div>
-        <SyncLine />
-        <p className="text-xs text-brand-olive/70 font-semibold">תמונות נשארות במכשיר בלבד ואינן מגובות בענן בשלב זה.</p>
+        {cloud.cloudAllowed ? (
+          <>
+            <SyncLine />
+            <p className="text-xs text-brand-olive/70 font-semibold">תמונות נשארות במכשיר בלבד ואינן מגובות בענן בשלב זה.</p>
+          </>
+        ) : (
+          <div className="p-3 rounded-lg bg-brand-cream/60 border border-brand-sand flex flex-col gap-2">
+            <p className="text-sm font-bold text-brand-olive flex items-center gap-1.5">
+              <CloudOff size={16} /> הגיבוי והסנכרון כבויים
+            </p>
+            <p className="text-xs font-semibold text-brand-olive/80 leading-relaxed">
+              גיבוי בענן ושיתוף הם חלק מ-Premium. הנתונים שלכם נשמרים במכשיר כרגיל. קיבלתם קוד מבן/בת הזוג? הצטרפו
+              למטה בחינם.
+            </p>
+            <button
+              type="button"
+              onClick={() => premium.openPaywall('cloud')}
+              className="self-start px-4 py-2 rounded-lg bg-brand-sage text-white text-xs font-bold"
+            >
+              מה כולל Premium
+            </button>
+          </div>
+        )}
       </div>
 
       <FamilyCard />

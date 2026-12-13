@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">טעימלי</string>
+    <string name="title_activity_main">טעימלי</string>
+    <string name="package_name">com.teimali.app</string>
+    <string name="custom_url_scheme">com.teimali.app</string>
+</resources>
