@@ -38,7 +38,7 @@ describe('WHO data', () => {
   });
 
   it('interpolates between months', () => {
-    const lms = lmsAt('length', 'boy', 0.5) as number[];
+    const lms = lmsAt('length', 'boy', 0.5)!;
     expect(lms[1]).toBeCloseTo((49.8842 + 54.7244) / 2, 4);
     expect(lmsAt('weight', 'boy', 25)).toBeNull();
     expect(lmsAt('weight', 'boy', -0.1)).toBeNull();
@@ -55,7 +55,8 @@ describe('z-scores and percentiles', () => {
   it('matches the WHO -2 SD value (boys, birth weight 2.5 kg)', () => {
     const lms = lmsAt('weight', 'boy', 0)!;
     expect(zScore('weight', lms, valueAtZ(lms, -2))).toBeCloseTo(-2, 6);
-    expect(zScore('weight', lms, 2.5)).toBeCloseTo(-2, 1);
+    // WHO's printed -2 SD (2.5 kg) is rounded; the exact value is 2.46 kg.
+    expect(zScore('weight', lms, 2.5)).toBeCloseTo(-1.9, 1);
   });
 
   it('uses the WHO adjustment beyond 3 SD for weight', () => {

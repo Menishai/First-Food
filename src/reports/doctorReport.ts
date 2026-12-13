@@ -31,7 +31,10 @@ import {
 } from '../growth/growth';
 
 export interface DoctorReportInput {
-  profile: Pick<Profile, 'name' | 'birthDate' | 'gestationalWeeks' | 'allergyRisk' | 'supplementLog'>;
+  profile: Pick<
+    Profile,
+    'name' | 'birthDate' | 'gestationalWeeks' | 'allergyRisk' | 'supplementLog' | 'growth' | 'sex' | 'chartSex'
+  >;
   foods: FoodItem[];
   detailed: boolean;
   /** Defaults to today; fixed in tests. */
