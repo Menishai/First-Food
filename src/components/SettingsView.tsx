@@ -828,7 +828,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                 {!isAddingProfile && (
                   <button
                     type="button"
-                    onClick={() => setIsAddingProfile(true)}
+                    onClick={() => {
+                      // Free plan: one baby. The paywall explains Premium before the parent types a name.
+                      if (profiles.length >= FREE_PROFILE_LIMIT && !premium.requirePremium('babies')) return;
+                      setIsAddingProfile(true);
+                    }}
                     className="text-xs font-bold text-brand-sage flex items-center gap-1 hover:underline"
                   >
                     <UserPlus size={13} />
