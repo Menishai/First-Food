@@ -4,11 +4,11 @@
  *
  * URL shapes:  #/home  ·  #/foods  ·  #/calendar  ·  #/settings
  *              #/<tab>/food/<foodId>  ·  #/<tab>/safety  ·  #/<tab>/new-food
- *              #/<tab>/list-done  ·  #/<tab>/list-active
+ *              #/<tab>/list-done  ·  #/<tab>/list-active  ·  #/<tab>/quick-log
  */
 
 export type NavTab = 'home' | 'foods' | 'calendar' | 'settings';
-export type NavOverlay = 'safety' | 'new-food' | 'list-done' | 'list-active' | null;
+export type NavOverlay = 'safety' | 'new-food' | 'list-done' | 'list-active' | 'quick-log' | null;
 
 export interface NavState {
   tab: NavTab;
@@ -17,7 +17,7 @@ export interface NavState {
 }
 
 const TABS: readonly NavTab[] = ['home', 'foods', 'calendar', 'settings'];
-const OVERLAYS: readonly Exclude<NavOverlay, null>[] = ['safety', 'new-food', 'list-done', 'list-active'];
+const OVERLAYS: readonly Exclude<NavOverlay, null>[] = ['safety', 'new-food', 'list-done', 'list-active', 'quick-log'];
 
 export const HOME_HASH = '#/home';
 

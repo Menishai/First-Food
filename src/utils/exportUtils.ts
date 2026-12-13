@@ -1,4 +1,5 @@
-import { Profile, FoodItem, Status } from '../types';
+import { Profile, FoodItem, Status, AllergenGroup, Attempt } from '../types';
+import { formatReactionDetails } from '../data/symptoms';
 import { STAGES_CONFIG } from '../data/stages';
 import { escapeHtml, sanitizeFilename, sanitizeSpreadsheetCell } from './security';
 import { downloadXlsxWorkbook } from './xlsxBuilder';
@@ -13,6 +14,15 @@ const formatHebrewDate = (isoDate: string): string => {
   const fallback = new Date(isoDate);
   return Number.isNaN(fallback.getTime()) ? isoDate : fallback.toLocaleDateString('he-IL');
 };
+
+/** Severity and onset (when recorded) followed by the parent's notes; symptoms already live in the notes. */
+export const attemptNoteText = (a: Pick<Attempt, 'notes' | 'reactionDetails'>): string =>
+  [formatReactionDetails(a.reactionDetails, { includeSymptoms: false }), a.notes || '']
+    .filter(Boolean)
+    .join(' · ');
+
+const formatAttemptDate = (a: Pick<Attempt, 'date' | 'time'>): string =>
+  a.time ? `${formatHebrewDate(a.date)} ${a.time}` : formatHebrewDate(a.date);
 
 export const exportBackupJSON = (profiles: Profile[], activeProfileId: string, activeProfileName?: string): void => {
   const backupData = {
@@ -48,13 +58,13 @@ export const exportAllToExcel = (foods: FoodItem[], activeProfileName?: string):
       .flatMap(f =>
         f.attempts.map(a => ({
           rawDate: a.date,
-          dateFormatted: formatHebrewDate(a.date),
+          dateFormatted: formatAttemptDate(a),
           foodName: f.name,
           category: f.category,
           amount: a.amount,
           preparation: a.preparation || '',
           reaction: a.reaction,
-          notes: a.notes || '',
+          notes: attemptNoteText(a),
         }))
       )
       .sort((a, b) => b.rawDate.localeCompare(a.rawDate));
@@ -96,12 +106,12 @@ export const exportSingleFoodToExcel = (food: FoodItem): boolean => {
     const rows = [...food.attempts]
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(a => [
-        formatHebrewDate(a.date),
+        formatAttemptDate(a),
         food.name,
         a.amount,
         a.preparation || '',
         a.reaction,
-        a.notes || '',
+        attemptNoteText(a),
       ]);
 
     downloadXlsxWorkbook(
@@ -127,12 +137,12 @@ export const exportSingleFoodToCSV = (food: FoodItem): void => {
   const rows = [...food.attempts]
     .sort((a, b) => b.date.localeCompare(a.date))
     .map(a => [
-      quoteCsv(formatHebrewDate(a.date)),
+      quoteCsv(formatAttemptDate(a)),
       quoteCsv(food.name),
       quoteCsv(a.amount),
       quoteCsv(a.preparation || ''),
       quoteCsv(a.reaction),
-      quoteCsv(a.notes || ''),
+      quoteCsv(attemptNoteText(a)),
     ]);
 
   const csvContent = [headers.map(quoteCsv).join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -148,33 +158,38 @@ export const exportSingleFoodToCSV = (food: FoodItem): void => {
 };
 
 interface AllergenGroupMapping {
+  id: AllergenGroup;
   name: string;
   searchTerms: string[];
   excludeTerms?: string[];
 }
 
 const CLINICAL_ALLERGEN_GROUPS: AllergenGroupMapping[] = [
-  { name: 'בוטנים / חמאת בוטנים', searchTerms: ['בוטנים', 'peanut'] },
-  { name: 'ביצה', searchTerms: ['ביצה', 'ביצים', 'egg'] },
-  { name: 'שומשום / טחינה', searchTerms: ['שומשום', 'טחינה', 'sesame', 'tahini'] },
+  { id: 'peanut', name: 'בוטנים (במבה / חמאת בוטנים)', searchTerms: ['בוטנים', 'במבה', 'peanut'] },
+  { id: 'egg', name: 'ביצה', searchTerms: ['ביצה', 'ביצים', 'egg'] },
+  { id: 'sesame', name: 'שומשום / טחינה', searchTerms: ['שומשום', 'טחינה', 'sesame', 'tahini'] },
   {
+    id: 'milk',
     name: 'חלב פרה ומוצרי חלב',
     searchTerms: ['חלב', 'גבינה', 'יוגורט', 'קוטג', 'שמנת', 'לבנה', 'milk', 'dairy', 'yogurt', 'cheese'],
   },
   {
+    id: 'fish',
     name: 'דגים ומוצרי דג',
     searchTerms: ['דג', 'סלמון', 'טונה', 'בקלה', 'אמנון', 'דניס', 'לברק', 'fish', 'salmon', 'tuna'],
   },
   {
+    id: 'gluten',
     name: 'חיטה וגלוטן',
     searchTerms: ['חיטה', 'גלוטן', 'פסטה', 'גריסי', 'לחם', 'כוסמין', 'שעורה', 'קוסקוס', 'סולת', 'wheat', 'gluten', 'pasta', 'barley'],
   },
-  { name: 'סויה / טופו', searchTerms: ['סויה', 'טופו', 'אדממה', 'soy', 'tofu'] },
-  {
-    name: 'אגוזי עץ ושקדים (מדולל)',
-    searchTerms: ['אגוז', 'שקד', 'שקדים', 'קשיו', 'פקאן', 'פיסטוק', 'לוז', 'מקדמיה', 'almond', 'cashew', 'walnut', 'hazelnut', 'tree nut'],
-    excludeTerms: ['בוטנים', 'peanut'],
-  },
+  { id: 'soy', name: 'סויה / טופו', searchTerms: ['סויה', 'טופו', 'אדממה', 'soy', 'tofu'] },
+  // Each tree nut is a separate allergen, so each gets its own row.
+  { id: 'almond', name: 'שקדים', searchTerms: ['שקד', 'almond'] },
+  { id: 'walnut', name: 'אגוזי מלך', searchTerms: ['אגוזי מלך', 'אגוז מלך', 'walnut', 'פקאן', 'pecan'] },
+  { id: 'cashew', name: 'קשיו', searchTerms: ['קשיו', 'cashew'] },
+  { id: 'pistachio', name: 'פיסטוק', searchTerms: ['פיסטוק', 'pistachio'] },
+  { id: 'hazelnut', name: 'אגוזי לוז', searchTerms: ['לוז', 'hazelnut'] },
 ];
 
 export const printMedicalPDFAll = (
@@ -202,6 +217,8 @@ export const printMedicalPDFAll = (
 
   const allergenStatusList = CLINICAL_ALLERGEN_GROUPS.map(mapping => {
     const matchedFoods = foods.filter(f => {
+      // Built-in foods carry an explicit tag; custom foods fall back to name matching.
+      if (f.allergenGroup) return f.allergenGroup === mapping.id;
       const lower = f.name.toLowerCase();
       const matches = mapping.searchTerms.some(term => lower.includes(term.toLowerCase()));
       const excluded = mapping.excludeTerms?.some(term => lower.includes(term.toLowerCase())) ?? false;
@@ -232,8 +249,9 @@ export const printMedicalPDFAll = (
       }
 
       f.attempts.forEach(a => {
-        if (a.notes || a.reaction !== 'ניטרלי') {
-          combinedNotes.push(`${f.name}: ${a.reaction}${a.notes ? ` (${a.notes})` : ''}`);
+        const note = attemptNoteText(a);
+        if (note || a.reaction !== 'ניטרלי') {
+          combinedNotes.push(`${f.name}: ${a.reaction}${note ? ` (${note})` : ''}`);
         }
       });
     });
@@ -276,7 +294,7 @@ export const printMedicalPDFAll = (
       const details = f.attempts
         .map(a =>
           escapeHtml(
-            `[${formatHebrewDate(a.date)}] כמות: ${a.amount}, תגובה: ${a.reaction}${a.notes ? ` (${a.notes})` : ''}`
+            `[${formatAttemptDate(a)}] כמות: ${a.amount}, תגובה: ${a.reaction}${attemptNoteText(a) ? ` (${attemptNoteText(a)})` : ''}`
           )
         )
         .join('<br>');
@@ -299,7 +317,7 @@ export const printMedicalPDFAll = (
     .map(
       a => `
         <tr>
-          <td>${escapeHtml(formatHebrewDate(a.date))}</td>
+          <td>${escapeHtml(formatAttemptDate(a))}</td>
           <td><strong>${escapeHtml(a.foodIcon)} ${escapeHtml(a.foodName)}</strong></td>
           <td>${escapeHtml(a.category)}</td>
           <td>${escapeHtml(a.amount)}</td>
@@ -315,7 +333,7 @@ export const printMedicalPDFAll = (
                     : 'badge-muted'
             }">${escapeHtml(a.reaction)}</span>
           </td>
-          <td>${escapeHtml(a.notes || '')}</td>
+          <td>${escapeHtml(attemptNoteText(a))}</td>
         </tr>
       `
     )

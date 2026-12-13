@@ -7,6 +7,7 @@ import {
   parseAndSanitizeBackup,
   sanitizeImportedProfile,
 } from './utils/security';
+import { getLocalDateString, getLocalTimeString } from './utils/babyUtils';
 import { LEGACY_PROFILES_KEY, loadStoredProfiles, requestPersistentStorage, saveProfiles } from './utils/storage';
 
 const ACTIVE_PROFILE_KEY = 'babyFirstTastesActiveProfile';
@@ -263,7 +264,9 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         current.map(food => {
           if (food.id !== foodId) return food;
 
-          const newAttempt: Attempt = { ...attempt, id: newId };
+          // Stamp the time for tastes logged today (useful for allergen timing and reaction onset).
+          const time = attempt.time ?? (attempt.date === getLocalDateString() ? getLocalTimeString() : undefined);
+          const newAttempt: Attempt = { ...attempt, ...(time ? { time } : {}), id: newId };
           const updatedAttempts = [newAttempt, ...food.attempts].sort((a, b) =>
             b.date.localeCompare(a.date)
           );

@@ -2,13 +2,20 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Sparkles, Calendar, Baby, ShieldAlert } from 'lucide-react';
 import { BabySexPicker } from './BabySexPicker';
+import { HealthBackgroundFields } from './HealthBackgroundFields';
+import type { AllergyRisk } from '../types';
 import type { BabySex } from '../utils/gender';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE, recordDisclaimerAccepted } from '../data/legal';
 import { getBabyAge, getCurrentMilestone, getLocalDateString } from '../utils/babyUtils';
 
 interface OnboardingModalProps {
   initialName?: string;
-  onComplete: (name: string, birthDate?: string, sex?: BabySex) => void;
+  onComplete: (
+    name: string,
+    birthDate?: string,
+    sex?: BabySex,
+    health?: { gestationalWeeks?: number; allergyRisk?: AllergyRisk }
+  ) => void;
   onSkip: () => void;
 }
 
@@ -20,6 +27,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [name, setName] = useState(initialName === 'אריאל' || initialName === 'התינוק/ת' ? '' : initialName);
   const [birthDate, setBirthDate] = useState('');
   const [sex, setSex] = useState<BabySex | undefined>(undefined);
+  const [health, setHealth] = useState<{ gestationalWeeks?: number; allergyRisk?: AllergyRisk }>({});
+  const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [acceptedDisclaimer, setAcceptedDisclaimer] = useState(false);
 
   const today = getLocalDateString();
@@ -31,7 +40,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     if (!acceptedDisclaimer) return;
     recordDisclaimerAccepted();
     const finalName = name.trim() || 'הקטנטן/ה';
-    onComplete(finalName, birthDate || undefined, sex);
+    onComplete(finalName, birthDate || undefined, sex, health);
   };
 
   return (
@@ -118,6 +127,30 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </span>
             </div>
           )}
+
+          <div className="border border-brand-sand rounded-xl">
+            <button
+              type="button"
+              onClick={() => setIsHealthOpen(open => !open)}
+              aria-expanded={isHealthOpen}
+              className="w-full flex items-center justify-between p-3.5 text-right"
+            >
+              <span className="text-sm font-bold text-brand-olive">שאלות רפואיות קצרות (מומלץ)</span>
+              <span className="text-xs font-bold text-brand-sage">{isHealthOpen ? 'סגירה' : 'פתיחה'}</span>
+            </button>
+            {isHealthOpen && (
+              <div className="px-3.5 pb-3.5 flex flex-col gap-2">
+                <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed">
+                  התשובות נשמרות רק במכשיר, ומשנות את ההמלצות: חשיפה לאלרגנים בתיאום עם הרופא, וגיל מתוקן לפגים.
+                </p>
+                <HealthBackgroundFields
+                  gestationalWeeks={health.gestationalWeeks}
+                  allergyRisk={health.allergyRisk}
+                  onChange={update => setHealth(prev => ({ ...prev, ...update }))}
+                />
+              </div>
+            )}
+          </div>
 
           <div className="bg-brand-cream/60 border border-brand-sand rounded-xl p-3.5 flex flex-col gap-2">
             <div className="flex items-center gap-2 text-brand-sage">

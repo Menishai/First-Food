@@ -123,3 +123,38 @@ export const getLast7DaysStats = (foods: FoodItem[]): { name: string; 'מספר 
   }
   return result;
 };
+
+/** Babies born before this week count as premature for feeding milestones. */
+export const PRETERM_BEFORE_WEEKS = 37;
+const FULL_TERM_WEEKS = 40;
+
+/**
+ * The birth date that feeding stages should use. For babies born before 37
+ * weeks it is shifted forward to the due date (corrected age) until the
+ * chronological age reaches 24 months; otherwise it is the real birth date.
+ */
+export const getFeedingBirthDate = (birthDate?: string, gestationalWeeks?: number): string | undefined => {
+  if (!birthDate || !gestationalWeeks || gestationalWeeks >= PRETERM_BEFORE_WEEKS) return birthDate;
+  const chronologicalMonths = getBabyAgeInMonths(birthDate);
+  if (chronologicalMonths !== null && chronologicalMonths >= 24) return birthDate;
+  const d = parseLocalDate(birthDate);
+  if (!d) return birthDate;
+  d.setDate(d.getDate() + (FULL_TERM_WEEKS - gestationalWeeks) * 7);
+  return getLocalDateString(d);
+};
+
+/** True when the feeding birth date differs from the real one (born early, under 24 months). */
+export const usesCorrectedAge = (birthDate?: string, gestationalWeeks?: number): boolean =>
+  getFeedingBirthDate(birthDate, gestationalWeeks) !== birthDate;
+
+/** Whole days between two local dates (b - a). */
+export const daysBetween = (a: string, b: string): number => {
+  const da = parseLocalDate(a);
+  const db = parseLocalDate(b);
+  if (!da || !db) return 0;
+  return Math.round((db.getTime() - da.getTime()) / 86_400_000);
+};
+
+/** Current local time as HH:MM. */
+export const getLocalTimeString = (date: Date = new Date()): string =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;

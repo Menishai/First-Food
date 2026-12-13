@@ -2,6 +2,10 @@ import React from 'react';
 import { AlertCircle, Plus } from 'lucide-react';
 import { FoodItem } from '../types';
 import { getScientificDetails } from '../data/foodDetails';
+import { useFoodContext } from '../context';
+import { hasAllergyRisk } from './HealthBackgroundFields';
+import { getLastEatenDate } from '../utils/insights';
+import { daysBetween, getLocalDateString } from '../utils/babyUtils';
 
 export const FOOD_STATUS_LABELS: Record<FoodItem['status'], { text: string; bg: string }> = {
   'נעול': { text: 'טרם נוסה', bg: 'bg-brand-sand/50 text-brand-olive/70 border border-brand-sand' },
@@ -17,6 +21,10 @@ interface FoodDetailsViewProps {
 
 export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogClick }) => {
   const scientific = getScientificDetails(food);
+  const { activeProfile } = useFoodContext();
+  const showRiskNote = food.isAllergen && food.attempts.length === 0 && hasAllergyRisk(activeProfile?.allergyRisk);
+  const lastEaten = food.isAllergen ? getLastEatenDate(food) : null;
+  const daysSinceEaten = lastEaten ? daysBetween(lastEaten, getLocalDateString()) : null;
   const statusLabel = FOOD_STATUS_LABELS[food.status] || { text: food.status, bg: 'bg-brand-sand text-brand-olive' };
 
   return (
@@ -81,6 +89,16 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
         {food.isAllergen && food.status !== 'רגישות/תגובה' && food.attempts.length > 0 && (
           <div className="mt-1 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 font-bold leading-relaxed">
             אחרי שהאלרגן הוכנס לתפריט, המשיכו להציע אותו באופן קבוע, בלי הפסקות ארוכות.
+            {daysSinceEaten !== null && (
+              <span className="block mt-1 font-semibold">
+                {daysSinceEaten === 0 ? 'נאכל לאחרונה היום.' : `נאכל לאחרונה לפני ${daysSinceEaten} ימים.`}
+              </span>
+            )}
+          </div>
+        )}
+        {showRiskNote && (
+          <div className="mt-1 p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-950 font-bold leading-relaxed">
+            ציינתם רקע של אקזמה או אלרגיה. לפני החשיפה הראשונה למזון הזה, תאמו את התוכנית עם רופא הילדים.
           </div>
         )}
       </div>

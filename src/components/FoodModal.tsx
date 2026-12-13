@@ -16,7 +16,7 @@ import {
   Info,
   Trash2,
 } from 'lucide-react';
-import { FoodItem, Amount, Reaction, Preparation, Attempt } from '../types';
+import { FoodItem, Amount, Reaction, Preparation, Attempt, ReactionDetails } from '../types';
 import { useFoodContext } from '../context';
 import { getBabyAge, getLocalDateString } from '../utils/babyUtils';
 import {
@@ -27,7 +27,7 @@ import {
 import { compressImage, openSafeExternalUrl, sanitizeFilename, countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
-import { REACTION_SYMPTOMS, SEVERE_REACTION_SYMPTOMS } from '../data/symptoms';
+import { REACTION_ONSETS, REACTION_SEVERITIES, REACTION_SYMPTOMS, SEVERE_REACTION_SYMPTOMS } from '../data/symptoms';
 import { gendered, reactionLabel } from '../utils/gender';
 import { FoodHistoryView } from './FoodHistoryView';
 import * as htmlToImage from 'html-to-image';
@@ -109,6 +109,9 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
   const needsAllergenAck = Boolean(food.isAllergen && !food.allergenWarningAcknowledged);
   const selectedSymptoms = notes.split(',').map(p => p.trim()).filter(Boolean);
   const hasSevereSymptom = selectedSymptoms.some(s => SEVERE_SYMPTOMS.has(s));
+  const [severity, setSeverity] = useState<ReactionDetails['severity']>(undefined);
+  const [onsetMinutes, setOnsetMinutes] = useState<number | undefined>(undefined);
+  const effectiveSeverity = severity ?? (hasSevereSymptom ? 'severe' : undefined);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,13 +120,31 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
       showToast('לפני שמירת טעימה ראשונה של אלרגן, קראו ואשרו את ההנחיות שבראש הטופס', { type: 'warning' });
       return;
     }
-    addAttempt(food.id, { date, amount, reaction, preparation, notes, photo });
+    const reactionDetails: ReactionDetails | undefined =
+      reaction === 'תגובה אלרגית'
+        ? {
+            symptoms: selectedSymptoms.filter(s => (SYMPTOMS as readonly string[]).includes(s)),
+            ...(effectiveSeverity ? { severity: effectiveSeverity } : {}),
+            ...(onsetMinutes !== undefined ? { onsetMinutes } : {}),
+          }
+        : undefined;
+    addAttempt(food.id, {
+      date,
+      amount,
+      reaction,
+      preparation,
+      notes,
+      photo,
+      ...(reactionDetails ? { reactionDetails } : {}),
+    });
     showToast(`טעימת ${food.name} נשמרה ביומן!`, { type: 'success' });
     setAmount('טעימה');
     setReaction('אהב/ה');
     setPreparation('טחון');
     setNotes('');
     setPhoto(undefined);
+    setSeverity(undefined);
+    setOnsetMinutes(undefined);
     onClose();
   };
 
@@ -652,6 +673,44 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                               );
                             })}
                           </div>
+                        </div>
+                        <div>
+                          <span className="text-xs font-bold text-red-800 block mb-1.5">עד כמה חמור?</span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {REACTION_SEVERITIES.map(option => (
+                              <button
+                                key={option.id}
+                                type="button"
+                                aria-pressed={effectiveSeverity === option.id}
+                                onClick={() => setSeverity(option.id)}
+                                className={`py-2 text-xs font-bold rounded border transition-all ${
+                                  effectiveSeverity === option.id
+                                    ? 'bg-red-700 text-white border-red-700'
+                                    : 'bg-white text-red-800 border-red-200'
+                                }`}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <label htmlFor="reaction-onset" className="text-xs font-bold text-red-800 block mb-1.5">
+                            כמה זמן אחרי האכילה הופיע הסימן הראשון?
+                          </label>
+                          <select
+                            id="reaction-onset"
+                            value={onsetMinutes ?? ''}
+                            onChange={e => setOnsetMinutes(e.target.value === '' ? undefined : Number(e.target.value))}
+                            className="w-full p-2.5 bg-white border border-red-200 rounded-lg font-semibold text-red-900"
+                          >
+                            <option value="">לא בטוח/ה</option>
+                            {REACTION_ONSETS.map(option => (
+                              <option key={option.minutes} value={option.minutes}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </div>
                     )}

@@ -33,6 +33,18 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 | f38.jpg | תות שדה | 350 × 286 px, blurry | Ripe strawberries, one cut lengthwise into quarters, one mashed |
 | f13.jpg | בננה | Coins on the board | Mashed ripe banana in a bowl, and half a banana split lengthwise into three spears |
 
+## New foods without a photo yet (added in Phase 3)
+
+These show their emoji until a photo exists. Add the file, then add `image: "/images/<id>.jpg"` to the food in `src/data.ts`.
+
+| File | Food | New photo |
+| --- | --- | --- |
+| f50.jpg | במבה (בוטנים) | A few Bamba puffs softened into a smooth mash in a baby bowl, two dry puffs beside it, no packaging |
+| f46.jpg | אגוזי מלך | Finely ground walnut powder stirred into porridge; no whole or chopped walnuts in view |
+| f47.jpg | קשיו | Smooth cashew butter thinned and swirled into porridge; plain unlabelled jar |
+| f48.jpg | פיסטוק | Finely ground unsalted pistachio sprinkled over yogurt; no whole nuts in view |
+| f49.jpg | אגוזי לוז | Finely ground hazelnut stirred into porridge; no whole nuts, no chocolate spread |
+
 ## Prompt template (for an image model)
 
 Replace the bracketed part with the "New photo" text above:

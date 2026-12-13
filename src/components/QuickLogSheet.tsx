@@ -1,0 +1,151 @@
+import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { ChevronLeft, Search, X, Zap } from 'lucide-react';
+import type { FoodItem, Reaction } from '../types';
+import { useFoodContext } from '../context';
+import { useQuickLog } from '../hooks/useQuickLog';
+import { reactionLabel } from '../utils/gender';
+import { getRecentFoods } from '../utils/insights';
+
+interface QuickLogSheetProps {
+  onClose: () => void;
+  /** Opens the full food sheet (allergen warnings, reaction details, photo). */
+  onOpenFood: (foodId: string) => void;
+}
+
+const QUICK_REACTIONS: { reaction: Reaction; emoji: string }[] = [
+  { reaction: 'אהב/ה', emoji: '😍' },
+  { reaction: 'ניטרלי', emoji: '😐' },
+  { reaction: 'סירב/ה', emoji: '🙅' },
+];
+
+const RESULT_LIMIT = 30;
+
+export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFood }) => {
+  const { foods, activeProfile } = useFoodContext();
+  const quickLog = useQuickLog();
+  const [query, setQuery] = useState('');
+
+  const trimmed = query.trim();
+  const list = useMemo(() => {
+    if (!trimmed) return getRecentFoods(foods);
+    return foods.filter(f => f.name.includes(trimmed)).slice(0, RESULT_LIMIT);
+  }, [foods, trimmed]);
+
+  const handleLog = (food: FoodItem, reaction: Reaction) => {
+    if (quickLog(food, reaction)) onClose();
+    else onOpenFood(food.id);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[160] flex items-end sm:items-center justify-center bg-brand-olive/30 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-log-title"
+      onClick={e => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      dir="rtl"
+    >
+      <motion.div
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 30, opacity: 0 }}
+        className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-xl shadow-xl flex flex-col max-h-[85dvh] overflow-hidden border border-brand-sand/50 pb-[env(safe-area-inset-bottom)] touch-pan-y"
+      >
+        <div className="px-5 py-3.5 flex justify-between items-center border-b border-brand-sand/40">
+          <div className="flex items-center gap-3">
+            <div className="bg-brand-cream text-brand-sage p-2 rounded-lg border border-brand-sand/30 shadow-soft">
+              <Zap size={18} strokeWidth={2.5} />
+            </div>
+            <div className="flex flex-col">
+              <h2 id="quick-log-title" className="text-base font-serif font-bold text-brand-olive leading-none">
+                תיעוד מהיר
+              </h2>
+              <p className="text-xs font-bold text-brand-olive/70 mt-0.5">טעימה של היום בנגיעה אחת</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="סגירת חלון"
+            className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-brand-cream text-brand-olive/70 transition-colors"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="p-4 flex flex-col gap-3 overflow-y-auto no-scrollbar">
+          <label className="relative block">
+            <span className="sr-only">חיפוש מזון</span>
+            <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-olive/70" />
+            <input
+              type="search"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="חיפוש מזון…"
+              maxLength={60}
+              className="w-full p-3 pr-9 bg-brand-cream/30 border border-brand-sand/60 rounded-lg text-brand-olive font-semibold placeholder:text-brand-olive/55 focus:border-brand-sage focus:outline-none"
+            />
+          </label>
+
+          <h3 className="text-xs font-bold text-brand-olive/70">
+            {trimmed ? `תוצאות (${list.length})` : 'טעמו לאחרונה'}
+          </h3>
+
+          {list.length === 0 && (
+            <p className="text-sm font-semibold text-brand-olive/70 py-4 text-center">
+              {trimmed ? 'לא נמצא מזון בשם הזה.' : 'עוד לא תועדו טעימות. חפשו מזון כדי להתחיל.'}
+            </p>
+          )}
+
+          <ul className="flex flex-col gap-2">
+            {list.map(food => (
+              <li key={food.id} className="border border-brand-sand/50 rounded-lg p-2.5 flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenFood(food.id)}
+                  className="flex items-center justify-between gap-2 text-right"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="text-xl shrink-0">{food.icon}</span>
+                    <span className="text-sm font-bold text-brand-olive truncate">{food.name}</span>
+                    {food.isAllergen && (
+                      <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5">
+                        אלרגן
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center text-xs font-bold text-brand-olive/70 shrink-0">
+                    פרטים ותגובה
+                    <ChevronLeft size={14} />
+                  </span>
+                </button>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {QUICK_REACTIONS.map(({ reaction, emoji }) => (
+                    <button
+                      key={reaction}
+                      type="button"
+                      onClick={() => handleLog(food, reaction)}
+                      className="py-2.5 rounded-lg border border-brand-sand bg-white text-xs font-bold text-brand-olive active:scale-95 transition-transform"
+                    >
+                      {emoji} {reactionLabel(reaction, activeProfile?.sex)}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <p className="text-xs font-semibold text-brand-olive/70 leading-relaxed">
+            חשד לתגובה אלרגית? פתחו את "פרטים ותגובה" כדי לתעד תסמינים, חומרה ומתי הופיעו.
+          </p>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};

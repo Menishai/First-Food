@@ -1,0 +1,75 @@
+import type { FoodItem, Preparation, Profile } from '../types';
+import { getBabyAgeInMonths, daysBetween } from './babyUtils';
+import { countEatenExposures } from './security';
+
+/** Default preparation for a quick log, by food. */
+export const getDefaultPreparationForFood = (food: FoodItem): Preparation => {
+  if (food.id === 'f10' || food.id === 'f13' || food.id === 'f50') return 'מעוך';
+  if (['f24', 'f25', 'f45', 'f46', 'f47', 'f48', 'f49', 'f35', 'f40', 'f28'].includes(food.id)) return 'אחר';
+  if (food.id === 'f42' || food.id === 'f26') return 'מבושל';
+  return 'טחון';
+};
+
+/** Latest date the baby actually ate the food (refusals and reactions do not count). */
+export const getLastEatenDate = (food: FoodItem): string | null => {
+  let latest: string | null = null;
+  for (const a of food.attempts) {
+    if (a.reaction === 'סירב/ה' || a.reaction === 'תגובה אלרגית') continue;
+    if (!latest || a.date > latest) latest = a.date;
+  }
+  return latest;
+};
+
+/** Days without an allergen before the app suggests offering it again. */
+export const ALLERGEN_UPKEEP_DAYS = 7;
+
+export interface AllergenUpkeepItem {
+  food: FoodItem;
+  lastEaten: string;
+  daysSince: number;
+  due: boolean;
+}
+
+/**
+ * Allergens that are already in the baby's diet and should keep being offered
+ * regularly. Foods with a suspected reaction are excluded — those wait for the doctor.
+ */
+export const getAllergenUpkeep = (foods: FoodItem[], today: string): AllergenUpkeepItem[] =>
+  foods
+    .filter(f => f.isAllergen && f.status !== 'רגישות/תגובה' && countEatenExposures(f.attempts) > 0)
+    .map(food => {
+      const lastEaten = getLastEatenDate(food) as string;
+      const daysSince = daysBetween(lastEaten, today);
+      return { food, lastEaten, daysSince, due: daysSince >= ALLERGEN_UPKEEP_DAYS };
+    })
+    .sort((a, b) => b.daysSince - a.daysSince);
+
+export interface SupplementPlan {
+  vitaminD: boolean;
+  iron: boolean;
+}
+
+/**
+ * Supplements recommended for the baby's chronological age by the Israeli
+ * Ministry of Health (Nutrition Division circular, Oct 2021): vitamin D from
+ * birth to 12 months, iron from 4 to 18 months. Doses come from Tipat Halav.
+ */
+export const getSupplementPlan = (birthDate?: string): SupplementPlan | null => {
+  const months = getBabyAgeInMonths(birthDate);
+  if (months === null) return null;
+  const plan = { vitaminD: months < 12, iron: months >= 4 && months < 18 };
+  return plan.vitaminD || plan.iron ? plan : null;
+};
+
+/** Whether the supplement card should show today for this profile. */
+export const shouldShowSupplements = (profile?: Profile): boolean =>
+  Boolean(profile && !profile.supplementsHidden && getSupplementPlan(profile.birthDate));
+
+/** Foods with the most recent attempts first, one entry per food. */
+export const getRecentFoods = (foods: FoodItem[], limit = 6): FoodItem[] =>
+  foods
+    .filter(f => f.attempts.length > 0)
+    .map(f => ({ food: f, last: f.attempts.reduce((max, a) => (a.date > max ? a.date : max), '') }))
+    .sort((a, b) => b.last.localeCompare(a.last))
+    .slice(0, limit)
+    .map(x => x.food);

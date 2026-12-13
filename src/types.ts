@@ -3,6 +3,10 @@ export type Status = 'נעול' | 'בתהליך' | 'הושלם' | 'רגישות/
 export type Amount = 'טעימה' | 'חצי מנה' | 'מנה שלמה';
 export type Reaction = 'אהב/ה' | 'ניטרלי' | 'סירב/ה' | 'תגובה אלרגית';
 export type Preparation = 'מאודה' | 'מבושל' | 'טחון' | 'מעוך' | 'חי' | 'אחר';
+/** Clinical allergen group, used by the doctor's report. Each tree nut is its own allergen. */
+export type AllergenGroup =
+  | 'peanut' | 'egg' | 'sesame' | 'milk' | 'fish' | 'gluten' | 'soy'
+  | 'almond' | 'walnut' | 'cashew' | 'pistachio' | 'hazelnut';
 
 export interface Attempt {
   id: string;
@@ -12,6 +16,28 @@ export interface Attempt {
   preparation?: Preparation;
   notes?: string;
   photo?: string;
+  /** Local time the taste was logged (HH:MM). */
+  time?: string;
+  /** Structured details when reaction is 'תגובה אלרגית'. */
+  reactionDetails?: ReactionDetails;
+}
+
+export interface AllergyRisk {
+  eczema?: boolean;
+  foodAllergy?: boolean;
+  familyHistory?: boolean;
+}
+
+export interface SupplementDay {
+  vitaminD?: boolean;
+  iron?: boolean;
+}
+
+export interface ReactionDetails {
+  symptoms: string[];
+  severity?: 'mild' | 'moderate' | 'severe';
+  /** Minutes from eating to the first sign. */
+  onsetMinutes?: number;
 }
 
 export interface Profile {
@@ -21,6 +47,14 @@ export interface Profile {
   birthDate?: string;
   /** For Hebrew grammar only; undefined = neutral wording. */
   sex?: 'boy' | 'girl';
+  /** Week of pregnancy at birth, if born before 37 weeks; feeding stages then follow corrected age. */
+  gestationalWeeks?: number;
+  /** Parent-reported allergy risk factors; any of them means "plan allergens with the doctor". */
+  allergyRisk?: AllergyRisk;
+  /** Supplement check-offs by local date (YYYY-MM-DD). */
+  supplementLog?: Record<string, SupplementDay>;
+  /** Parents can hide the supplement card (e.g. if their doctor gave other advice). */
+  supplementsHidden?: boolean;
   foods: FoodItem[];
   reminderEnabled?: boolean;
   reminderTime?: string;
@@ -41,4 +75,5 @@ export interface FoodItem {
   servingSuggestion?: string;
   allergenWarningAcknowledged?: boolean;
   image?: string;
+  allergenGroup?: AllergenGroup;
 }

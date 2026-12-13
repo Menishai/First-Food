@@ -1,16 +1,22 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFoodContext } from '../context';
-import { Category, FoodItem, Preparation, Reaction } from '../types';
+import { Category, FoodItem, Reaction } from '../types';
 import {
   getBabyAge,
   getBabyAgeInMonths,
   getCurrentMilestone,
+  getFeedingBirthDate,
   getLocalDateString,
+  usesCorrectedAge,
 } from '../utils/babyUtils';
+import { AllergenUpkeepCard, AllergyRiskCard, ReadinessCard, SupplementsCard } from './HomeCards';
+import { hasAllergyRisk } from './HealthBackgroundFields';
+import { getAllergenUpkeep, shouldShowSupplements } from '../utils/insights';
+import { useQuickLog } from '../hooks/useQuickLog';
 import { DEVELOPMENTAL_MILESTONES, getDailyTip } from '../data/stages';
-import { useToast } from './ToastProvider';
 import { reactionLabel } from '../utils/gender';
+import { getDefaultPreparationForFood } from '../utils/insights';
 import {
   ChevronLeft,
   ChevronDown,
@@ -31,21 +37,6 @@ interface HomeViewProps {
   setIsGuidelinesOpen: (open: boolean) => void;
 }
 
-const getDefaultPreparationForFood = (food: FoodItem): Preparation => {
-  if (food.id === 'f10' || food.id === 'f13') return 'מעוך';
-  if (
-    food.id === 'f24' ||
-    food.id === 'f25' ||
-    food.id === 'f45' ||
-    food.id === 'f35' ||
-    food.id === 'f40' ||
-    food.id === 'f28'
-  ) {
-    return 'אחר';
-  }
-  if (food.id === 'f42' || food.id === 'f26') return 'מבושל';
-  return 'טחון';
-};
 
 export const HomeView: React.FC<HomeViewProps> = ({
   setSelectedCategory,
@@ -55,8 +46,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   setSelectedFoodId,
   setIsGuidelinesOpen,
 }) => {
-  const { foods, activeProfile, addAttempt, deleteAttempt } = useFoodContext();
-  const { showToast } = useToast();
+  const { foods, activeProfile, updateActiveProfile } = useFoodContext();
+  const quickLog = useQuickLog();
 
   const [isTipOpen, setIsTipOpen] = useState(false);
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
@@ -68,10 +59,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const currentTip = getDailyTip();
   const birthDateStr = activeProfile?.birthDate;
-  const ageInMonths = getBabyAgeInMonths(birthDateStr);
+  // Feeding stages follow corrected age for babies born before 37 weeks.
+  const feedingBirthDate = getFeedingBirthDate(birthDateStr, activeProfile?.gestationalWeeks);
+  const isCorrected = usesCorrectedAge(birthDateStr, activeProfile?.gestationalWeeks);
+  const ageInMonths = getBabyAgeInMonths(feedingBirthDate);
   const babyAge = getBabyAge(birthDateStr);
-  const currentMilestone = getCurrentMilestone(birthDateStr);
+  const correctedAge = isCorrected ? getBabyAge(feedingBirthDate) : null;
+  const currentMilestone = getCurrentMilestone(feedingBirthDate);
   const isPreSolids = ageInMonths !== null && ageInMonths < 4;
+  const hasAnyAttempts = foods.some(f => f.attempts.length > 0);
+  const showReadiness = !hasAnyAttempts && ageInMonths !== null && ageInMonths >= 4 && ageInMonths < 6;
+  const showRiskCard =
+    hasAllergyRisk(activeProfile?.allergyRisk) &&
+    !foods.some(f => f.isAllergen && f.attempts.length > 0) &&
+    (ageInMonths === null || ageInMonths < 12);
+  const today = getLocalDateString();
+  const upkeepItems = getAllergenUpkeep(foods, today);
+
+  const toggleSupplement = (key: 'vitaminD' | 'iron') => {
+    const log = { ...(activeProfile?.supplementLog ?? {}) };
+    const day = { ...(log[today] ?? {}) };
+    day[key] = !day[key] || undefined;
+    if (day.vitaminD || day.iron) log[today] = day;
+    else delete log[today];
+    updateActiveProfile({ supplementLog: log });
+  };
 
   const recommendedStage = currentMilestone?.recommendedStage || 1;
   const eligibleNextFoods = foods.filter(
@@ -86,33 +98,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
     null;
 
   const handleFastLog = (food: FoodItem, reaction: Reaction) => {
-    if (food.isAllergen && !food.allergenWarningAcknowledged && setSelectedFoodId) {
-      showToast(`${food.name} הוא אלרגן — פתחנו את מסך הפרטים והאזהרות לפני החשיפה הראשונה.`, {
-        type: 'warning',
-      });
-      setSelectedFoodId(food.id);
-      return;
-    }
-
-    const today = getLocalDateString();
-    const prep = getDefaultPreparationForFood(food);
-    const createdAttemptId = addAttempt(food.id, {
-      date: today,
-      amount: 'טעימה',
-      reaction,
-      preparation: prep,
-      notes: '',
-    });
-
-    showToast(`נרשמה טעימה של ${food.name} (${reactionLabel(reaction, activeProfile?.sex)})`, {
-      type: 'success',
-      actionLabel: 'ביטול',
-      onAction: () => {
-        deleteAttempt(food.id, createdAttemptId);
-        showToast(`הטעימה של ${food.name} בוטלה`, { type: 'info' });
-      },
-    });
+    if (!quickLog(food, reaction)) setSelectedFoodId?.(food.id);
   };
+
 
   return (
     <div className="flex flex-col gap-3.5 duration-400">
@@ -214,8 +202,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
+      {showRiskCard && <AllergyRiskCard />}
+
       {/* 2. Primary Focus Card: Today's Next Recommended Taste + Fast-Log */}
-      {isPreSolids ? (
+      {showReadiness ? (
+        <ReadinessCard sex={activeProfile?.sex} onStart={() => setActiveTab('foods')} />
+      ) : isPreSolids ? (
         <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-2.5 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-1.5 h-full bg-brand-sage" />
           <div className="flex items-center gap-3">
@@ -314,6 +306,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       )}
 
+      <AllergenUpkeepCard
+        items={upkeepItems}
+        sex={activeProfile?.sex}
+        onLog={handleFastLog}
+        onOpen={(food) => setSelectedFoodId?.(food.id)}
+      />
+
+      {activeProfile && shouldShowSupplements(activeProfile) && (
+        <SupplementsCard
+          profile={activeProfile}
+          onToggle={toggleSupplement}
+          onHide={() => updateActiveProfile({ supplementsHidden: true })}
+        />
+      )}
+
       {/* 3. Compact Quick Actions Row (4 equal compact tiles) */}
       <div className="grid grid-cols-4 gap-2">
         <button
@@ -408,7 +415,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div>
                   <h3 className="font-serif font-bold text-base text-brand-sage">ציר זמן התפתחותי</h3>
                   <p className="text-xs font-bold text-brand-olive/70">
-                    {babyAge ? `גיל נוכחי: ${babyAge}` : 'הגדירו תאריך לידה בפרופיל להתאמה מדויקת'}
+                    {babyAge
+                      ? `גיל נוכחי: ${babyAge}${correctedAge ? ` · גיל מתוקן: ${correctedAge}` : ''}`
+                      : 'הגדירו תאריך לידה בפרופיל להתאמה מדויקת'}
                   </p>
                 </div>
                 <button

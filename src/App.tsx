@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { FoodProvider, useFoodContext } from './context';
-import { Category } from './types';
+import { AllergyRisk, Category } from './types';
 import { FoodModal } from './components/FoodModal';
 import { GuidelinesModal } from './components/GuidelinesModal';
 import { CreateFoodModal } from './components/CreateFoodModal';
+import { QuickLogSheet } from './components/QuickLogSheet';
 import { OnboardingModal } from './components/OnboardingModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { hasAcceptedDisclaimer } from './data/legal';
@@ -77,6 +78,7 @@ const Dashboard = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(initialNav.overlay === 'safety');
   const [isCreateFoodModalOpen, setIsCreateFoodModalOpen] = useState(initialNav.overlay === 'new-food');
+  const [isQuickLogOpen, setIsQuickLogOpen] = useState(initialNav.overlay === 'quick-log');
   const [sortOrder, setSortOrder] = useState<
     'recommended' | 'name-asc' | 'name-desc' | 'status-tried' | 'status-untried' | 'completed'
   >('recommended');
@@ -100,7 +102,9 @@ const Dashboard = () => {
         ? 'list-done'
         : progressListType === 'בתהליך'
           ? 'list-active'
-          : null;
+          : isQuickLogOpen
+            ? 'quick-log'
+            : null;
   const navHash = navToHash({ tab: activeTab, foodId: selectedFoodId, overlay: navOverlay });
   const historyStackRef = useRef<string[]>([]);
 
@@ -109,6 +113,7 @@ const Dashboard = () => {
     setSelectedFoodId(state.foodId);
     setIsGuidelinesOpen(state.overlay === 'safety');
     setIsCreateFoodModalOpen(state.overlay === 'new-food');
+    setIsQuickLogOpen(state.overlay === 'quick-log');
     setProgressListType(
       state.overlay === 'list-done' ? 'הושלם' : state.overlay === 'list-active' ? 'בתהליך' : null
     );
@@ -148,10 +153,27 @@ const Dashboard = () => {
   }, [navHash]);
 
   const isAnyModalOpen =
-    !!selectedFoodId || isGuidelinesOpen || isCreateFoodModalOpen || !!progressListType || showOnboarding || showDisclaimer;
+    !!selectedFoodId ||
+    isGuidelinesOpen ||
+    isCreateFoodModalOpen ||
+    isQuickLogOpen ||
+    !!progressListType ||
+    showOnboarding ||
+    showDisclaimer;
 
-  const completeOnboarding = (name: string, birthDate?: string, sex?: 'boy' | 'girl') => {
-    updateActiveProfile({ name, ...(birthDate ? { birthDate } : {}), ...(sex ? { sex } : {}) });
+  const completeOnboarding = (
+    name: string,
+    birthDate?: string,
+    sex?: 'boy' | 'girl',
+    health?: { gestationalWeeks?: number; allergyRisk?: AllergyRisk }
+  ) => {
+    updateActiveProfile({
+      name,
+      ...(birthDate ? { birthDate } : {}),
+      ...(sex ? { sex } : {}),
+      ...(health?.gestationalWeeks ? { gestationalWeeks: health.gestationalWeeks } : {}),
+      ...(health?.allergyRisk ? { allergyRisk: health.allergyRisk } : {}),
+    });
     try {
       localStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
     } catch {
@@ -657,9 +679,22 @@ const Dashboard = () => {
         {[
           { id: 'home', icon: Home, label: 'בית' },
           { id: 'foods', icon: Utensils, label: 'מזונות' },
+          { id: 'quick-log', icon: Plus, label: 'תיעוד' },
           { id: 'calendar', icon: CalendarIcon, label: 'יומן' },
           { id: 'settings', icon: Settings, label: 'פרופיל' },
-        ].map((tab) => (
+        ].map((tab) => tab.id === 'quick-log' ? (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setIsQuickLogOpen(true)}
+            aria-label="תיעוד טעימה מהיר"
+            className="flex-1 flex flex-col items-center justify-center"
+          >
+            <span className="w-11 h-11 -mt-1 rounded-full bg-brand-sage text-white flex items-center justify-center shadow-soft active:scale-95 transition-transform">
+              <Plus size={22} strokeWidth={2.75} />
+            </span>
+          </button>
+        ) : (
           <button
             key={tab.id}
             type="button"
@@ -707,6 +742,18 @@ const Dashboard = () => {
 
       <AnimatePresence>
         {isCreateFoodModalOpen && <CreateFoodModal onClose={() => setIsCreateFoodModalOpen(false)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isQuickLogOpen && (
+          <QuickLogSheet
+            onClose={() => setIsQuickLogOpen(false)}
+            onOpenFood={(foodId) => {
+              setIsQuickLogOpen(false);
+              setSelectedFoodId(foodId);
+            }}
+          />
+        )}
       </AnimatePresence>
 
       <AnimatePresence>
