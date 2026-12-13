@@ -19,6 +19,8 @@ export interface Profile {
   name: string;
   avatar?: string;
   birthDate?: string;
+  /** For Hebrew grammar only; undefined = neutral wording. */
+  sex?: 'boy' | 'girl';
   foods: FoodItem[];
   reminderEnabled?: boolean;
   reminderTime?: string;

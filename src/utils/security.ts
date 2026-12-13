@@ -29,6 +29,39 @@ export const calculateFoodStatusSafe = (attempts: Attempt[]): Status => {
   return 'בתהליך';
 };
 
+/**
+ * Merges another device's foods into this device's foods without losing
+ * anything: attempts are combined by id (the local copy wins on a clash),
+ * custom foods that exist only on the other device are added, and statuses are
+ * recalculated.
+ */
+export const mergeProfileFoods = (local: FoodItem[], incoming: FoodItem[]): FoodItem[] => {
+  const incomingById = new Map(incoming.map(f => [f.id, f]));
+  const localIds = new Set(local.map(f => f.id));
+
+  const merged = local.map(food => {
+    const other = incomingById.get(food.id);
+    if (!other) return food;
+    const known = new Set(food.attempts.map(a => a.id));
+    const added = other.attempts.filter(a => !known.has(a.id));
+    if (added.length === 0 && !other.allergenWarningAcknowledged) return food;
+    const attempts = [...food.attempts, ...added].sort((a, b) => a.date.localeCompare(b.date));
+    return {
+      ...food,
+      attempts,
+      status: calculateFoodStatusSafe(attempts),
+      allergenWarningAcknowledged: Boolean(food.allergenWarningAcknowledged || other.allergenWarningAcknowledged),
+    };
+  });
+
+  for (const food of incoming) {
+    if (!localIds.has(food.id)) {
+      merged.push({ ...food, status: calculateFoodStatusSafe(food.attempts) });
+    }
+  }
+  return merged;
+};
+
 export const generateId = (prefix = ''): string => {
   const raw =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -299,6 +332,7 @@ export const sanitizeImportedProfile = (
   const birthDate =
     typeof obj.birthDate === 'string' && ISO_DATE_REGEX.test(obj.birthDate) ? obj.birthDate : undefined;
   const avatar = isSafeImageDataUrl(obj.avatar) ? obj.avatar : undefined;
+  const sex = obj.sex === 'boy' || obj.sex === 'girl' ? obj.sex : undefined;
   const reminderEnabled = typeof obj.reminderEnabled === 'boolean' ? obj.reminderEnabled : undefined;
   const reminderTime =
     typeof obj.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(obj.reminderTime)
@@ -314,6 +348,7 @@ export const sanitizeImportedProfile = (
     name,
     ...(birthDate ? { birthDate } : {}),
     ...(avatar ? { avatar } : {}),
+    ...(sex ? { sex } : {}),
     ...(reminderEnabled !== undefined ? { reminderEnabled } : {}),
     ...(reminderTime ? { reminderTime } : {}),
     ...(reminderType ? { reminderType } : {}),

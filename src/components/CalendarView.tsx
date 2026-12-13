@@ -87,7 +87,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
             <span className="text-base font-serif font-bold text-brand-olive leading-none mb-0.5">
               {format(currentMonth, 'MMMM', { locale: he })}
             </span>
-            <span className="text-[10px] font-bold text-brand-olive/45">
+            <span className="text-xs font-bold text-brand-olive/70">
               {format(currentMonth, 'yyyy')}
             </span>
           </div>
@@ -96,7 +96,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
             <button
               type="button"
               onClick={goToToday}
-              className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-brand-cream text-brand-sage border border-brand-sand hover:bg-brand-sand/40 transition-colors"
+              className="text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-cream text-brand-sage border border-brand-sand hover:bg-brand-sand/40 transition-colors"
             >
               היום
             </button>
@@ -116,7 +116,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
       {/* Days of week */}
       <div className="grid grid-cols-7 border-b border-brand-sand/40 bg-brand-cream/40">
         {daysName.map((day, i) => (
-          <div key={i} className="py-2 text-[10px] font-bold text-brand-olive/50 text-center">
+          <div key={i} className="py-2 text-xs font-bold text-brand-olive/70 text-center">
             {day}
           </div>
         ))}
@@ -146,7 +146,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
               <span
                 className={`text-xs font-bold leading-none ${
                   !isCurrentMonth
-                    ? 'text-brand-olive/25'
+                    ? 'text-brand-olive/70'
                     : isToday
                       ? 'text-brand-sage underline decoration-2 underline-offset-4 font-extrabold'
                       : 'text-brand-olive'
@@ -176,12 +176,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-brand-cream/35 border-t border-brand-sand/50">
         <div className="flex items-center gap-4">
           <div className="flex flex-col">
-            <span className="text-[10px] font-bold text-brand-olive/50">טעימות החודש</span>
+            <span className="text-xs font-bold text-brand-olive/70">טעימות החודש</span>
             <span className="text-lg font-serif font-bold text-brand-olive leading-tight">{monthAttempts.length}</span>
           </div>
           <div className="w-px h-7 bg-brand-sand" />
           <div className="flex flex-col">
-            <span className="text-[10px] font-bold text-brand-olive/50">תגובות אלרגיות</span>
+            <span className="text-xs font-bold text-brand-olive/70">תגובות אלרגיות</span>
             <span
               className={`text-lg font-serif font-bold leading-tight ${
                 allergiesCount > 0 ? 'text-red-600' : 'text-brand-olive'
@@ -192,7 +192,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 bg-white px-3 py-1.5 rounded-lg border border-brand-sand/60 shadow-soft text-[10px] font-bold text-brand-olive/65">
+        <div className="flex flex-wrap items-center gap-2.5 bg-white px-3 py-1.5 rounded-lg border border-brand-sand/60 shadow-soft text-xs font-bold text-brand-olive/70">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-brand-sage" />
             אהב/ה

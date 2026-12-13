@@ -5,6 +5,7 @@ import { exportBackupJSON, exportAllToExcel, printMedicalPDFAll } from '../utils
 import {
   compressImage,
   encodeUtf8Base64,
+  mergeProfileFoods,
   openSafeExternalUrl,
   parseAndSanitizeSyncPayload,
 } from '../utils/security';
@@ -17,6 +18,7 @@ import {
 } from '../utils/reminderUtils';
 import { STAGES_CONFIG } from '../data/stages';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE } from '../data/legal';
+import { BabySexPicker } from './BabySexPicker';
 import { initialFoods } from '../data';
 import { useToast } from './ToastProvider';
 import {
@@ -172,30 +174,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
     }
 
     const accepted = await confirmDialog({
-      title: 'אישור סנכרון פרופיל',
-      message: `האם לסנכרן ולעדכן את נתוני הפרופיל הנוכחי עם הנתונים של ${sanitized.name}?`,
-      confirmLabel: 'סנכרן נתונים',
+      title: 'מיזוג נתונים מקוד סנכרון',
+      message: `הטעימות מהקוד של ${sanitized.name} יתווספו לפרופיל הנוכחי. שום טעימה קיימת במכשיר הזה לא תימחק.`,
+      confirmLabel: 'מיזוג נתונים',
       cancelLabel: 'ביטול',
     });
 
     if (!accepted) return;
 
+    const localFoods = activeProfile?.foods || [];
+    const mergedFoods = mergeProfileFoods(localFoods, sanitized.foods);
+    const countAttempts = (list: typeof localFoods) => list.reduce((sum, f) => sum + f.attempts.length, 0);
+    const addedCount = countAttempts(mergedFoods) - countAttempts(localFoods);
+
+    // Reminder settings are per device, so they are not copied.
     updateActiveProfile({
-      name: sanitized.name,
-      birthDate: sanitized.birthDate || activeProfile?.birthDate,
-      avatar: sanitized.avatar || activeProfile?.avatar,
-      reminderEnabled:
-        sanitized.reminderEnabled !== undefined
-          ? sanitized.reminderEnabled
-          : activeProfile?.reminderEnabled,
-      reminderTime: sanitized.reminderTime || activeProfile?.reminderTime,
-      reminderType: sanitized.reminderType || activeProfile?.reminderType,
-      foods: sanitized.foods,
+      birthDate: activeProfile?.birthDate || sanitized.birthDate,
+      avatar: activeProfile?.avatar || sanitized.avatar,
+      foods: mergedFoods,
     });
 
-    setSyncStatusMsg(`נתוני הפרופיל של ${sanitized.name} סונכרנו בהצלחה!`);
+    const message =
+      addedCount > 0 ? `נוספו ${addedCount} טעימות מהקוד של ${sanitized.name}.` : 'אין טעימות חדשות למיזוג — הכול כבר מעודכן.';
+    setSyncStatusMsg(message);
     setSyncCodeToPaste('');
-    showToast(`נתוני הפרופיל של ${sanitized.name} סונכרנו בהצלחה!`, { type: 'success' });
+    showToast(message, { type: 'success' });
   };
 
   const handleSaveReminders = async () => {
@@ -435,7 +438,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
   };
 
   return (
-    <div className="flex flex-col gap-3.5 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="flex flex-col gap-3.5 duration-500">
       {/* Compact Horizontal Profile Header Card */}
       <div className="bg-white rounded-xl p-3.5 border border-brand-sand/50 shadow-soft flex items-center gap-3 text-right">
         <button
@@ -468,7 +471,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
           <h2 className="font-serif text-lg font-bold text-[#2D2D2D] truncate leading-tight">
             המסע של {activeProfile?.name || 'התינוק/ת'}
           </h2>
-          <p className="text-[11px] font-bold text-brand-olive/50 mt-0.5 truncate">
+          <p className="text-xs font-bold text-brand-olive/70 mt-0.5 truncate">
             {babyAge || 'גיל לא מוגדר'}
             {firstTastingDate ? ` • החל מ-${firstTastingDate}` : ''}
           </p>
@@ -477,7 +480,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
         <button
           type="button"
           onClick={() => setIsGuidelinesOpen(true)}
-          className="text-[11px] font-bold bg-brand-cream text-brand-sage px-3 py-2 rounded-lg border border-brand-sand flex items-center gap-1 active:scale-95 transition-all shadow-soft shrink-0"
+          className="text-xs font-bold bg-brand-cream text-brand-sage px-3 py-2 rounded-lg border border-brand-sand flex items-center gap-1 active:scale-95 transition-all shadow-soft shrink-0"
         >
           <Info size={13} />
           <span>הנחיות</span>
@@ -504,10 +507,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               role="tab"
               aria-selected={isActive}
               onClick={() => setSubTab(tab.id)}
-              className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-[11px] font-bold transition-all ${
+              className={`flex items-center justify-center gap-1 py-2 px-1 rounded-lg text-xs font-bold transition-all ${
                 isActive
                   ? 'bg-brand-sage text-white shadow-soft'
-                  : 'text-brand-olive/60 hover:text-brand-olive hover:bg-brand-cream/60'
+                  : 'text-brand-olive/70 hover:text-brand-olive hover:bg-brand-cream/60'
               }`}
             >
               <Icon size={13} className="shrink-0" />
@@ -519,19 +522,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
       {/* TAB 1: PROGRESS & ACHIEVEMENTS */}
       {subTab === 'progress' && (
-        <div className="flex flex-col gap-3.5 animate-in fade-in duration-300">
+        <div className="flex flex-col gap-3.5 duration-300">
           {/* Compact 3-Column Stats Strip */}
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-white rounded-xl p-3 border border-brand-sand/50 shadow-soft flex flex-col justify-between text-right">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-brand-olive/50">נוסו</span>
-                <span className="text-[10px] font-extrabold text-brand-sage">{progressPercentage}%</span>
+                <span className="text-xs font-bold text-brand-olive/70">נוסו</span>
+                <span className="text-xs font-extrabold text-brand-sage">{progressPercentage}%</span>
               </div>
               <div className="mt-1">
                 <span className="font-serif text-xl font-bold text-brand-olive leading-none">
                   {triedFoods.length}
                 </span>
-                <span className="text-[10px] font-bold text-brand-olive/40 mr-0.5">/{foods.length}</span>
+                <span className="text-xs font-bold text-brand-olive/70 mr-0.5">/{foods.length}</span>
               </div>
               <div className="w-full h-1 bg-brand-sand/60 rounded-full overflow-hidden mt-1.5">
                 <div
@@ -544,12 +547,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
             <div className="bg-white rounded-xl p-3 border border-brand-sand/50 shadow-soft flex flex-col justify-between text-right">
               <div className="flex items-center gap-1 text-brand-sage">
                 <CheckCircle2 size={13} />
-                <span className="text-[10px] font-bold text-brand-olive/60">הוכנסו לתפריט</span>
+                <span className="text-xs font-bold text-brand-olive/70">הוכנסו לתפריט</span>
               </div>
               <span className="font-serif text-xl font-bold text-brand-olive leading-none mt-1">
                 {completedFoods.length}
               </span>
-              <span className="text-[9px] font-bold text-brand-olive/45 mt-1">3 טעימות ללא תגובה</span>
+              <span className="text-xs font-bold text-brand-olive/70 mt-1">3 טעימות ללא תגובה</span>
             </div>
 
             <div
@@ -559,7 +562,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
             >
               <div className="flex items-center gap-1 text-red-600">
                 <AlertCircle size={13} />
-                <span className="text-[10px] font-bold text-brand-olive/60">רגישויות</span>
+                <span className="text-xs font-bold text-brand-olive/70">רגישויות</span>
               </div>
               <span
                 className={`font-serif text-xl font-bold leading-none mt-1 ${
@@ -568,7 +571,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               >
                 {avoidFoods.length}
               </span>
-              <span className="text-[9px] font-bold text-brand-olive/45 mt-1">זוהתה תגובה</span>
+              <span className="text-xs font-bold text-brand-olive/70 mt-1">זוהתה תגובה</span>
             </div>
           </div>
 
@@ -579,7 +582,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                 <Award className="text-brand-sage" size={16} />
                 הישגים ומדליות
               </h3>
-              <span className="text-[10px] font-bold bg-brand-cream text-brand-sage border border-brand-sand/60 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-bold bg-brand-cream text-brand-sage border border-brand-sand/60 px-2 py-0.5 rounded-full">
                 {unlockedBadgesCount}/{badges.length} הושגו
               </span>
             </div>
@@ -599,13 +602,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                   >
                     <span className={`text-xl leading-none ${isUnlocked ? '' : 'grayscale'}`}>{badge.icon}</span>
                     <span
-                      className={`text-[10px] font-bold leading-tight line-clamp-1 ${
+                      className={`text-xs font-bold leading-tight line-clamp-1 ${
                         isUnlocked ? 'text-brand-sage' : 'text-gray-500'
                       }`}
                     >
                       {badge.title}
                     </span>
-                    <span className="text-[9px] font-semibold text-brand-olive/45 leading-none">{badge.desc}</span>
+                    <span className="text-xs font-semibold text-brand-olive/70 leading-none">{badge.desc}</span>
                     <div className="w-full mt-0.5">
                       <div className="w-full h-1 bg-brand-sand/60 rounded-full overflow-hidden">
                         <div
@@ -613,7 +616,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-[8px] font-bold text-brand-olive/45 mt-0.5 block">
+                      <span className="text-[8px] font-bold text-brand-olive/70 mt-0.5 block">
                         {Math.min(badge.current, badge.target)}/{badge.target}
                       </span>
                     </div>
@@ -632,7 +635,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
           <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-2 text-right">
             <div className="flex items-center justify-between mb-1">
               <h3 className="font-serif text-sm font-bold text-[#2D2D2D]">התקדמות לפי שלבי חשיפה</h3>
-              <span className="text-[10px] font-bold text-brand-olive/45">לחצו לפירוט</span>
+              <span className="text-xs font-bold text-brand-olive/70">לחצו לפירוט</span>
             </div>
 
             {([1, 2, 3] as const).map((stageNum) => {
@@ -654,23 +657,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                        className={`text-xs font-bold px-2 py-0.5 rounded shrink-0 ${
                           completedInStage.length > 0
                             ? 'bg-brand-sage text-white'
-                            : 'bg-brand-sand/50 text-brand-olive/60'
+                            : 'bg-brand-sand/50 text-brand-olive/70'
                         }`}
                       >
                         {stage.label}
                       </span>
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-brand-olive truncate">{stage.title}</div>
-                        <div className="text-[10px] font-semibold text-brand-olive/45">{stage.ageBadge}</div>
+                        <div className="text-xs font-semibold text-brand-olive/70">{stage.ageBadge}</div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       <div className="flex flex-col items-end gap-0.5">
-                        <span className="text-[10px] font-extrabold text-brand-sage">
+                        <span className="text-xs font-extrabold text-brand-sage">
                           {completedInStage.length}/{totalInStage}
                         </span>
                         <div className="w-12 h-1 bg-brand-sand/70 rounded-full overflow-hidden">
@@ -689,7 +692,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
                   {isOpen && (
                     <div className="px-3 pb-3 pt-2 bg-white border-t border-brand-sand/40 flex flex-col gap-2">
-                      <p className="text-[11px] text-brand-olive/65 font-semibold leading-relaxed">
+                      <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed">
                         {stage.description}
                       </p>
                       {completedInStage.length > 0 ? (
@@ -697,7 +700,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                           {completedInStage.map(f => (
                             <span
                               key={f.id}
-                              className="text-[10px] bg-brand-cream border border-brand-sand/60 text-brand-sage px-2 py-0.5 rounded font-bold flex items-center gap-1"
+                              className="text-xs bg-brand-cream border border-brand-sand/60 text-brand-sage px-2 py-0.5 rounded font-bold flex items-center gap-1"
                             >
                               <span>{f.icon}</span>
                               <span>{f.name}</span>
@@ -705,7 +708,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                           ))}
                         </div>
                       ) : (
-                        <span className="text-[10px] text-brand-olive/40 font-bold">
+                        <span className="text-xs text-brand-olive/70 font-bold">
                           טרם הושלמו מזונות משלב זה
                         </span>
                       )}
@@ -720,14 +723,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
       {/* TAB 2: PROFILE, REMINDERS & PARTNER SYNC */}
       {subTab === 'profile' && (
-        <div className="flex flex-col gap-3.5 animate-in fade-in duration-300">
+        <div className="flex flex-col gap-3.5 duration-300">
           {/* Baby Details & Multi-Profile Management */}
           <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3.5 text-right">
             <h3 className="font-serif text-sm font-bold text-[#2D2D2D]">פרטי תינוק/ת ופרופילים</h3>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-brand-olive/55">שם התינוק/ת</label>
+                <label className="text-xs font-bold text-brand-olive/70">שם התינוק/ת</label>
                 <input
                   type="text"
                   maxLength={60}
@@ -742,7 +745,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-bold text-brand-olive/55">תאריך לידה</label>
+                <label className="text-xs font-bold text-brand-olive/70">תאריך לידה</label>
                 <input
                   type="date"
                   max={todayLocal}
@@ -753,16 +756,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               </div>
             </div>
 
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-bold text-brand-olive/70">איך לפנות לתינוק/ת באפליקציה</span>
+              <BabySexPicker value={activeProfile?.sex} onChange={(sex) => updateActiveProfile({ sex })} />
+            </div>
+
             <div className="h-px bg-brand-sand/45" />
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-brand-olive/50">פרופילים במכשיר ({profiles.length})</span>
+                <span className="text-xs font-bold text-brand-olive/70">פרופילים במכשיר ({profiles.length})</span>
                 {!isAddingProfile && (
                   <button
                     type="button"
                     onClick={() => setIsAddingProfile(true)}
-                    className="text-[11px] font-bold text-brand-sage flex items-center gap-1 hover:underline"
+                    className="text-xs font-bold text-brand-sage flex items-center gap-1 hover:underline"
                   >
                     <UserPlus size={13} />
                     <span>הוספת פרופיל</span>
@@ -823,7 +831,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                       <button
                         type="button"
                         onClick={() => setIsAddingProfile(false)}
-                        className="flex-1 bg-white text-brand-olive/60 py-2 rounded-lg text-xs font-bold border border-brand-sand"
+                        className="flex-1 bg-white text-brand-olive/70 py-2 rounded-lg text-xs font-bold border border-brand-sand"
                       >
                         ביטול
                       </button>
@@ -841,7 +849,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                 <Bell size={16} className="text-brand-sage" />
                 <div>
                   <h3 className="font-serif text-sm font-bold text-[#2D2D2D] leading-tight">תזכורות יומיות</h3>
-                  <span className="text-[10px] font-semibold text-brand-olive/45">
+                  <span className="text-xs font-semibold text-brand-olive/70">
                     {reminderEnabled ? `פעיל לשעה ${reminderTime}` : 'כבוי כרגע'}
                   </span>
                 </div>
@@ -861,7 +869,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
               <>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-brand-olive/50">שעת התזכורת</label>
+                    <label className="text-xs font-bold text-brand-olive/70">שעת התזכורת</label>
                     <input
                       type="time"
                       value={reminderTime}
@@ -870,7 +878,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[10px] font-bold text-brand-olive/50">סוג התזכורת</label>
+                    <label className="text-xs font-bold text-brand-olive/70">סוג התזכורת</label>
                     <select
                       value={reminderType}
                       onChange={(e) => setReminderType(e.target.value)}
@@ -884,7 +892,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                 </div>
 
                 {notificationPerm === 'denied' && (
-                  <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-semibold text-amber-900">
+                  <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
                     התראות דפדפן חסומות במכשיר. השתמשו בכפתור היומן למטה לתזכורת אמינה גם כשהאפליקציה סגורה.
                   </div>
                 )}
@@ -900,7 +908,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                   <button
                     type="button"
                     onClick={handleDownloadCalendarReminder}
-                    className="flex items-center justify-center gap-1.5 py-2 px-2 bg-brand-cream/60 border border-brand-sand rounded-lg text-[11px] font-bold text-brand-sage hover:bg-brand-cream transition-all"
+                    className="flex items-center justify-center gap-1.5 py-2 px-2 bg-brand-cream/60 border border-brand-sand rounded-lg text-xs font-bold text-brand-sage hover:bg-brand-cream transition-all"
                   >
                     <CalendarPlus size={13} />
                     <span>ליומן הטלפון (.ics)</span>
@@ -936,7 +944,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                   <span className="text-sm font-bold text-[#2D2D2D] font-serif block leading-tight">
                     סנכרון עם בן/בת הזוג
                   </span>
-                  <span className="text-[10px] font-semibold text-brand-olive/45">
+                  <span className="text-xs font-semibold text-brand-olive/70">
                     העברת התקדמות וטעימות באמצעות קוד סנכרון
                   </span>
                 </div>
@@ -949,8 +957,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
             {isSyncOpen && (
               <div className="p-4 pt-3 bg-white border-t border-brand-sand/40 flex flex-col gap-3 text-right">
-                <p className="text-[11px] text-brand-olive/65 font-semibold leading-relaxed">
+                <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed">
                   העתיקו קוד קומפקטי של {activeProfile?.name || 'התינוק/ת'} ושלחו בוואטסאפ (להעברה מלאה כולל תמונות — השתמשו בגיבוי JSON בלשונית "דוחות וגיבוי").
+                  בהדבקת קוד, הטעימות שבו מתווספות לטעימות שכבר במכשיר — שום דבר לא נמחק.
+                </p>
+                <p className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5 font-bold leading-relaxed">
+                  הקוד כולל את שם התינוק, תאריך הלידה והטעימות, ואינו מוצפן. שלחו אותו רק לבן/בת הזוג.
                 </p>
 
                 <button
@@ -965,13 +977,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                   onSubmit={handleImportSyncCode}
                   className="bg-brand-cream/35 border border-brand-sand/65 p-3 rounded-lg flex flex-col gap-2"
                 >
-                  <label className="text-[10px] font-bold text-brand-sage">2. הדבקת קוד שהתקבל מבן/בת הזוג</label>
+                  <label className="text-xs font-bold text-brand-sage">2. הדבקת קוד שהתקבל מבן/בת הזוג</label>
                   <textarea
                     value={syncCodeToPaste}
                     onChange={(e) => setSyncCodeToPaste(e.target.value)}
                     placeholder="הדביקו את קוד הסנכרון כאן..."
                     dir="ltr"
-                    className="w-full bg-white border border-brand-sand rounded-lg p-2 text-[10px] font-mono outline-none focus:ring-2 focus:ring-brand-sage/10 h-16 resize-none"
+                    className="w-full bg-white border border-brand-sand rounded-lg p-2 text-xs font-mono outline-none focus:ring-2 focus:ring-brand-sage/10 h-16 resize-none"
                   />
                   <button
                     type="submit"
@@ -1000,14 +1012,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
       {/* TAB 3: REPORTS, EXPORT & BACKUP */}
       {subTab === 'data' && (
-        <div className="flex flex-col gap-3.5 animate-in fade-in duration-300">
+        <div className="flex flex-col gap-3.5 duration-300">
           {/* Clinical Medical Report Card */}
           <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3 text-right">
             <div>
               <h3 className="font-serif text-sm font-bold text-[#2D2D2D]">
                 📋 דו"ח רפואי קליני (לרופא או טיפת חלב)
               </h3>
-              <p className="text-[11px] text-brand-olive/55 font-semibold mt-0.5 leading-relaxed">
+              <p className="text-xs text-brand-olive/70 font-semibold mt-0.5 leading-relaxed">
                 פירוט מלא של כל המזונות שנוסו, 8 קבוצות האלרגנים ורגישויות שנצפו.
               </p>
             </div>
@@ -1034,7 +1046,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
           <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3 text-right">
             <div>
               <h3 className="font-serif text-sm font-bold text-[#2D2D2D]">גיבוי, ייצוא ושחזור</h3>
-              <span className="text-[10px] font-bold text-brand-olive/45">
+              <span className="text-xs font-bold text-brand-olive/70">
                 שמירה מקומית מלאה במכשיר כולל תמונות
               </span>
             </div>
@@ -1067,7 +1079,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
             <button
               type="button"
               onClick={() => jsonInputRef.current?.click()}
-              className="flex items-center justify-center gap-2 p-3 border-2 border-dashed border-brand-sand/80 hover:border-brand-sage/40 text-brand-olive/60 hover:text-brand-sage transition-all rounded-lg font-bold text-xs bg-brand-cream/25"
+              className="flex items-center justify-center gap-2 p-3 border-2 border-dashed border-brand-sand/80 hover:border-brand-sage/40 text-brand-olive/70 hover:text-brand-sage transition-all rounded-lg font-bold text-xs bg-brand-cream/25"
             >
               <Upload size={14} />
               <span>טעינת קובץ גיבוי לשחזור (.json)</span>
@@ -1093,8 +1105,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
 
           {/* App Info / Version — Unified טעימלי Branding */}
           <div className="text-center opacity-55 pt-1">
-            <p className="text-[11px] font-bold tracking-wide text-brand-sage">טעימלי • TeimaLI v2.0</p>
-            <p className="text-[10px] font-medium text-brand-olive/70 mt-0.5">
+            <p className="text-xs font-bold tracking-wide text-brand-sage">טעימלי • TeimaLI v2.0</p>
+            <p className="text-xs font-medium text-brand-olive/70 mt-0.5">
               יומן טעימות ראשונות — נעשה באהבה להורים טריים
             </p>
           </div>

@@ -41,18 +41,37 @@ export const fireWebNotification = (title: string, body: string): boolean => {
   if (!supportsWebNotifications() || Notification.permission !== 'granted') {
     return false;
   }
-  try {
-    new Notification(title, {
-      body,
-      icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
-      dir: 'rtl',
-      lang: 'he',
-    });
+  const options: NotificationOptions = {
+    body,
+    icon: '/pwa-192x192.png',
+    badge: '/pwa-192x192.png',
+    dir: 'rtl',
+    lang: 'he',
+    tag: 'teimali-daily-reminder',
+  };
+  const showDirect = (): boolean => {
+    try {
+      new Notification(title, options);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // Android Chrome forbids `new Notification()`, and iOS shows notifications only
+  // from an installed app — both need the service worker's showNotification.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => {
+        if (registration) return registration.showNotification(title, options);
+        showDirect();
+      })
+      .catch(() => {
+        showDirect();
+      });
     return true;
-  } catch {
-    return false;
   }
+  return showDirect();
 };
 
 /** Checks if the daily reminder time has been reached today and hasn't fired yet while the app is open. */

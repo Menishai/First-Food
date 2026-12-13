@@ -7,6 +7,9 @@ import {
   parseAndSanitizeBackup,
   sanitizeImportedProfile,
 } from './utils/security';
+import { LEGACY_PROFILES_KEY, loadStoredProfiles, requestPersistentStorage, saveProfiles } from './utils/storage';
+
+const ACTIVE_PROFILE_KEY = 'babyFirstTastesActiveProfile';
 
 export interface CustomFoodOptions {
   isAllergen?: boolean;
@@ -43,26 +46,30 @@ const cloneInitialFoods = (): FoodItem[] =>
 
 const FoodContext = createContext<FoodContextType | undefined>(undefined);
 
+/** Sanitizes a stored or imported list of profiles; drops anything invalid. */
+const sanitizeProfileList = (raw: unknown): Profile[] => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => {
+      const s = sanitizeImportedProfile(item, initialFoods);
+      if (!s) return null;
+      return { ...s, id: s.id || generateId('profile-') };
+    })
+    .filter((p): p is Profile => p !== null);
+};
+
 export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [storageError, setStorageError] = useState<string | null>(null);
 
   const [profiles, setProfiles] = useState<Profile[]>(() => {
     try {
-      const saved = localStorage.getItem('babyFirstTastesProfiles');
+      // Pre-IndexedDB copy (or the fallback when IndexedDB is unavailable).
+      // IndexedDB data, if any, replaces this during hydration below.
+      const saved = localStorage.getItem(LEGACY_PROFILES_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const sanitized = parsed
-            .map((raw) => {
-              const s = sanitizeImportedProfile(raw, initialFoods);
-              if (!s) return null;
-              return { ...s, id: s.id || generateId('profile-') };
-            })
-            .filter((p): p is Profile => p !== null);
-
-          if (sanitized.length > 0) {
-            return sanitized;
-          }
+        const sanitized = sanitizeProfileList(JSON.parse(saved));
+        if (sanitized.length > 0) {
+          return sanitized;
         }
       }
 
@@ -72,7 +79,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const oldFoods = JSON.parse(legacySaved);
         if (Array.isArray(oldFoods)) {
           const migrated = sanitizeImportedProfile(
-            { id: 'default', name: 'אריאל', foods: oldFoods },
+            { id: 'default', name: 'התינוק/ת', foods: oldFoods },
             initialFoods
           );
           if (migrated) {
@@ -83,12 +90,12 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e) {
       console.error('Failed to parse profiles from local storage', e);
     }
-    return [{ id: '1', name: 'אריאל', foods: cloneInitialFoods() }];
+    return [{ id: '1', name: 'התינוק/ת', foods: cloneInitialFoods() }];
   });
 
   const [activeProfileId, setActiveProfileId] = useState<string>(() => {
     try {
-      const storedId = localStorage.getItem('babyFirstTastesActiveProfile');
+      const storedId = localStorage.getItem(ACTIVE_PROFILE_KEY);
       if (storedId && profiles.some(p => p.id === storedId)) {
         return storedId;
       }
@@ -109,21 +116,61 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [resolvedProfileId, activeProfileId]);
 
+  // Load profiles from IndexedDB once. Nothing is rendered or saved until this
+  // finishes, so the default profile can never overwrite stored data.
+  const [hydrated, setHydrated] = useState(false);
+
   useEffect(() => {
-    try {
-      localStorage.setItem('babyFirstTastesProfiles', JSON.stringify(profiles));
-      setStorageError(null);
-    } catch (err) {
-      console.error('Failed to persist profiles to localStorage:', err);
-      setStorageError(
-        'שטח האחסון בדפדפן מלא — חלק מהשינויים (במיוחד תמונות) לא נשמרו. מומלץ לייצא גיבוי JSON ולמחוק תמונות מיותרות.'
-      );
-    }
-  }, [profiles]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const fromDb = sanitizeProfileList(await loadStoredProfiles());
+        if (!cancelled && fromDb.length > 0) {
+          let storedId: string | null = null;
+          try {
+            storedId = localStorage.getItem(ACTIVE_PROFILE_KEY);
+          } catch {
+            // Ignore
+          }
+          setProfiles(fromDb);
+          setActiveProfileId(storedId && fromDb.some(p => p.id === storedId) ? storedId : fromDb[0].id);
+        }
+      } catch (err) {
+        console.warn('IndexedDB unavailable; using localStorage instead.', err);
+      }
+      if (!cancelled) {
+        setHydrated(true);
+        void requestPersistentStorage();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+    saveProfiles(profiles)
+      .then(() => {
+        if (!cancelled) setStorageError(null);
+      })
+      .catch((err) => {
+        console.error('Failed to persist profiles:', err);
+        if (!cancelled) {
+          setStorageError(
+            'שטח האחסון במכשיר מלא — חלק מהשינויים (במיוחד תמונות) לא נשמרו. מומלץ לייצא גיבוי JSON ולמחוק תמונות מיותרות.'
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profiles, hydrated]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('babyFirstTastesActiveProfile', resolvedProfileId);
+      localStorage.setItem(ACTIVE_PROFILE_KEY, resolvedProfileId);
     } catch {
       // Handled via storageError above
     }
@@ -313,7 +360,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearStorageError,
       }}
     >
-      {children}
+      {hydrated ? children : <div className="min-h-screen bg-brand-cream" aria-busy="true" />}
     </FoodContext.Provider>
   );
 };

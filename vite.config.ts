@@ -11,8 +11,8 @@ const productionCspPlugin = (): Plugin => ({
     const csp = [
       "default-src 'self'",
       "script-src 'self'",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self'",
       "img-src 'self' data: blob:",
       "connect-src 'self'",
       "object-src 'none'",
@@ -33,11 +33,26 @@ export default defineConfig(() => {
       tailwindcss(),
       productionCspPlugin(),
       VitePWA({
-        registerType: 'autoUpdate',
+        // 'prompt': a new version waits until the user taps "refresh" (see
+        // PwaUpdatePrompt), so the page never reloads in the middle of a form.
+        registerType: 'prompt',
         workbox: {
-          skipWaiting: true,
-          clientsClaim: true,
           cleanupOutdatedCaches: true,
+          // App shell, icons, and the Hebrew/Latin font files (other font subsets load on demand).
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}', 'assets/*-{hebrew,latin}-*.woff2'],
+          globIgnores: ['images/**'],
+          runtimeCaching: [
+            {
+              // Food photos: cached the first time they are seen, then work offline.
+              urlPattern: ({ url }) => url.pathname.startsWith('/images/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'food-images',
+                expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 90 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+          ],
         },
         includeAssets: ['favicon.ico', 'favicon.png', 'favicon.svg', 'apple-touch-icon.png', 'masked-icon.svg'],
         manifest: {
@@ -46,23 +61,24 @@ export default defineConfig(() => {
           description: 'טעימלי — המלווה החכם והבטוח למעקב טעימות ראשונות וחשיפת אלרגנים לתינוק',
           lang: 'he',
           dir: 'rtl',
+          id: '/',
+          scope: '/',
           start_url: '/',
           display: 'standalone',
+          orientation: 'portrait',
+          categories: ['health', 'lifestyle', 'food'],
+          shortcuts: [
+            { name: 'ספריית מזונות', short_name: 'מזונות', url: '/#/foods' },
+            { name: 'בטיחות וחירום', short_name: 'חירום', url: '/#/home/safety' },
+          ],
           background_color: '#FBF9F6',
           theme_color: '#475B4C',
           icons: [
-            {
-              src: 'pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any maskable',
-            },
-            {
-              src: 'pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable',
-            },
+            { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+            // Artwork inset to the 80% safe zone so Android's round mask does not crop the spoon.
+            { src: 'pwa-maskable-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+            { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
         },
       }),

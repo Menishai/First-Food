@@ -19,7 +19,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
           <TrendingUp size={22} />
         </div>
         <h4 className="font-serif font-bold text-base text-brand-olive">עדיין אין נתוני מגמות</h4>
-        <p className="text-xs text-brand-olive/55 max-w-xs leading-relaxed">
+        <p className="text-xs text-brand-olive/70 max-w-xs leading-relaxed">
           ברגע שתתעדו את הטעימות הראשונות, תוכלו לראות כאן גרף שבועי, מאכלים אהובים ומעקב רגישויות.
         </p>
       </div>
@@ -40,7 +40,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
           <TrendingUp className="text-brand-primary-container" size={17} />
           מגמות וסיכום 7 ימים
         </h4>
-        <span className="text-[10px] font-bold text-brand-olive/45">פעילות אחרונה</span>
+        <span className="text-xs font-bold text-brand-olive/70">פעילות אחרונה</span>
       </div>
 
       {/* 7-day chart */}
@@ -95,7 +95,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
                 </button>
               ))
             ) : (
-              <span className="text-xs text-brand-olive/45 italic font-medium">עדיין אין מאכלים אהובים...</span>
+              <span className="text-xs text-brand-olive/70 italic font-medium">עדיין אין מאכלים אהובים...</span>
             )}
           </div>
         </div>
@@ -122,7 +122,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
                       <span className="truncate">{f.name}</span>
                     </div>
                     <span
-                      className={`text-[9px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                      className={`text-xs font-bold px-2 py-0.5 rounded shrink-0 ${
                         hasAllergy
                           ? 'bg-red-100 text-red-700 border border-red-200'
                           : 'bg-amber-50 text-amber-800 border border-amber-200'
@@ -134,7 +134,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
                 );
               })
             ) : (
-              <span className="text-xs text-brand-olive/45 italic font-medium">לא נרשמו רגישויות או סירובים פעילים</span>
+              <span className="text-xs text-brand-olive/70 italic font-medium">לא נרשמו רגישויות או סירובים פעילים</span>
             )}
           </div>
         </div>

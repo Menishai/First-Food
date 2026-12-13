@@ -89,7 +89,7 @@ export const FoodListItem: React.FC<FoodListItemProps> = ({ food, onClick }) => 
               ))}
             </div>
           ) : (
-            <span className="text-[9px] font-bold text-brand-olive/50 truncate">
+            <span className="text-xs font-bold text-brand-olive/70 truncate">
               שלב {food.recommendedPhase || 1}
               {food.isAllergen ? ' • אלרגן' : ''}
             </span>

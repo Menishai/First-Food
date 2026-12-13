@@ -76,7 +76,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
         initial={{ scale: 0.98, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.98, opacity: 0, y: 5 }}
-        className="bg-white w-full max-w-lg rounded-2xl shadow-xl flex flex-col max-h-[86vh] relative z-10 overflow-hidden border border-brand-sand/50 touch-pan-y"
+        className="bg-white w-full max-w-lg rounded-2xl shadow-xl flex flex-col max-h-[86dvh] relative z-10 overflow-hidden border border-brand-sand/50 touch-pan-y"
       >
         <div className="px-5 py-4 flex justify-between items-center bg-white border-b border-brand-sand/40 select-none">
           <div className="flex items-center gap-3">
@@ -87,7 +87,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
               <h2 className="text-base font-serif font-bold text-brand-olive leading-none">
                 דגשי בטיחות וחירום — טעימלי
               </h2>
-              <p className="text-[10px] font-bold text-brand-olive/50 mt-1">
+              <p className="text-xs font-bold text-brand-olive/70 mt-1">
                 מידע כללי לחירום ולבטיחות — אינו מחליף ייעוץ רפואי
               </p>
             </div>
@@ -96,7 +96,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
             type="button"
             onClick={onClose}
             aria-label="סגירת חלון בטיחות"
-            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-brand-cream text-brand-olive/50 transition-colors active:scale-90"
+            className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-brand-cream text-brand-olive/70 transition-colors active:scale-90"
           >
             <X size={18} />
           </button>
@@ -121,7 +121,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
             <p className="text-xs text-red-900 font-semibold leading-relaxed">
               במקרה של תגובה אלרגית חריפה (אנפילקסיס) — הפסיקו מיד את האכילה והזעיקו עזרה רפואית דחופה אם מופיע אחד מהסימנים:
             </p>
-            <ul className="text-[11px] text-red-900/90 list-disc list-inside space-y-1 font-bold">
+            <ul className="text-xs text-red-900/90 list-disc list-inside space-y-1 font-bold">
               <li>קשיי נשימה, צפצופים, שיעול טורדני מתמשך או צרידות פתאומית</li>
               <li>נפיחות בשפתיים, בלשון, בעיניים או בפנים</li>
               <li>פריחה מפושטת מהירה (סרפדת), חיוורון קיצוני, אפאתיות או הקאות חוזרות</li>
@@ -136,13 +136,13 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="bg-white p-3 rounded-lg border border-brand-sand/70">
                 <div className="text-xs font-bold text-brand-sage mb-1">🟢 רפלקס השתנקות (תקין ומגן)</div>
-                <p className="text-[11px] text-brand-olive/75 font-semibold leading-relaxed">
+                <p className="text-xs text-brand-olive/75 font-semibold leading-relaxed">
                   <strong>רועש:</strong> שיעול, קולות הקאה, האדמת פנים ודחיפת המזון החוצה בלשון. שמרו על רוגע ותנו לתינוק להתמודד — אל תדחפו אצבעות לפה!
                 </p>
               </div>
               <div className="bg-red-50/70 p-3 rounded-lg border border-red-200">
                 <div className="text-xs font-bold text-red-700 mb-1">🔴 חנק אמיתי (מצב חירום!)</div>
-                <p className="text-[11px] text-red-900/85 font-semibold leading-relaxed">
+                <p className="text-xs text-red-900/85 font-semibold leading-relaxed">
                   <strong>שקט:</strong> התינוק אינו מסוגל להשתעל, לבכות או לנשום, והשפתיים והעור מכחילים. פעלו מיד לפי השלבים שלמטה והזעיקו 101.
                 </p>
               </div>
@@ -160,7 +160,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
               <li>חזרו על 5 טפיחות ו-5 לחיצות עד שהגוף הזר נפלט או עד שצוות מד"א מגיע.</li>
               <li>אם התינוק מאבד הכרה — התחילו החייאה והמשיכו עד הגעת מד"א.</li>
             </ol>
-            <p className="text-[11px] text-brand-olive/70 font-bold leading-relaxed">
+            <p className="text-xs text-brand-olive/70 font-bold leading-relaxed">
               אל תכניסו אצבע לפה כדי לחפש את הגוף הזר. מומלץ מאוד לעבור קורס עזרה ראשונה לתינוקות.
             </p>
           </div>
@@ -183,7 +183,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
             </div>
           ))}
 
-          <p className="text-[11px] text-brand-olive/70 font-semibold leading-relaxed px-1 pb-1">
+          <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed px-1 pb-1">
             מקורות: חוזר אגף התזונה של משרד הבריאות על הזנת תינוקות ופעוטות (אוקטובר 2021); הנחיות עזרה ראשונה לתינוקות של
             קופות החולים ומשרד החינוך. המידע כללי ואינו מחליף ייעוץ רפואי — בכל שאלה פנו לרופא הילדים או לטיפת חלב.
           </p>

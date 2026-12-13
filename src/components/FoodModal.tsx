@@ -28,6 +28,7 @@ import { compressImage, openSafeExternalUrl, sanitizeFilename, countEatenExposur
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
 import { REACTION_SYMPTOMS, SEVERE_REACTION_SYMPTOMS } from '../data/symptoms';
+import { gendered, reactionLabel } from '../utils/gender';
 import { FoodHistoryView } from './FoodHistoryView';
 import * as htmlToImage from 'html-to-image';
 
@@ -237,7 +238,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
     if (food.attempts.length > 0) {
       text += `היו לנו כבר ${food.attempts.length} התנסויות.\n`;
       const last = food.attempts[0];
-      text += `בפעם האחרונה התגובה הייתה: ${last.reaction}.\n`;
+      text += `בפעם האחרונה התגובה הייתה: ${reactionLabel(last.reaction, activeProfile?.sex)}.\n`;
       if (last.notes) {
         text += `הערות: ${last.notes}\n`;
       }
@@ -265,7 +266,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-        className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col h-[88vh] sm:h-[700px] max-h-[92vh] border border-brand-sand/50 relative z-10 m-0 sm:m-4 touch-pan-y"
+        className="bg-white w-full max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0 flex flex-col h-[88dvh] sm:h-[700px] max-h-[92dvh] border border-brand-sand/50 relative z-10 m-0 sm:m-4 touch-pan-y"
       >
         {/* Header */}
         <div className="px-5 py-3.5 flex justify-between items-center bg-white relative border-b border-brand-sand/40 select-none">
@@ -279,7 +280,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
             )}
             <div>
               <h2 className="text-base font-serif font-bold text-brand-olive leading-tight">{food.name}</h2>
-              <div className="text-[10px] font-bold text-brand-sage">
+              <div className="text-xs font-bold text-brand-sage">
                 {food.category} • {Math.min(eatenExposures, requiredAttempts)}/{requiredAttempts} טעימות שנאכלו
               </div>
             </div>
@@ -363,7 +364,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
               whileTap={{ scale: 0.95 }}
               onClick={onClose}
               aria-label="סגירת חלון"
-              className="w-8 h-8 flex items-center justify-center rounded-lg bg-brand-cream text-brand-olive/55 hover:text-brand-olive transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-lg bg-brand-cream text-brand-olive/70 hover:text-brand-olive transition-colors"
             >
               <X size={18} />
             </motion.button>
@@ -377,7 +378,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
               type="button"
               onClick={() => setActiveTab('details')}
               className={`flex-1 py-1.5 text-xs font-bold rounded transition-all relative z-10 ${
-                activeTab === 'details' ? 'text-brand-sage font-extrabold' : 'text-brand-olive/55 hover:text-brand-olive'
+                activeTab === 'details' ? 'text-brand-sage font-extrabold' : 'text-brand-olive/70 hover:text-brand-olive'
               }`}
             >
               פרטי המאכל
@@ -386,7 +387,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
               type="button"
               onClick={() => setActiveTab('form')}
               className={`flex-1 py-1.5 text-xs font-bold rounded transition-all relative z-10 ${
-                activeTab === 'form' ? 'text-brand-sage font-extrabold' : 'text-brand-olive/55 hover:text-brand-olive'
+                activeTab === 'form' ? 'text-brand-sage font-extrabold' : 'text-brand-olive/70 hover:text-brand-olive'
               }`}
             >
               דיווח טעימה
@@ -396,7 +397,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
               onClick={() => food.attempts.length > 0 && setActiveTab('history')}
               disabled={food.attempts.length === 0}
               className={`flex-1 py-1.5 text-xs font-bold rounded transition-all relative z-10 ${
-                activeTab === 'history' ? 'text-brand-sage font-extrabold' : 'text-brand-olive/55 hover:text-brand-olive'
+                activeTab === 'history' ? 'text-brand-sage font-extrabold' : 'text-brand-olive/70 hover:text-brand-olive'
               } ${food.attempts.length === 0 ? 'opacity-30 cursor-not-allowed' : ''}`}
             >
               היסטוריה ({food.attempts.length})
@@ -450,7 +451,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
 
                       {isAllergenExpanded && (
                         <div className="flex flex-col gap-2 pr-1 text-xs text-brand-olive/80 font-semibold leading-relaxed">
-                          <ul className="list-disc list-inside space-y-1 text-[11px]">
+                          <ul className="list-disc list-inside space-y-1 text-xs">
                             <li>חשפו בשעות הבוקר ביום בריא ועקבו במשך 2–3 שעות.</li>
                             <li>הכניסו אלרגן אחד בכל פעם, והמתינו כמה ימים לפני אלרגן חדש נוסף.</li>
                             <li>בפריחה מפושטת, נפיחות בפנים או בלשון, שיעול או קשיי נשימה, הקאות חוזרות או רפיון — הפסיקו מיד וחייגו 101.</li>
@@ -515,7 +516,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     </h3>
 
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[10px] font-bold text-brand-olive/50">תאריך</label>
+                      <label className="text-xs font-bold text-brand-olive/70">תאריך</label>
                       <div className="relative">
                         <Calendar className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-sage pointer-events-none" size={16} />
                         <input
@@ -530,17 +531,17 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[10px] font-bold text-brand-olive/50">כמות</label>
+                      <label className="text-xs font-bold text-brand-olive/70">כמות</label>
                       <div className="flex rounded-lg bg-brand-sand/30 p-1 border border-brand-sand/20">
                         {AMOUNTS.map(a => (
                           <button
                             key={a}
                             type="button"
                             onClick={() => setAmount(a)}
-                            className={`flex-1 py-1.5 px-0.5 text-[10px] font-bold rounded transition-all ${
+                            className={`flex-1 py-1.5 px-0.5 text-xs font-bold rounded transition-all ${
                               amount === a
                                 ? 'bg-white border border-brand-sand/40 text-brand-sage shadow-soft'
-                                : 'text-brand-olive/55 hover:text-brand-olive'
+                                : 'text-brand-olive/70 hover:text-brand-olive'
                             }`}
                           >
                             <span className="flex flex-col items-center gap-0.5">
@@ -553,17 +554,17 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[10px] font-bold text-brand-olive/50">צורת הגשה</label>
+                      <label className="text-xs font-bold text-brand-olive/70">צורת הגשה</label>
                       <div className="grid grid-cols-3 gap-1 bg-brand-sand/30 p-1 rounded-lg border border-brand-sand/20">
                         {PREPARATIONS.map(p => (
                           <button
                             key={p}
                             type="button"
                             onClick={() => setPreparation(p)}
-                            className={`py-1.5 px-1 text-[10px] font-bold rounded transition-all ${
+                            className={`py-1.5 px-1 text-xs font-bold rounded transition-all ${
                               preparation === p
                                 ? 'bg-white border border-brand-sand/40 text-brand-sage shadow-soft'
-                                : 'text-brand-olive/55 hover:text-brand-olive'
+                                : 'text-brand-olive/70 hover:text-brand-olive'
                             }`}
                           >
                             {p}
@@ -573,13 +574,15 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[10px] font-bold text-brand-olive/50">איך התינוק הגיב?</label>
+                      <label className="text-xs font-bold text-brand-olive/70">
+                        {gendered(activeProfile?.sex, { m: 'איך התינוק הגיב?', f: 'איך התינוקת הגיבה?', n: 'איך התינוק/ת הגיב/ה?' })}
+                      </label>
                       <div className="grid grid-cols-4 gap-2">
                         {[
-                          { id: 'אהב/ה', label: 'אהב/ה', emoji: '😍', colorClass: 'border-green-300 text-green-800 bg-green-50' },
-                          { id: 'ניטרלי', label: 'ניטרלי', emoji: '😐', colorClass: 'border-blue-200 text-blue-800 bg-blue-50/60' },
-                          { id: 'סירב/ה', label: 'סירב/ה', emoji: '🙅', colorClass: 'border-amber-300 text-amber-900 bg-amber-50' },
-                          { id: 'תגובה אלרגית', label: 'רגישות', emoji: '⚠️', colorClass: 'border-red-300 text-red-800 bg-red-50' },
+                          { id: 'אהב/ה', label: reactionLabel('אהב/ה', activeProfile?.sex), emoji: '😍', colorClass: 'border-green-300 text-green-800 bg-green-50' },
+                          { id: 'ניטרלי', label: reactionLabel('ניטרלי', activeProfile?.sex), emoji: '😐', colorClass: 'border-blue-200 text-blue-800 bg-blue-50/60' },
+                          { id: 'סירב/ה', label: reactionLabel('סירב/ה', activeProfile?.sex), emoji: '🙅', colorClass: 'border-amber-300 text-amber-900 bg-amber-50' },
+                          { id: 'תגובה אלרגית', label: 'חשד לתגובה', emoji: '⚠️', colorClass: 'border-red-300 text-red-800 bg-red-50' },
                         ].map((r) => {
                           const isSelected = reaction === r.id;
                           return (
@@ -587,10 +590,10 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                               key={r.id}
                               type="button"
                               onClick={() => setReaction(r.id as Reaction)}
-                              className={`py-2 px-1 border rounded-lg font-bold transition-all text-[11px] flex flex-col items-center justify-center gap-1 shadow-soft ${
+                              className={`py-2 px-1 border rounded-lg font-bold transition-all text-xs flex flex-col items-center justify-center gap-1 shadow-soft ${
                                 isSelected
                                   ? `${r.colorClass} border-2 ring-1 ring-brand-sage/20`
-                                  : 'bg-white border-brand-sand text-brand-olive/55 hover:bg-brand-cream'
+                                  : 'bg-white border-brand-sand text-brand-olive/70 hover:bg-brand-cream'
                               }`}
                             >
                               <span className="text-lg">{r.emoji}</span>
@@ -603,7 +606,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                       {reaction === 'סירב/ה' && (
                         <div className="mt-1 bg-brand-cream border border-brand-sand/50 p-2.5 rounded-lg flex gap-2 items-start">
                           <Info size={14} className="text-brand-sage shrink-0 mt-0.5" />
-                          <p className="text-[11px] text-brand-olive/75 leading-relaxed font-semibold">
+                          <p className="text-xs text-brand-olive/75 leading-relaxed font-semibold">
                             לא לדאוג! לעיתים נדרשות 10–15 חשיפות למאכל חדש כדי להתרגל. נסו שיטת הכנה אחרת.
                           </p>
                         </div>
@@ -611,10 +614,10 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     </div>
 
                     {reaction === 'תגובה אלרגית' && (
-                      <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-top-2 bg-red-50/70 border border-red-200 p-4 rounded-lg">
+                      <div className="flex flex-col gap-3 bg-red-50/70 border border-red-200 p-4 rounded-lg">
                         <div className="bg-white p-2.5 rounded border border-red-200 flex gap-2 items-start">
                           <AlertCircle size={14} className="text-red-600 shrink-0 mt-0.5" />
-                          <p className="text-[11px] text-red-900 leading-relaxed font-bold">
+                          <p className="text-xs text-red-900 leading-relaxed font-bold">
                             הפסיקו להציע את המזון ופנו לרופא הילדים להתייעצות. בנפיחות בפנים או בלשון, קשיי נשימה, הקאות חוזרות או רפיון — חייגו 101 מיד. תעדו כאן את התסמינים לרופא.
                           </p>
                         </div>
@@ -629,7 +632,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                           {hasSevereSymptom ? 'סימן לתגובה חמורה — חייגו 101 עכשיו' : 'חיוג למד"א 101'}
                         </a>
                         <div>
-                          <label className="text-[10px] font-bold text-red-800 block mb-1.5">תסמינים שנצפו:</label>
+                          <label className="text-xs font-bold text-red-800 block mb-1.5">תסמינים שנצפו:</label>
                           <div className="flex flex-wrap gap-1.5">
                             {SYMPTOMS.map(symptom => {
                               const isSelected = notes.split(',').map(p => p.trim()).includes(symptom);
@@ -638,7 +641,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                                   key={symptom}
                                   type="button"
                                   onClick={() => setNotes(toggleSymptomInText(notes, symptom))}
-                                  className={`py-1 px-2.5 text-[11px] font-bold rounded border transition-all ${
+                                  className={`py-1 px-2.5 text-xs font-bold rounded border transition-all ${
                                     isSelected
                                       ? 'bg-red-700 text-white border-red-700'
                                       : 'bg-white text-red-800 border-red-200 hover:bg-red-50'
@@ -654,7 +657,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     )}
 
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[10px] font-bold text-brand-olive/50">הוספת תמונה של הטעימה</label>
+                      <label className="text-xs font-bold text-brand-olive/70">הוספת תמונה של הטעימה</label>
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
@@ -678,7 +681,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                               type="button"
                               onClick={() => setPhoto(undefined)}
                               aria-label="הסרת תמונה"
-                              className="absolute -top-1 -left-1 w-5 h-5 bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] font-bold shadow-soft"
+                              className="absolute -top-1 -left-1 w-5 h-5 bg-red-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-soft"
                             >
                               ✕
                             </button>
@@ -689,8 +692,8 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
 
                     <div className="flex flex-col gap-1.5">
                       <label
-                        className={`text-[10px] font-bold ${
-                          reaction === 'תגובה אלרגית' ? 'text-red-700' : 'text-brand-olive/50'
+                        className={`text-xs font-bold ${
+                          reaction === 'תגובה אלרגית' ? 'text-red-700' : 'text-brand-olive/70'
                         }`}
                       >
                         {reaction === 'תגובה אלרגית' ? 'פירוט נוסף לרופא' : 'הערות'}
@@ -784,11 +787,11 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
 
               <div className="flex gap-6 w-full justify-center mt-4">
                 <div className="bg-white p-6 rounded-xl shadow-soft flex flex-col items-center flex-1 border border-brand-sand/35">
-                  <span className="text-brand-olive/45 text-sm font-bold mb-2">מספר טעימות</span>
+                  <span className="text-brand-olive/70 text-sm font-bold mb-2">מספר טעימות</span>
                   <span className="text-4xl font-serif font-bold text-brand-sage">{food.attempts.length}</span>
                 </div>
                 <div className="bg-white p-6 rounded-xl shadow-soft flex flex-col items-center flex-1 border border-brand-sand/35">
-                  <span className="text-brand-olive/45 text-sm font-bold mb-2">סטטוס</span>
+                  <span className="text-brand-olive/70 text-sm font-bold mb-2">סטטוס</span>
                   <span className="text-2xl font-serif font-bold text-brand-sage mt-2">{displayStatusText}</span>
                 </div>
               </div>
@@ -818,7 +821,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
               <img
                 src={selectedLightboxImage}
                 alt="הגדלת תמונה"
-                className="max-w-[90vw] max-h-[80vh] rounded-lg shadow-2xl border-2 border-white/25 object-contain"
+                className="max-w-[90vw] max-h-[80dvh] rounded-lg shadow-2xl border-2 border-white/25 object-contain"
               />
               <button
                 type="button"

@@ -10,6 +10,7 @@ import {
 } from '../utils/babyUtils';
 import { DEVELOPMENTAL_MILESTONES, getDailyTip } from '../data/stages';
 import { useToast } from './ToastProvider';
+import { reactionLabel } from '../utils/gender';
 import {
   ChevronLeft,
   ChevronDown,
@@ -103,7 +104,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       notes: '',
     });
 
-    showToast(`נרשמה טעימה של ${food.name} (${reaction})`, {
+    showToast(`נרשמה טעימה של ${food.name} (${reactionLabel(reaction, activeProfile?.sex)})`, {
       type: 'success',
       actionLabel: 'ביטול',
       onAction: () => {
@@ -114,7 +115,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3.5 animate-in fade-in slide-in-from-bottom-4 duration-400">
+    <div className="flex flex-col gap-3.5 duration-400">
       {/* 1. Compact Unified Progress & Stage Summary Strip */}
       <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
@@ -141,14 +142,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="absolute text-[10px] font-extrabold text-brand-sage">{completedPct}%</span>
+              <span className="absolute text-xs font-extrabold text-brand-sage">{completedPct}%</span>
             </div>
             <div>
               <h3 className="font-serif font-bold text-base text-brand-olive leading-tight flex items-center gap-1">
                 מסע הטעימות
                 <ChevronLeft size={13} className="text-brand-sage/60" />
               </h3>
-              <p className="text-[11px] font-semibold text-brand-olive/55">
+              <p className="text-xs font-semibold text-brand-olive/70">
                 {completedCount} מתוך {foods.length} מזונות הושלמו
               </p>
             </div>
@@ -158,7 +159,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={() => setIsTimelineModalOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-brand-cream border border-brand-sand text-brand-sage text-[11px] font-bold hover:bg-brand-sand/50 transition-colors shrink-0"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-brand-cream border border-brand-sand text-brand-sage text-xs font-bold hover:bg-brand-sand/50 transition-colors shrink-0"
           >
             <Milestone size={13} />
             <span>{currentMilestone ? currentMilestone.label : 'ציר התפתחות'}</span>
@@ -175,7 +176,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             }}
             className="bg-brand-cream/50 border border-brand-sand/60 rounded-lg py-2 px-2.5 flex items-center justify-between text-xs hover:bg-brand-cream transition-colors"
           >
-            <span className="text-[10px] font-bold text-brand-olive/60">בתהליך</span>
+            <span className="text-xs font-bold text-brand-olive/70">בתהליך</span>
             <span className="font-serif font-bold text-brand-sage">{inProgressCount}</span>
           </button>
 
@@ -187,7 +188,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             }}
             className="bg-brand-cream/50 border border-brand-sand/60 rounded-lg py-2 px-2.5 flex items-center justify-between text-xs hover:bg-brand-cream transition-colors"
           >
-            <span className="text-[10px] font-bold text-brand-olive/60">הושלמו</span>
+            <span className="text-xs font-bold text-brand-olive/70">הושלמו</span>
             <span className="font-serif font-bold text-brand-sage">{completedCount}</span>
           </button>
 
@@ -203,10 +204,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 : 'bg-brand-cream/50 border-brand-sand/60 hover:bg-brand-cream'
             }`}
           >
-            <span className={`text-[10px] font-bold ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/60'}`}>
+            <span className={`text-xs font-bold ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/70'}`}>
               רגישויות
             </span>
-            <span className={`font-serif font-bold ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/50'}`}>
+            <span className={`font-serif font-bold ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/70'}`}>
               {sensitiveCount}
             </span>
           </button>
@@ -222,7 +223,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               🍼
             </div>
             <div className="flex flex-col text-right">
-              <span className="text-[10px] font-bold text-brand-sage">מתכוננים לשלב הטעימות</span>
+              <span className="text-xs font-bold text-brand-sage">מתכוננים לשלב הטעימות</span>
               <h4 className="font-serif font-bold text-base text-brand-olive">עוד קצת ומתחילים!</h4>
             </div>
           </div>
@@ -246,21 +247,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
               )}
               <div className="flex flex-col text-right min-w-0">
-                <span className="text-[10px] font-bold text-brand-sage">הטעימה המומלצת להיום</span>
+                <span className="text-xs font-bold text-brand-sage">הטעימה המומלצת להיום</span>
                 <h4 className="font-serif font-bold text-lg leading-tight text-brand-olive truncate">
                   {nextFood.name}
                 </h4>
                 <div className="flex items-center gap-1.5 mt-1">
-                  <span className="text-[9px] bg-brand-cream text-brand-sage px-2 py-0.5 rounded font-bold border border-brand-sand/40">
+                  <span className="text-xs bg-brand-cream text-brand-sage px-2 py-0.5 rounded font-bold border border-brand-sand/40">
                     {nextFood.category}
                   </span>
                   {nextFood.recommendedPhase && (
-                    <span className="text-[9px] bg-brand-cream text-brand-sage px-2 py-0.5 rounded font-bold border border-brand-sand/40">
+                    <span className="text-xs bg-brand-cream text-brand-sage px-2 py-0.5 rounded font-bold border border-brand-sand/40">
                       שלב {nextFood.recommendedPhase}
                     </span>
                   )}
                   {nextFood.isAllergen && (
-                    <span className="text-[9px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold border border-amber-300 flex items-center gap-0.5">
+                    <span className="text-xs bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold border border-amber-300 flex items-center gap-0.5">
                       <AlertTriangle size={9} /> אלרגן
                     </span>
                   )}
@@ -272,7 +273,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedFoodId(nextFood.id)}
-                className="text-[11px] font-bold text-brand-sage hover:bg-brand-sand/40 bg-brand-cream px-3 py-1.5 rounded-lg border border-brand-sand shadow-soft transition-all shrink-0"
+                className="text-xs font-bold text-brand-sage hover:bg-brand-sand/40 bg-brand-cream px-3 py-1.5 rounded-lg border border-brand-sand shadow-soft transition-all shrink-0"
               >
                 פרטים
               </button>
@@ -280,14 +281,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           <div className="flex flex-col gap-1.5 pt-2 border-t border-brand-sand/40">
-            <span className="text-[10px] font-bold text-brand-olive/50">
+            <span className="text-xs font-bold text-brand-olive/70">
               דיווח מהיר (היום • טעימה • {getDefaultPreparationForFood(nextFood)})
             </span>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { id: 'אהב/ה', label: 'אהב/ה', emoji: '😍', colorClass: 'hover:bg-green-50 text-green-700 border-green-200' },
-                { id: 'ניטרלי', label: 'ניטרלי', emoji: '😐', colorClass: 'hover:bg-blue-50 text-blue-700 border-blue-200' },
-                { id: 'סירב/ה', label: 'סירב/ה', emoji: '🙅', colorClass: 'hover:bg-amber-50 text-amber-800 border-amber-200' },
+                { id: 'אהב/ה', label: reactionLabel('אהב/ה', activeProfile?.sex), emoji: '😍', colorClass: 'hover:bg-green-50 text-green-700 border-green-200' },
+                { id: 'ניטרלי', label: reactionLabel('ניטרלי', activeProfile?.sex), emoji: '😐', colorClass: 'hover:bg-blue-50 text-blue-700 border-blue-200' },
+                { id: 'סירב/ה', label: reactionLabel('סירב/ה', activeProfile?.sex), emoji: '🙅', colorClass: 'hover:bg-amber-50 text-amber-800 border-amber-200' },
               ].map((r) => (
                 <motion.button
                   key={r.id}
@@ -308,7 +309,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <span className="text-3xl">🏆</span>
           <div>
             <h4 className="font-serif font-bold text-base text-brand-olive">כל הכבוד!</h4>
-            <p className="text-xs text-brand-olive/60 font-semibold">סיימתם את כל המזונות המומלצים בספרייה!</p>
+            <p className="text-xs text-brand-olive/70 font-semibold">סיימתם את כל המזונות המומלצים בספרייה!</p>
           </div>
         </div>
       )}
@@ -324,7 +325,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           className="bg-white border border-brand-sand/60 py-3 px-1.5 rounded-xl flex flex-col items-center gap-1 shadow-soft hover:bg-brand-cream/50 transition-colors"
         >
           <span className="text-lg leading-none">📖</span>
-          <span className="text-[10px] font-bold text-brand-olive">כל המזונות</span>
+          <span className="text-xs font-bold text-brand-olive">כל המזונות</span>
         </button>
 
         <button
@@ -336,7 +337,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           className="bg-white border border-amber-200 py-3 px-1.5 rounded-xl flex flex-col items-center gap-1 shadow-soft hover:bg-amber-50/40 transition-colors"
         >
           <span className="text-lg leading-none">🥜</span>
-          <span className="text-[10px] font-bold text-amber-900">אלרגנים</span>
+          <span className="text-xs font-bold text-amber-900">אלרגנים</span>
         </button>
 
         <button
@@ -345,7 +346,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           className="bg-white border border-brand-sand/60 py-3 px-1.5 rounded-xl flex flex-col items-center gap-1 shadow-soft hover:bg-brand-cream/50 transition-colors"
         >
           <span className="text-lg leading-none">📈</span>
-          <span className="text-[10px] font-bold text-brand-olive">התפתחות</span>
+          <span className="text-xs font-bold text-brand-olive">התפתחות</span>
         </button>
 
         <button
@@ -354,7 +355,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           className="bg-red-50/70 border border-red-200 py-3 px-1.5 rounded-xl flex flex-col items-center gap-1 shadow-soft hover:bg-red-100/60 transition-colors"
         >
           <ShieldAlert size={18} className="text-red-600" />
-          <span className="text-[10px] font-bold text-red-900">בטיחות</span>
+          <span className="text-xs font-bold text-red-900">בטיחות</span>
         </button>
       </div>
 
@@ -368,7 +369,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-lg shrink-0">{currentTip.icon}</span>
             <div className="min-w-0">
-              <span className="text-[9px] font-bold text-brand-olive/45 block leading-none">טיפ יומי</span>
+              <span className="text-xs font-bold text-brand-olive/70 block leading-none">טיפ יומי</span>
               <span className="text-xs font-serif font-bold text-brand-sage truncate block mt-0.5">
                 {currentTip.title}
               </span>
@@ -401,12 +402,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
               initial={{ scale: 0.96, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.96, opacity: 0, y: 8 }}
-              className="bg-white w-full max-w-md rounded-2xl border border-brand-sand/60 shadow-2xl overflow-hidden max-h-[82vh] flex flex-col"
+              className="bg-white w-full max-w-md rounded-2xl border border-brand-sand/60 shadow-2xl overflow-hidden max-h-[82dvh] flex flex-col"
             >
               <div className="px-5 py-3.5 flex items-center justify-between border-b border-brand-sand/40">
                 <div>
                   <h3 className="font-serif font-bold text-base text-brand-sage">ציר זמן התפתחותי</h3>
-                  <p className="text-[10px] font-bold text-brand-olive/50">
+                  <p className="text-xs font-bold text-brand-olive/70">
                     {babyAge ? `גיל נוכחי: ${babyAge}` : 'הגדירו תאריך לידה בפרופיל להתאמה מדויקת'}
                   </p>
                 </div>
@@ -414,7 +415,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   type="button"
                   onClick={() => setIsTimelineModalOpen(false)}
                   aria-label="סגירה"
-                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-brand-cream text-brand-olive/50 hover:text-brand-olive"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-brand-cream text-brand-olive/70 hover:text-brand-olive"
                 >
                   <X size={18} />
                 </button>
@@ -439,7 +440,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             ? 'bg-brand-sage border-brand-sage text-white'
                             : isCompleted
                               ? 'bg-brand-cream border-brand-sage text-brand-sage'
-                              : 'bg-white border-brand-sand text-brand-olive/40'
+                              : 'bg-white border-brand-sand text-brand-olive/70'
                         }`}
                       >
                         {isCompleted ? <CheckCircle2 size={14} /> : idx + 1}
@@ -447,16 +448,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <div className="flex flex-col gap-0.5 text-right">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-brand-olive">{m.title}</span>
-                          <span className="text-[10px] font-bold text-brand-sage bg-brand-cream px-2 py-0.5 rounded">
+                          <span className="text-xs font-bold text-brand-sage bg-brand-cream px-2 py-0.5 rounded">
                             {m.label}
                           </span>
                           {isActive && (
-                            <span className="text-[9px] font-bold text-white bg-brand-sage px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                            <span className="text-xs font-bold text-white bg-brand-sage px-1.5 py-0.5 rounded flex items-center gap-0.5">
                               <Sparkles size={9} /> כעת
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-brand-olive/70 font-semibold leading-relaxed mt-1">
+                        <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed mt-1">
                           {m.desc}
                         </p>
                       </div>
