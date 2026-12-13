@@ -17,7 +17,7 @@
     "@fontsource/assistant": "^5.2.5",
     "@fontsource/rubik": "^5.2.5",
     "@tailwindcss/vite": "^4.1.14",
-    "@vitejs/plugin-react": "^5.0.4",
+    "@vitejs/plugin-react": "^6.3.1",
     "date-fns": "^4.1.0",
     "firebase": "^13.5.0",
     "html-to-image": "^1.11.13",
