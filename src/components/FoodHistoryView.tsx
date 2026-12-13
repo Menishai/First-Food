@@ -5,11 +5,12 @@ import { Amount, Attempt, FoodItem, Preparation, Reaction } from '../types';
 import { formatLocalDateHe, getLocalDateString } from '../utils/babyUtils';
 import { compressImage } from '../utils/security';
 import { useToast } from './ToastProvider';
+import { REACTION_SYMPTOMS } from '../data/symptoms';
 
 const AMOUNTS: Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
 const REACTIONS: Reaction[] = ['אהב/ה', 'ניטרלי', 'סירב/ה', 'תגובה אלרגית'];
 const PREPARATIONS: Preparation[] = ['טחון', 'מעוך', 'מאודה', 'מבושל', 'חי', 'אחר'];
-const SYMPTOMS = ['פריחה', 'אדמומיות', 'הקאות', 'שלשולים', 'נפיחות', 'קוצר נשימה', 'אי שקט'];
+const SYMPTOMS = REACTION_SYMPTOMS;
 const AMOUNT_ICONS: Record<string, string> = {
   'טעימה': '🥄',
   'חצי מנה': '🥣',

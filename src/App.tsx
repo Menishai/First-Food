@@ -6,6 +6,8 @@ import { FoodModal } from './components/FoodModal';
 import { GuidelinesModal } from './components/GuidelinesModal';
 import { CreateFoodModal } from './components/CreateFoodModal';
 import { OnboardingModal } from './components/OnboardingModal';
+import { DisclaimerModal } from './components/DisclaimerModal';
+import { hasAcceptedDisclaimer } from './data/legal';
 import { CalendarView } from './components/CalendarView';
 import { DiaryTrendsCard } from './components/DiaryTrendsCard';
 import { HomeView } from './components/HomeView';
@@ -47,6 +49,10 @@ const Dashboard = () => {
     return !activeProfile?.birthDate && !hasAnyAttempts;
   });
 
+  // Users who onboarded before the medical disclaimer existed see it once.
+  const [needsDisclaimer, setNeedsDisclaimer] = useState<boolean>(() => !hasAcceptedDisclaimer());
+  const showDisclaimer = needsDisclaimer && !showOnboarding;
+
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth < 768 ? 'grid' : 'grid';
@@ -70,7 +76,7 @@ const Dashboard = () => {
   const [progressListCategory, setProgressListCategory] = useState<Category | null>(null);
 
   const isAnyModalOpen =
-    !!selectedFoodId || isGuidelinesOpen || isCreateFoodModalOpen || !!progressListType || showOnboarding;
+    !!selectedFoodId || isGuidelinesOpen || isCreateFoodModalOpen || !!progressListType || showOnboarding || showDisclaimer;
 
   const completeOnboarding = (name: string, birthDate?: string) => {
     updateActiveProfile({ name, ...(birthDate ? { birthDate } : {}) });
@@ -80,6 +86,7 @@ const Dashboard = () => {
       // Ignore
     }
     setShowOnboarding(false);
+    setNeedsDisclaimer(false);
   };
 
   const skipOnboarding = () => {
@@ -89,6 +96,7 @@ const Dashboard = () => {
       // Ignore
     }
     setShowOnboarding(false);
+    setNeedsDisclaimer(false);
   };
 
   useEffect(() => {
@@ -602,6 +610,10 @@ const Dashboard = () => {
             onSkip={skipOnboarding}
           />
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showDisclaimer && <DisclaimerModal onAccept={() => setNeedsDisclaimer(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>

@@ -6,8 +6,8 @@ import { getScientificDetails } from '../data/foodDetails';
 export const FOOD_STATUS_LABELS: Record<FoodItem['status'], { text: string; bg: string }> = {
   'נעול': { text: 'טרם נוסה', bg: 'bg-brand-sand/50 text-brand-olive/60 border border-brand-sand' },
   'בתהליך': { text: 'בתהליך חשיפה', bg: 'bg-brand-cream text-brand-sage border border-brand-sand shadow-soft' },
-  'הושלם': { text: 'הושלם (בטוח לשימוש)', bg: 'bg-brand-on-primary-container text-brand-sage border border-brand-sage/20 shadow-soft' },
-  'רגישות/תגובה': { text: 'רגישות / להימנע', bg: 'bg-red-50 text-red-700 border border-red-200 shadow-soft' },
+  'הושלם': { text: 'נאכל 3 פעמים', bg: 'bg-brand-on-primary-container text-brand-sage border border-brand-sage/20 shadow-soft' },
+  'רגישות/תגובה': { text: 'חשד לתגובה', bg: 'bg-red-50 text-red-700 border border-red-200 shadow-soft' },
 };
 
 interface FoodDetailsViewProps {
@@ -73,20 +73,35 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
             🥄 הגשה מהירה: <span className="text-brand-olive/75 font-semibold">{food.servingSuggestion}</span>
           </div>
         )}
+        {food.status === 'רגישות/תגובה' && (
+          <div className="mt-1 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 font-bold leading-relaxed">
+            תועדה תגובה חשודה למזון הזה. אל תציעו אותו שוב לפני שתתייעצו עם רופא הילדים.
+          </div>
+        )}
+        {food.isAllergen && food.status !== 'רגישות/תגובה' && food.attempts.length > 0 && (
+          <div className="mt-1 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 font-bold leading-relaxed">
+            אחרי שהאלרגן הוכנס לתפריט, המשיכו להציע אותו באופן קבוע, בלי הפסקות ארוכות.
+          </div>
+        )}
       </div>
 
-      {/* Nutritional Highlights */}
-      <div>
-        <h3 className="font-serif text-xs font-bold text-brand-olive/50 mb-2 mr-1">דגשים תזונתיים</h3>
-        <div className="grid grid-cols-3 gap-2.5">
-          {scientific.highlights.map((h, i) => (
-            <div key={i} className="bg-white border border-brand-sand/55 p-3 rounded-xl flex flex-col items-center justify-center text-center shadow-soft">
-              <span className="text-[10px] font-bold text-brand-olive/50 mb-1 leading-none">{h.label}</span>
-              <span className="font-serif text-sm font-extrabold text-brand-sage leading-tight">{h.value}</span>
-            </div>
-          ))}
+      {/* Notable nutrients — names only. Quantities are not shown until they are
+          sourced per infant serving and reviewed by a dietitian. */}
+      {scientific.highlights.length > 0 && (
+        <div>
+          <h3 className="font-serif text-xs font-bold text-brand-olive/70 mb-2 mr-1">רכיבים תזונתיים בולטים</h3>
+          <div className="flex flex-wrap gap-2">
+            {scientific.highlights.map((h, i) => (
+              <span
+                key={i}
+                className="px-3 py-1.5 bg-white border border-brand-sand/55 rounded-lg text-xs font-bold text-brand-sage shadow-soft"
+              >
+                {h.label}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Age-Based Preparation Guide */}
       <div className="flex flex-col gap-2.5">

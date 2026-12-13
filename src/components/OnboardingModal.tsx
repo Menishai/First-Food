@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Sparkles, Calendar, Baby } from 'lucide-react';
+import { Sparkles, Calendar, Baby, ShieldAlert } from 'lucide-react';
+import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE, recordDisclaimerAccepted } from '../data/legal';
 import { getBabyAge, getCurrentMilestone, getLocalDateString } from '../utils/babyUtils';
 
 interface OnboardingModalProps {
@@ -16,6 +17,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 }) => {
   const [name, setName] = useState(initialName === 'אריאל' ? '' : initialName);
   const [birthDate, setBirthDate] = useState('');
+  const [acceptedDisclaimer, setAcceptedDisclaimer] = useState(false);
 
   const today = getLocalDateString();
   const previewAge = getBabyAge(birthDate);
@@ -23,6 +25,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedDisclaimer) return;
+    recordDisclaimerAccepted();
     const finalName = name.trim() || 'הקטנטן/ה';
     onComplete(finalName, birthDate || undefined);
   };
@@ -107,18 +111,41 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </div>
           )}
 
+          <div className="bg-brand-cream/60 border border-brand-sand rounded-xl p-3.5 flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-brand-sage">
+              <ShieldAlert size={15} className="shrink-0" />
+              <span className="text-xs font-bold text-brand-olive">{MEDICAL_DISCLAIMER_TITLE}</span>
+            </div>
+            <p className="text-xs text-brand-olive/80 font-semibold leading-relaxed">{MEDICAL_DISCLAIMER_TEXT}</p>
+            <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptedDisclaimer}
+                onChange={(e) => setAcceptedDisclaimer(e.target.checked)}
+                className="mt-0.5 w-5 h-5 accent-[#475B4C] shrink-0"
+              />
+              <span className="text-xs font-bold text-brand-olive leading-relaxed">קראתי והבנתי</span>
+            </label>
+          </div>
+
           <div className="flex flex-col gap-2 mt-2">
             <button
               type="submit"
-              className="w-full py-3.5 bg-brand-sage text-white rounded-xl font-bold text-sm shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+              disabled={!acceptedDisclaimer}
+              className="w-full py-3.5 bg-brand-sage text-white rounded-xl font-bold text-sm shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Sparkles size={16} />
               מתחילים במסע הטעימות
             </button>
             <button
               type="button"
-              onClick={onSkip}
-              className="w-full py-2 text-xs font-bold text-brand-olive/50 hover:text-brand-olive transition-colors"
+              disabled={!acceptedDisclaimer}
+              onClick={() => {
+                if (!acceptedDisclaimer) return;
+                recordDisclaimerAccepted();
+                onSkip();
+              }}
+              className="w-full py-2 text-xs font-bold text-brand-olive/60 hover:text-brand-olive transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               דלג בינתיים (אפשר להגדיר בכל עת)
             </button>

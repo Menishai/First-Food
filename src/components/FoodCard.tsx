@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Star, AlertTriangle, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import { FoodItem } from '../types';
+import { countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 
 const statusStyles = {
   'נעול': {
@@ -38,8 +39,8 @@ interface FoodCardProps {
 export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
   const [imgError, setImgError] = useState(false);
   const style = statusStyles[food.status];
-  const hasRefusal = food.attempts.some(a => a.reaction === 'סירב/ה');
-  const requiredStars = hasRefusal ? 4 : 3;
+  const eatenExposures = countEatenExposures(food.attempts);
+  const requiredStars = REQUIRED_EXPOSURES;
 
   return (
     <motion.button
@@ -92,13 +93,13 @@ export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
             {food.name}
           </span>
           {style.icon === 'stars' && (
-            <span className="flex gap-0.5 shrink-0" title={`${food.attempts.length} מתוך ${requiredStars} חשיפות`}>
+            <span className="flex gap-0.5 shrink-0" title={`${eatenExposures} מתוך ${requiredStars} טעימות שנאכלו`}>
               {Array.from({ length: requiredStars }).map((_, idx) => (
                 <Star
                   key={idx}
                   size={9}
                   className={
-                    idx < food.attempts.length
+                    idx < eatenExposures
                       ? 'fill-brand-sage text-brand-sage'
                       : 'text-brand-sand fill-brand-cream'
                   }

@@ -3,7 +3,7 @@ import { FoodItem } from './types';
 export const tipsData: Record<string, { title: string, content: string, icon: string, sub: string, bg: string, border: string, textMain: string, textDark: string }> = {
   'הכל': {
      title: 'חשיפה הדרגתית ומרווח חכם לאלרגנים',
-     content: 'הציעו כל מאכל 3 פעמים לביסוס סבילות והיכרות עם הטעם. באלרגנים שכיחים (בוטנים, ביצה, שומשום, דגים, אגוזים) מומלץ לחשוף בבוקר ולהמתין 1–2 ימים לפני אלרגן חדש אחר.',
+     content: 'הציעו כל מאכל כמה פעמים כדי שהתינוק יכיר את הטעם. אלרגנים שכיחים (בוטנים, ביצה, שומשום, דגים, אגוזים) הכניסו אחד בכל פעם, בבוקר, וחכו כמה ימים לפני אלרגן חדש. אחרי שאלרגן הוכנס — המשיכו להציע אותו באופן קבוע.',
      icon: '🕒',
      sub: 'טיפ מנצח מטעימלי',
      bg: 'bg-white',
@@ -154,7 +154,7 @@ export const initialFoods: FoodItem[] = [
   // שלב 3 - חשיפה מאוחרת (9-12 חודשים)
   // ==========================================
   { id: 'v8', name: 'סלק', icon: '🟣', category: 'ירקות', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 3, servingSuggestion: "בישול ארוך עד ריכוך מלא וטחינה.", image: "/images/v8.jpg" },
-  { id: 'f40', name: 'גבינה לבנה', icon: '🥛', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 3, servingSuggestion: "הגשה של גבינה לבנה 5% או קוטג בכפית. מומלץ מגיל 9 חודשים.", image: "/images/f40.jpg" },
-  { id: 'f35', name: 'יוגורט טבעי', icon: '🥛', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 3, servingSuggestion: "הגשת יוגורט טבעי ללא סוכר (7% שומן ומעלה) בכפית.", image: "/images/f35.jpg" },
-  { id: 'f28', name: 'חלב פרה', icon: '🥛', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 3, servingSuggestion: "שתיית חלב ניגר מומלצת מגיל שנה. מוצרי חלב החל מגיל 9 חודשים בהדרגה.", image: "/images/f28.jpg" }
+  { id: 'f40', name: 'גבינה לבנה', icon: '🥛', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "גבינה לבנה 5% או קוטג' ללא מלח מוסף, בכפית או מעורבבת עם ירק או פרי מוכר. אפשר מגיל 6 חודשים.", image: "/images/f40.jpg" },
+  { id: 'f35', name: 'יוגורט טבעי', icon: '🥛', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "יוגורט טבעי ללא סוכר בכפית, לבד או עם פרי מעוך. אפשר מגיל 6 חודשים.", image: "/images/f35.jpg" },
+  { id: 'f28', name: 'חלב פרה', icon: '🥛', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 3, servingSuggestion: "חלב פרה כמשקה רק מגיל שנה. לפני כן אפשר מעט חלב מבושל בתוך דייסה; יוגורט וגבינה לבנה כבר מגיל 6 חודשים.", image: "/images/f28.jpg" }
 ];

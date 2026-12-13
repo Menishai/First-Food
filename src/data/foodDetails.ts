@@ -263,7 +263,7 @@ export const foodDetailsDatabase: Record<string, FoodDetailScientific> = {
       { label: 'פרוביוטיקה', value: 'גבוהה', icon: 'nutrition' }
     ],
     preparation: {
-      age6m: 'לפי הנחיות משרד הבריאות, מוצרי חלב מותססים (יוגורט/גבינה) מומלצים החל מגיל 9 חודשים. בשלב מוקדם יותר ניתן לשלב טעימה מזערית רק בהמלצת רופא/תזונאית.',
+      age6m: 'מתחילים בכפית קטנה של יוגורט טבעי מלא ללא סוכר, לבד או מעורבב עם פרי מעוך שהתינוק כבר מכיר. מוצרי חלב לא ממותקים מתאימים כבר מגיל 6 חודשים (חוזר משרד הבריאות, 2021).',
       age9m: 'כמה כפיות של יוגורט טבעי מלא (ללא סוכר או חומרי טעם) מעורבב עם בננה מעוכה או רסק תפוחים מוכר.',
       age12m: 'קערת יוגורט קטנה עם פירות רכים חתוכים, או כבסיס לרטבים עדינים במנות מבושלות.'
     },
@@ -361,14 +361,14 @@ export const foodDetailsDatabase: Record<string, FoodDetailScientific> = {
   },
   // גבינה לבנה
   'f40': {
-    description: 'גבינה לבנה וקוטג\' הם מקור מצוין לסידן, חלבון איכותי וויטמינים מקבוצת B. מוצרי חלב מותססים מומלצים מגיל 9 חודשים וקלים לעיכול.',
+    description: 'גבינה לבנה וקוטג\' הם מקור מצוין לסידן, חלבון איכותי וויטמינים מקבוצת B. מוצרי חלב לא ממותקים מתאימים כבר מגיל 6 חודשים.',
     highlights: [
       { label: 'סידן לבנייה', value: '15% DV', icon: 'biotech' },
       { label: 'חלבון איכותי', value: '4.5 גרם', icon: 'eco' },
       { label: 'אשלגן', value: '90 מ"ג', icon: 'nutrition' }
     ],
     preparation: {
-      age6m: 'לפי הנחיות משרד הבריאות, מוצרי חלב מותססים כגון גבינה לבנה מומלצים החל מגיל 9 חודשים.',
+      age6m: 'כפית קטנה של גבינה לבנה 5% או קוטג\' ללא מלח מוסף, חלקה או מעורבבת עם ירק מבושל מוכר. מוצרי חלב לא ממותקים מתאימים כבר מגיל 6 חודשים (חוזר משרד הבריאות, 2021).',
       age9m: '2–3 כפיות גבינה לבנה 5% או קוטג׳ ללא תוספת מלח כחלק מארוחת בוקר או ערב קלה, ניתן לערבב עם אבוקדו או עגבנייה מגוררת.',
       age12m: 'שילוב גבינות לבנות או קשות דלות נתרן בכריכים, לביבות גבינה רכות או פשטידות אפויות.'
     },
@@ -1099,8 +1099,14 @@ export const getScientificDetails = (food: FoodItem): FoodDetailScientific => {
     return foodDetailsDatabase[food.id];
   }
 
-  // Generate scientific fallbacks based on food category
-  return getCategoryFallback(food.category);
+  // Custom foods: no verified information, so show category-level prep and
+  // safety guidance only, with no nutrition claims.
+  return {
+    ...getCategoryFallback(food.category),
+    description:
+      'מזון שהוספתם בעצמכם, ולכן אין לנו מידע מאומת עליו. ההנחיות להכנה ולבטיחות שלמטה כלליות לקטגוריה — לשאלות על מזון זה פנו לרופא הילדים או לאחות טיפת חלב.',
+    highlights: [],
+  };
 };
 
 const getCategoryFallback = (category: Category): FoodDetailScientific => {
@@ -1182,7 +1188,7 @@ const getCategoryFallback = (category: Category): FoodDetailScientific => {
         preparation: {
           age6m: 'חשיפה בכמות מזערית ביותר בשלב ראשון (קצה הכפית), כשהמזון מדולל לחלוטין במים, חלב אם או תמ"ל למרקם נוזלי וחלק.',
           age9m: 'שילוב כמויות קטנות של האלרגן בתוך מזונות מוכרים ורכים (כגון מריחה דקה או ערבוב בדייסה), תוך השגחה צמודה.',
-          age12m: 'שילוב הדרגתי בתזונה הרגילה היומית לאחר ביסוס סבילות מאושרת וללא תגובות.'
+          age12m: 'אחרי כמה חשיפות ללא תגובה — שילוב קבוע בתזונה, בלי הפסקות ארוכות.'
         },
         safety: {
           overview: 'חשיפה לאלרגנים צריכה להיעשות בזהירות ובהתאם לפרוטוקול בטיחות רפואי.',

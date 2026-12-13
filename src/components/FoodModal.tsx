@@ -24,9 +24,10 @@ import {
   exportSingleFoodToExcel,
   printMedicalPDFAll,
 } from '../utils/exportUtils';
-import { compressImage, openSafeExternalUrl, sanitizeFilename } from '../utils/security';
+import { compressImage, openSafeExternalUrl, sanitizeFilename, countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
+import { REACTION_SYMPTOMS, SEVERE_REACTION_SYMPTOMS } from '../data/symptoms';
 import { FoodHistoryView } from './FoodHistoryView';
 import * as htmlToImage from 'html-to-image';
 
@@ -37,7 +38,8 @@ interface FoodModalProps {
 
 const AMOUNTS: Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
 const PREPARATIONS: Preparation[] = ['טחון', 'מעוך', 'מאודה', 'מבושל', 'חי', 'אחר'];
-const SYMPTOMS = ['פריחה', 'אדמומיות', 'הקאות', 'שלשולים', 'נפיחות', 'קוצר נשימה', 'אי שקט'];
+const SYMPTOMS = REACTION_SYMPTOMS;
+const SEVERE_SYMPTOMS = SEVERE_REACTION_SYMPTOMS;
 const AMOUNT_ICONS: Record<string, string> = {
   'טעימה': '🥄',
   'חצי מנה': '🥣',
@@ -77,8 +79,8 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
   const shareCardRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const hasRefusal = food.attempts.some(a => a.reaction === 'סירב/ה');
-  const requiredAttempts = hasRefusal ? 4 : 3;
+  const eatenExposures = countEatenExposures(food.attempts);
+  const requiredAttempts = REQUIRED_EXPOSURES;
 
   // Auto-switch away from history if user deletes the very last attempt
   useEffect(() => {
@@ -103,8 +105,17 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedLightboxImage, showShareMenu, onClose]);
 
+  const needsAllergenAck = Boolean(food.isAllergen && !food.allergenWarningAcknowledged);
+  const selectedSymptoms = notes.split(',').map(p => p.trim()).filter(Boolean);
+  const hasSevereSymptom = selectedSymptoms.some(s => SEVERE_SYMPTOMS.has(s));
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (needsAllergenAck) {
+      setIsAllergenExpanded(true);
+      showToast('לפני שמירת טעימה ראשונה של אלרגן, קראו ואשרו את ההנחיות שבראש הטופס', { type: 'warning' });
+      return;
+    }
     addAttempt(food.id, { date, amount, reaction, preparation, notes, photo });
     showToast(`טעימת ${food.name} נשמרה ביומן!`, { type: 'success' });
     setAmount('טעימה');
@@ -269,7 +280,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
             <div>
               <h2 className="text-base font-serif font-bold text-brand-olive leading-tight">{food.name}</h2>
               <div className="text-[10px] font-bold text-brand-sage">
-                {food.category} • {Math.min(food.attempts.length, requiredAttempts)}/{requiredAttempts} חשיפות
+                {food.category} • {Math.min(eatenExposures, requiredAttempts)}/{requiredAttempts} טעימות שנאכלו
               </div>
             </div>
           </div>
@@ -441,8 +452,9 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                         <div className="flex flex-col gap-2 pr-1 text-xs text-brand-olive/80 font-semibold leading-relaxed">
                           <ul className="list-disc list-inside space-y-1 text-[11px]">
                             <li>חשפו בשעות הבוקר ביום בריא ועקבו במשך 2–3 שעות.</li>
-                            <li>המתינו 1–2 ימים לפני חשיפה למזון אלרגני חדש נוסף.</li>
-                            <li>בפריחה מפושטת, נפיחות או קשיי נשימה — הפסיקו מיד ופנו לעזרה רפואית (101).</li>
+                            <li>הכניסו אלרגן אחד בכל פעם, והמתינו כמה ימים לפני אלרגן חדש נוסף.</li>
+                            <li>בפריחה מפושטת, נפיחות בפנים או בלשון, שיעול או קשיי נשימה, הקאות חוזרות או רפיון — הפסיקו מיד וחייגו 101.</li>
+                            <li>אם לתינוק יש אקזמה קשה או אלרגיה ידועה למזון, התייעצו עם רופא הילדים לפני החשיפה.</li>
                           </ul>
                           {!food.allergenWarningAcknowledged && (
                             <div className="flex justify-end pt-1">
@@ -452,7 +464,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                                   acknowledgeAllergen(food.id);
                                   setIsAllergenExpanded(false);
                                 }}
-                                className="bg-amber-700 text-white hover:bg-amber-800 text-[11px] font-bold py-1.5 px-3.5 rounded-lg shadow-soft"
+                                className="bg-amber-700 text-white hover:bg-amber-800 text-xs font-bold py-2.5 px-4 rounded-lg shadow-soft"
                               >
                                 קראתי ואני מאשר/ת
                               </button>
@@ -475,7 +487,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     <div className="flex items-center gap-2">
                       <TrendingUp size={15} className="text-brand-sage shrink-0" />
                       <span className="text-xs font-bold text-brand-olive">
-                        התקדמות חשיפה: {Math.min(food.attempts.length, requiredAttempts)} מתוך {requiredAttempts}
+                        טעימות שנאכלו: {Math.min(eatenExposures, requiredAttempts)} מתוך {requiredAttempts}
                       </span>
                     </div>
                     <div className="flex gap-1 w-24">
@@ -483,7 +495,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                         <div
                           key={idx}
                           className={`flex-1 h-1.5 rounded-full ${
-                            idx < food.attempts.length ? 'bg-brand-sage' : 'bg-brand-sand'
+                            idx < eatenExposures ? 'bg-brand-sage' : 'bg-brand-sand'
                           }`}
                         />
                       ))}
@@ -603,9 +615,19 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                         <div className="bg-white p-2.5 rounded border border-red-200 flex gap-2 items-start">
                           <AlertCircle size={14} className="text-red-600 shrink-0 mt-0.5" />
                           <p className="text-[11px] text-red-900 leading-relaxed font-bold">
-                            יש לפנות לרופא להתייעצות בהקדם (במקרה של קוצר נשימה או נפיחות בשפתיים/לשון — חייגו 101 מיד). תעדו כאן את התסמינים לרופא.
+                            הפסיקו להציע את המזון ופנו לרופא הילדים להתייעצות. בנפיחות בפנים או בלשון, קשיי נשימה, הקאות חוזרות או רפיון — חייגו 101 מיד. תעדו כאן את התסמינים לרופא.
                           </p>
                         </div>
+                        <a
+                          href="tel:101"
+                          className={`w-full flex items-center justify-center gap-2 py-3 rounded-lg font-bold text-sm shadow-soft transition-all ${
+                            hasSevereSymptom
+                              ? 'bg-red-600 text-white hover:bg-red-700'
+                              : 'bg-white text-red-700 border border-red-300 hover:bg-red-50'
+                          }`}
+                        >
+                          {hasSevereSymptom ? 'סימן לתגובה חמורה — חייגו 101 עכשיו' : 'חיוג למד"א 101'}
+                        </a>
                         <div>
                           <label className="text-[10px] font-bold text-red-800 block mb-1.5">תסמינים שנצפו:</label>
                           <div className="flex flex-wrap gap-1.5">
@@ -689,9 +711,14 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
 
                     <button
                       type="submit"
-                      className="w-full py-3 bg-brand-sage text-white rounded-lg font-bold text-sm shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all"
+                      aria-disabled={needsAllergenAck}
+                      className={`w-full py-3 rounded-lg font-bold text-sm shadow-soft transition-all ${
+                        needsAllergenAck
+                          ? 'bg-brand-sand text-brand-olive/70'
+                          : 'bg-brand-sage text-white hover:bg-brand-sage/95 active:scale-[0.98]'
+                      }`}
                     >
-                      שמירת טעימה
+                      {needsAllergenAck ? 'קראו ואשרו את הנחיות האלרגן כדי לשמור' : 'שמירת טעימה'}
                     </button>
                   </form>
                 </>
