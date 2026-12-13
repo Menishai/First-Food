@@ -25,6 +25,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   const has = async (text, timeout = 8000) => page.getByText(text, { exact: false }).first().waitFor({ timeout }).then(() => true, () => false);
 
+  const step = async (name, fn) => {
+    try { await fn(); } catch (e) {
+      check(`step "${name}" ran`, false, e.message.split('\n')[0]);
+      const text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 600)).catch(() => '');
+      console.log(`--- screen text after "${name}" failed: ${text}`);
+      await shot(`fail-${name}`).catch(() => {});
+    }
+  };
+
+  await step('onboarding', async () => {
   // 1. First launch: onboarding with the disclaimer
   check('first screen shows onboarding', await has('ברוכים הבאים לטעימלי', 60000));
   await shot('1-onboarding');
@@ -40,14 +50,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('no service worker in the app', (await page.evaluate(async () => (await navigator.serviceWorker?.getRegistrations?.() || []).length)) === 0);
   check('native-app class is set', await page.evaluate(() => document.documentElement.classList.contains('native-app') || document.body.classList.contains('native-app')));
   await shot('2-home');
+  });
 
+  await step('guide', async () => {
   // 2. A Premium guide is locked; a basic one is open
   await page.evaluate(() => { location.hash = '#/home/food/f6'; });
   await sleep(1200);
   await page.getByRole('button', { name: 'פרטי המאכל', exact: true }).click().catch(() => {});
   check('broccoli guide locked', await has('ב-Premium'));
   await shot('3-locked-guide');
+  });
 
+  await step('paywall', async () => {
   // 3. Paywall from Settings; the Android back button closes it
   await page.evaluate(() => { location.hash = '#/settings'; });
   await sleep(1200);
@@ -59,8 +73,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(1000);
   check('back button closes the paywall', (await page.locator('[data-paywall-open]').count()) === 0);
   check('app still open after back', (await shell(`pidof ${PKG}`)).trim() !== '');
+  });
 
+  await step('reminder', async () => {
   // 4. Daily reminder scheduled by the phone
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await sleep(800);
   await page.getByRole('tab', { name: /פרופיל/ }).click();
   // The reminder card is the innermost white card around its heading.
   const card = page.locator('div.shadow-soft', { has: page.getByRole('heading', { name: 'תזכורות יומיות', exact: true }) }).last();
@@ -73,8 +91,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const alarms = await shell('dumpsys alarm');
   check('alarm registered with Android', alarms.includes(PKG));
   await shot('5-reminder');
+  });
 
+  await step('report', async () => {
   // 5. Basic PDF report → file in the app's cache + share sheet
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await sleep(800);
   await page.getByRole('tab', { name: /דוחות/ }).click();
   await page.getByRole('button', { name: 'דו"ח בסיסי' }).click();
   await sleep(6000);
@@ -86,10 +108,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('share sheet opened', sheetOpen, focus.trim());
   if (sheetOpen) { await shell('input keyevent 4'); await sleep(1500); }
 
+  });
+
+  await step('detailed', async () => {
   // 6. Detailed report needs Premium
   await page.getByRole('button', { name: /^דו"ח מפורט/ }).click();
   check('detailed report opens the paywall', ((await page.locator('#paywall-title').textContent({ timeout: 8000 }).catch(() => '')) || '').includes('דו"ח מפורט'));
   await shot('7-detailed-paywall');
+  });
 
   const ignorable = /favicon|ERR_FILE_NOT_FOUND.*\.map/;
   const realErrors = errors.filter(e => !ignorable.test(e));
