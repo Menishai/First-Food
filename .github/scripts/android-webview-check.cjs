@@ -29,7 +29,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('first screen shows onboarding', await has('ברוכים הבאים לטעימלי', 60000));
   await shot('1-onboarding');
   const onboarding = page.getByRole('dialog', { name: 'ברוכים הבאים לטעימלי' });
-  await onboarding.getByRole('checkbox').check({ force: true });
+  const consent = onboarding.getByRole('checkbox');
+  for (let attempt = 0; attempt < 4 && !(await consent.isChecked()); attempt++) {
+    await sleep(1000); // let the opening animation settle
+    await onboarding.getByText('קראתי והבנתי').click().catch(() => {});
+  }
+  check('disclaimer accepted', await consent.isChecked());
   await onboarding.getByRole('button', { name: /דלג בינתיים/ }).click();
   check('home screen after onboarding', await has('מסע הטעימות'));
   check('no service worker in the app', (await page.evaluate(async () => (await navigator.serviceWorker?.getRegistrations?.() || []).length)) === 0);
