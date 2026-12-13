@@ -9,6 +9,7 @@ import { FoodModal } from './components/FoodModal';
 import { GuidelinesModal } from './components/GuidelinesModal';
 import { CreateFoodModal } from './components/CreateFoodModal';
 import { QuickLogSheet } from './components/QuickLogSheet';
+import { GrowthSheet } from './components/GrowthSheet';
 import { OnboardingModal } from './components/OnboardingModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { hasAcceptedDisclaimer } from './data/legal';
@@ -87,6 +88,7 @@ const Dashboard = () => {
     if (premium.requirePremium('customFood')) setIsCreateFoodModalOpen(true);
   };
   const [isQuickLogOpen, setIsQuickLogOpen] = useState(initialNav.overlay === 'quick-log');
+  const [isGrowthOpen, setIsGrowthOpen] = useState(initialNav.overlay === 'growth');
   const [sortOrder, setSortOrder] = useState<
     'recommended' | 'name-asc' | 'name-desc' | 'status-tried' | 'status-untried' | 'completed'
   >('recommended');
@@ -112,7 +114,9 @@ const Dashboard = () => {
           ? 'list-active'
           : isQuickLogOpen
             ? 'quick-log'
-            : null;
+            : isGrowthOpen
+              ? 'growth'
+              : null;
   const navHash = navToHash({ tab: activeTab, foodId: selectedFoodId, overlay: navOverlay });
   const historyStackRef = useRef<string[]>([]);
 
@@ -122,6 +126,7 @@ const Dashboard = () => {
     setIsGuidelinesOpen(state.overlay === 'safety');
     setIsCreateFoodModalOpen(state.overlay === 'new-food');
     setIsQuickLogOpen(state.overlay === 'quick-log');
+    setIsGrowthOpen(state.overlay === 'growth');
     setProgressListType(
       state.overlay === 'list-done' ? 'הושלם' : state.overlay === 'list-active' ? 'בתהליך' : null
     );
@@ -165,6 +170,7 @@ const Dashboard = () => {
     isGuidelinesOpen ||
     isCreateFoodModalOpen ||
     isQuickLogOpen ||
+    isGrowthOpen ||
     !!progressListType ||
     showOnboarding ||
     showDisclaimer;
@@ -409,6 +415,7 @@ const Dashboard = () => {
             setProgressListCategory={setProgressListCategory}
             setSelectedFoodId={setSelectedFoodId}
             setIsGuidelinesOpen={setIsGuidelinesOpen}
+            onOpenGrowth={() => setIsGrowthOpen(true)}
           />
         )}
 
@@ -764,6 +771,7 @@ const Dashboard = () => {
           />
         )}
       </AnimatePresence>
+      <AnimatePresence>{isGrowthOpen && <GrowthSheet onClose={() => setIsGrowthOpen(false)} />}</AnimatePresence>
 
       <AnimatePresence>
         {progressListType && (

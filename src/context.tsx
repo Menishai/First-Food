@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { FoodItem, Attempt, Status, Profile, Category } from './types';
+import { FoodItem, Attempt, Status, Profile, Category, GrowthMeasurement } from './types';
+import { byDateDesc, newGrowthId } from './growth/growth';
 import { initialFoods } from './data';
 import {
   calculateFoodStatusSafe,
@@ -19,6 +20,7 @@ const SYNCED_META_KEYS: readonly (keyof Profile)[] = [
   'gestationalWeeks',
   'allergyRisk',
   'supplementsHidden',
+  'chartSex',
 ];
 
 const ACTIVE_PROFILE_KEY = 'babyFirstTastesActiveProfile';
@@ -42,6 +44,10 @@ interface FoodContextType {
   addAttempt: (foodId: string, attempt: Omit<Attempt, 'id'>) => string;
   editAttempt: (foodId: string, attemptId: string, updated: Partial<Attempt>) => void;
   deleteAttempt: (foodId: string, attemptId: string) => void;
+  /** Weight / length / head measurements of the active baby. */
+  addGrowth: (measurement: Omit<GrowthMeasurement, 'id' | 'updatedAt'>) => string;
+  editGrowth: (id: string, measurement: Omit<GrowthMeasurement, 'id' | 'updatedAt'>) => void;
+  deleteGrowth: (id: string) => void;
   addCustomFood: (name: string, category: Category, icon: string, options?: CustomFoodOptions) => void;
   deleteCustomFood: (foodId: string) => void;
   updateStatus: (foodId: string, status: Status) => void;
@@ -250,7 +256,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   /** Records a deleted taste or custom food on the active profile. */
   const addTombstone = useCallback(
-    (kind: 'deletedAttempts' | 'deletedFoods', id: string) => {
+    (kind: 'deletedAttempts' | 'deletedFoods' | 'deletedGrowth', id: string) => {
       setProfiles(prev =>
         prev.map(p =>
           p.id === resolvedProfileId ? { ...p, [kind]: { ...(p[kind] ?? {}), [id]: Date.now() } } : p
@@ -258,6 +264,39 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
     },
     [resolvedProfileId]
+  );
+
+  const setActiveGrowth = useCallback(
+    (update: (list: GrowthMeasurement[]) => GrowthMeasurement[]) => {
+      setProfiles(prev =>
+        prev.map(p => (p.id === resolvedProfileId ? { ...p, growth: update(p.growth ?? []).sort(byDateDesc) } : p))
+      );
+    },
+    [resolvedProfileId]
+  );
+
+  const addGrowth = useCallback(
+    (measurement: Omit<GrowthMeasurement, 'id' | 'updatedAt'>) => {
+      const id = newGrowthId();
+      setActiveGrowth(list => [...list, { ...measurement, id, updatedAt: Date.now() }]);
+      return id;
+    },
+    [setActiveGrowth]
+  );
+
+  const editGrowth = useCallback(
+    (id: string, measurement: Omit<GrowthMeasurement, 'id' | 'updatedAt'>) => {
+      setActiveGrowth(list => list.map(m => (m.id === id ? { ...measurement, id, updatedAt: Date.now() } : m)));
+    },
+    [setActiveGrowth]
+  );
+
+  const deleteGrowth = useCallback(
+    (id: string) => {
+      setActiveGrowth(list => list.filter(m => m.id !== id));
+      addTombstone('deletedGrowth', id);
+    },
+    [setActiveGrowth, addTombstone]
   );
 
   const addCustomFood = useCallback(
@@ -398,6 +437,9 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         addAttempt,
         editAttempt,
         deleteAttempt,
+        addGrowth,
+        editGrowth,
+        deleteGrowth,
         addCustomFood,
         deleteCustomFood,
         updateStatus,

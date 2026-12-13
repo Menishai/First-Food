@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, Crown, ShieldCheck, X } from 'lucide-react';
 import { usePremium, type PaywallPackage } from './PremiumProvider';
-import { FREE_PHOTO_LIMIT, PAYWALL_HEADLINES, type PaywallReason } from './config';
+import { FREE_GROWTH_LIMIT, FREE_PHOTO_LIMIT, PAYWALL_HEADLINES, type PaywallReason } from './config';
 import { isCloudAvailable } from '../cloud/config';
 import { isNativeApp, nativePlatform } from '../native/platform';
 import { legalUrl, PRIVACY_POLICY_URL, TERMS_URL } from '../data/legal';
@@ -40,6 +40,7 @@ export const Paywall: React.FC<{ reason: PaywallReason }> = ({ reason }) => {
     'המדריך המלא לכל המזונות: רכיבים תזונתיים והכנה לפי גיל',
     `תמונות ללא הגבלה ביומן (בחינם: עד ${FREE_PHOTO_LIMIT})`,
     'הוספת מאכלים משלכם שלא מופיעים ברשימה',
+    `מדידות גדילה ללא הגבלה (בחינם: עד ${FREE_GROWTH_LIMIT}) וגרפים עם עקומות האחוזונים`,
     // Cloud sync is offered where it works (the web app today; the phone apps in the next update).
     ...(isCloudAvailable() ? ['גיבוי בענן ושיתוף עם בן/בת הזוג (בן/בת הזוג מצטרפים בחינם)'] : []),
   ];

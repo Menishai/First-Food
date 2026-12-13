@@ -10,7 +10,7 @@ import {
   getLocalDateString,
   usesCorrectedAge,
 } from '../utils/babyUtils';
-import { AllergenUpkeepCard, AllergyRiskCard, ReadinessCard, SupplementsCard } from './HomeCards';
+import { AllergenUpkeepCard, AllergyRiskCard, GrowthCard, ReadinessCard, SupplementsCard } from './HomeCards';
 import { hasAllergyRisk } from './HealthBackgroundFields';
 import { getAllergenUpkeep, shouldShowSupplements } from '../utils/insights';
 import { useQuickLog } from '../hooks/useQuickLog';
@@ -35,6 +35,7 @@ interface HomeViewProps {
   setProgressListCategory: (category: Category | null) => void;
   setSelectedFoodId?: (id: string | null) => void;
   setIsGuidelinesOpen: (open: boolean) => void;
+  onOpenGrowth?: () => void;
 }
 
 
@@ -45,6 +46,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   setProgressListCategory,
   setSelectedFoodId,
   setIsGuidelinesOpen,
+  onOpenGrowth,
 }) => {
   const { foods, activeProfile, updateActiveProfile } = useFoodContext();
   const quickLog = useQuickLog();
@@ -319,6 +321,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           onToggle={toggleSupplement}
           onHide={() => updateActiveProfile({ supplementsHidden: true })}
         />
+      )}
+
+      {activeProfile && onOpenGrowth && ((activeProfile.growth?.length ?? 0) > 0 || (getBabyAgeInMonths(activeProfile.birthDate) ?? 0) < 36) && (
+        <GrowthCard profile={activeProfile} onOpen={onOpenGrowth} />
       )}
 
       {/* 3. Compact Quick Actions Row (4 equal compact tiles) */}

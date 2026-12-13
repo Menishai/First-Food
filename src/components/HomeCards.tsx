@@ -1,9 +1,10 @@
 import React from 'react';
-import { CheckCircle2, Pill, RotateCcw, ShieldAlert, Sprout } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Pill, RotateCcw, Ruler, ShieldAlert, Sprout } from 'lucide-react';
 import type { FoodItem, Profile, Reaction } from '../types';
 import { formatLocalDateHe, getLocalDateString } from '../utils/babyUtils';
 import { babyNoun, gendered, reactionLabel } from '../utils/gender';
 import { AllergenUpkeepItem, getSupplementPlan } from '../utils/insights';
+import { formatGrowthValue, formatPercentile, GROWTH_KINDS, GROWTH_LABELS, growthSignals, latestByKind } from '../growth/growth';
 
 const cardBase = 'bg-white rounded-xl p-4 border shadow-soft flex flex-col gap-2.5 text-right';
 
@@ -161,5 +162,51 @@ export const AllergenUpkeepCard: React.FC<{
         </div>
       ))}
     </div>
+  );
+};
+
+/** Latest weight, length and head size with WHO percentiles; opens the growth screen. */
+export const GrowthCard: React.FC<{ profile: Profile; onOpen: () => void }> = ({ profile, onOpen }) => {
+  const latest = latestByKind(profile);
+  const hasData = Object.keys(latest).length > 0;
+  const needsAttention = growthSignals(profile).length > 0;
+  return (
+    <button type="button" onClick={onOpen} className={`${cardBase} border-brand-sand/50 w-full`}>
+      <div className="flex items-center justify-between gap-2 w-full">
+        <div className="flex items-center gap-2 text-brand-sage">
+          <Ruler size={18} className="shrink-0" />
+          <h4 className="font-serif font-bold text-base text-brand-olive">גדילה</h4>
+          {needsAttention && (
+            <span className="flex items-center gap-1 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
+              <AlertTriangle size={11} /> כדאי לבדוק
+            </span>
+          )}
+        </div>
+        <span className="flex items-center text-xs font-bold text-brand-sage">
+          {hasData ? 'גרף ומדידות' : 'הוספת מדידה'}
+          <ChevronLeft size={14} />
+        </span>
+      </div>
+      {hasData ? (
+        <div className="grid grid-cols-3 gap-2 w-full">
+          {GROWTH_KINDS.map(kind => {
+            const item = latest[kind];
+            return (
+              <div key={kind} className="flex flex-col">
+                <span className="text-xs font-bold text-brand-olive/65">{GROWTH_LABELS[kind].name}</span>
+                <span className="text-sm font-bold text-brand-olive">{item ? formatGrowthValue(kind, item.value) : '—'}</span>
+                {item?.point && (
+                  <span className="text-xs font-semibold text-brand-sage">אחוזון {formatPercentile(item.point.percentile)}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-xs text-brand-olive/70 font-semibold leading-relaxed">
+          רשמו משקל, אורך והיקף ראש מטיפת חלב ותראו את האחוזונים לפי עקומות ארגון הבריאות העולמי.
+        </p>
+      )}
+    </button>
   );
 };

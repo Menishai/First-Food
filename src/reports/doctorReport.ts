@@ -2,9 +2,9 @@
  * The doctor report, as HTML + CSS that the PDF renderer turns into pages.
  *
  * Basic (free): baby details, suspected reactions, allergen status, progress
- *   summary and the last 14 days of tastes.
+ *   summary, the latest growth measurements and the last 14 days of tastes.
  * Detailed (Premium): everything in basic plus charts (new foods per week,
- *   allergen exposures over 8 weeks), vitamin D / iron adherence, every food
+ *   allergen exposures over 8 weeks, WHO growth charts), vitamin D / iron adherence, every food
  *   tried with first and last dates, and the full taste log.
  *
  * Pure functions (no DOM), so the content is unit-tested.
@@ -16,9 +16,25 @@ import { countEatenExposures, escapeHtml } from '../utils/security';
 import { attemptNoteText } from '../utils/exportUtils';
 import { daysBetween, getBabyAge, getFeedingBirthDate, getLocalDateString, usesCorrectedAge } from '../utils/babyUtils';
 import { getSupplementPlan } from '../utils/insights';
+import {
+  ageAtMeasurement,
+  assessMeasurement,
+  byDateDesc,
+  chartPoints,
+  formatGrowthValue,
+  formatPercentile,
+  GROWTH_KINDS,
+  GROWTH_LABELS,
+  growthChartSvg,
+  growthSex,
+  measurementValue,
+} from '../growth/growth';
 
 export interface DoctorReportInput {
-  profile: Pick<Profile, 'name' | 'birthDate' | 'gestationalWeeks' | 'allergyRisk' | 'supplementLog'>;
+  profile: Pick<
+    Profile,
+    'name' | 'birthDate' | 'gestationalWeeks' | 'allergyRisk' | 'supplementLog' | 'growth' | 'sex' | 'chartSex'
+  >;
   foods: FoodItem[];
   detailed: boolean;
   /** Defaults to today; fixed in tests. */
@@ -381,6 +397,42 @@ export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDa
       ${logTable(allAttempts)}`;
   }
 
+  // Growth (WHO percentiles). Basic: the last 3 measurements; detailed: all of them and the charts.
+  let growthSection = '';
+  const growthList = [...(profile.growth ?? [])].sort(byDateDesc);
+  if (growthList.length) {
+    const shown = detailed ? growthList : growthList.slice(0, 3);
+    const cell = (m: (typeof growthList)[number], kind: (typeof GROWTH_KINDS)[number]) => {
+      const value = measurementValue(m, kind);
+      if (value === undefined) return '<td class="center">—</td>';
+      const point = assessMeasurement(profile, m, kind);
+      return `<td class="center">${escapeHtml(formatGrowthValue(kind, value))}${point ? `<br><span style="color:#64748b">אחוזון ${escapeHtml(formatPercentile(point.percentile))}</span>` : ''}</td>`;
+    };
+    const rows = shown
+      .map(m => {
+        const age = ageAtMeasurement(profile, m.date);
+        const ageText = age ? `${age.months.toFixed(1)} ח'${age.corrected ? ' (מתוקן)' : ''}` : '—';
+        return `<tr><td>${escapeHtml(formatDate(m.date))}</td><td class="center">${escapeHtml(ageText)}</td>${GROWTH_KINDS.map(k => cell(m, k)).join('')}<td>${escapeHtml(m.notes ?? '')}</td></tr>`;
+      })
+      .join('');
+    const sex = growthSex(profile);
+    const charts =
+      detailed && sex
+        ? GROWTH_KINDS.map(kind => {
+            const points = chartPoints(profile, kind);
+            return points.length
+              ? `<h3 style="font-size:12px;color:#334155;margin:12px 0 2px">${escapeHtml(GROWTH_LABELS[kind].name)} (${escapeHtml(GROWTH_LABELS[kind].unit)}) לפי גיל בחודשים</h3><div class="chart">${growthChartSvg(kind, sex, points, { width: 700, height: 240 })}</div>`
+              : '';
+          }).join('')
+        : '';
+    growthSection = `
+      <h2 class="section-title">📏 גדילה — אחוזונים לפי עקומות WHO${detailed ? '' : ' (3 המדידות האחרונות)'}</h2>
+      <table><thead><tr><th style="width:13%">תאריך</th><th style="width:12%" class="center">גיל</th><th style="width:17%" class="center">משקל</th><th style="width:17%" class="center">אורך</th><th style="width:17%" class="center">היקף ראש</th><th>הערה</th></tr></thead><tbody>${rows}</tbody></table>
+      ${charts}
+      ${charts ? '<div class="legend">קו ירוק: אחוזון 50 · אזור צבוע: 15–85 · מקווקו: 3 ו-97 · כתום: מדידות הילד/ה</div>' : ''}
+      <p class="note">לפי דיווח ההורים. ${sex ? '' : 'לא נבחרה עקומת בנים/בנות, ולכן לא חושבו אחוזונים. '}לפגים: לפי גיל מתוקן עד גיל שנתיים.</p>`;
+  }
+
   const body = `
     <div class="header">
       <h1>טעימלי — דו"ח טעימות לרופא</h1>
@@ -397,6 +449,7 @@ export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDa
     <table><thead><tr><th style="width:34%">אלרגן</th><th style="width:26%">סטטוס</th><th style="width:14%" class="center">טעימות</th><th class="center">נאכל לאחרונה</th></tr></thead><tbody>${allergenRows}</tbody></table>
     <h2 class="section-title">📈 סיכום התקדמות</h2>
     ${summary}
+    ${growthSection}
     ${
       detailed
         ? detailedSections

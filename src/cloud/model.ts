@@ -5,10 +5,11 @@
  * the backend ever changes. One Firestore document holds one baby profile.
  *
  * What syncs: the baby's details, every taste (without photos), allergen
- * acknowledgements, custom foods (without images), supplement check-offs and
- * deletions. What stays on the device: photos, the avatar and reminder settings.
+ * acknowledgements, custom foods (without images), supplement check-offs, growth
+ * measurements and deletions. What stays on the device: photos, the avatar and reminder settings.
  */
-import type { AllergyRisk, Attempt, Profile, SupplementDay } from '../types';
+import type { AllergyRisk, Attempt, GrowthMeasurement, Profile, SupplementDay } from '../types';
+import { byDateDesc } from '../growth/growth';
 import { initialFoods } from '../data';
 import { generateId, sanitizeImportedProfile, TOMBSTONE_MAX_AGE_MS } from '../utils/security';
 
@@ -47,12 +48,15 @@ export interface CloudProfile {
   gestationalWeeks?: number;
   allergyRisk?: AllergyRisk;
   supplementsHidden?: boolean;
+  chartSex?: 'boy' | 'girl';
   metaUpdatedAt?: number;
   supplementLog?: Record<string, SupplementDay>;
   foods?: Record<string, CloudFoodLog>;
   customFoods?: CloudCustomFood[];
+  growth?: GrowthMeasurement[];
   deletedAttempts?: Record<string, number>;
   deletedFoods?: Record<string, number>;
+  deletedGrowth?: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -143,12 +147,15 @@ export const toCloudProfile = (profile: Profile): CloudProfile => {
     gestationalWeeks: profile.gestationalWeeks,
     allergyRisk: profile.allergyRisk,
     supplementsHidden: profile.supplementsHidden || undefined,
+    chartSex: profile.chartSex,
     metaUpdatedAt: profile.metaUpdatedAt,
     supplementLog: profile.supplementLog && Object.keys(profile.supplementLog).length ? profile.supplementLog : undefined,
     foods: Object.keys(foods).length ? foods : undefined,
     customFoods: customFoods.length ? customFoods : undefined,
+    growth: profile.growth && profile.growth.length ? profile.growth.map(m => compact({ ...m })) : undefined,
     deletedAttempts: profile.deletedAttempts,
     deletedFoods: profile.deletedFoods,
+    deletedGrowth: profile.deletedGrowth,
   });
 };
 
@@ -197,10 +204,13 @@ export const fromCloudProfile = (cloud: CloudProfile, local?: Profile): Profile 
     gestationalWeeks: cloud.gestationalWeeks,
     allergyRisk: cloud.allergyRisk,
     supplementsHidden: cloud.supplementsHidden,
+    chartSex: cloud.chartSex,
     supplementLog: cloud.supplementLog,
     metaUpdatedAt: cloud.metaUpdatedAt,
+    growth: cloud.growth,
     deletedAttempts: cloud.deletedAttempts,
     deletedFoods: cloud.deletedFoods,
+    deletedGrowth: cloud.deletedGrowth,
     avatar: local?.avatar,
     reminderEnabled: local?.reminderEnabled,
     reminderTime: local?.reminderTime,
@@ -261,6 +271,7 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       gestationalWeeks: p.gestationalWeeks,
       allergyRisk: p.allergyRisk,
       supplementsHidden: p.supplementsHidden,
+      chartSex: p.chartSex,
       metaUpdatedAt: p.metaUpdatedAt,
     });
   const meta = newer(metaOf(a), metaOf(b), a.metaUpdatedAt, b.metaUpdatedAt);
@@ -287,6 +298,20 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
 
   const deletedAttempts = mergeTombstones(a.deletedAttempts, b.deletedAttempts, now);
   const deletedFoods = mergeTombstones(a.deletedFoods, b.deletedFoods, now);
+  const deletedGrowth = mergeTombstones(a.deletedGrowth, b.deletedGrowth, now);
+
+  // Growth measurements: combined by id; the newer edit wins; deletions as for tastes.
+  const growthById = new Map<string, GrowthMeasurement>();
+  for (const m of [...(a.growth ?? []), ...(b.growth ?? [])]) {
+    const existing = growthById.get(m.id);
+    growthById.set(m.id, existing ? newer(existing, m, existing.updatedAt, m.updatedAt) : m);
+  }
+  const growth = [...growthById.values()]
+    .filter(m => {
+      const deletedAt = deletedGrowth?.[m.id];
+      return deletedAt === undefined || (m.updatedAt ?? 0) > deletedAt;
+    })
+    .sort(byDateDesc);
 
   // Custom foods.
   const customById = new Map<string, CloudCustomFood>();
@@ -335,8 +360,10 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
     supplementLog: Object.keys(supplementLog).length ? supplementLog : undefined,
     foods: Object.keys(foods).length ? foods : undefined,
     customFoods: customFoods.length ? customFoods : undefined,
+    growth: growth.length ? growth : undefined,
     deletedAttempts,
     deletedFoods,
+    deletedGrowth,
   });
 };
 
