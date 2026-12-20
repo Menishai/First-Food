@@ -255,6 +255,7 @@ export const fromCloudProfile = (
     reminderEnabled: local?.reminderEnabled,
     reminderTime: local?.reminderTime,
     reminderType: local?.reminderType,
+    notificationPrefs: local?.notificationPrefs,
     foods: rawFoods,
   };
   const sanitized = sanitizeImportedProfile(raw, initialFoods);

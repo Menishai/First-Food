@@ -118,8 +118,8 @@ export interface SupplementPlan {
  * Ministry of Health (Nutrition Division circular, Oct 2021): vitamin D from
  * birth to 12 months, iron from 4 to 18 months. Doses come from Tipat Halav.
  */
-export const getSupplementPlan = (birthDate?: string): SupplementPlan | null => {
-  const months = getBabyAgeInMonths(birthDate);
+export const getSupplementPlan = (birthDate?: string, now: Date = new Date()): SupplementPlan | null => {
+  const months = getBabyAgeInMonths(birthDate, now);
   if (months === null) return null;
   const plan = { vitaminD: months < 12, iron: months >= 4 && months < 18 };
   return plan.vitaminD || plan.iron ? plan : null;

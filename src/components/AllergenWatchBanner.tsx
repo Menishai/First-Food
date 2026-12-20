@@ -75,7 +75,7 @@ export const AllergenWatchBanner: React.FC<AllergenWatchBannerProps> = ({
                 <div className="min-w-0">
                   <h4 className="font-serif font-bold text-sm text-amber-950 leading-snug">
                     {isDue
-                      ? `עברו שעתיים מחשיפה ל${watch.foodName} — הכל בסדר?`
+                      ? `עברו ${watch.durationMinutes === 180 ? '3 שעות' : 'שעתיים'} מחשיפה ל${watch.foodName} — הכל בסדר?`
                       : `מעקב השגחה: ${watch.foodIcon} ${watch.foodName}`}
                   </h4>
                   <p className="text-xs font-semibold text-amber-900/85 mt-0.5 leading-relaxed">

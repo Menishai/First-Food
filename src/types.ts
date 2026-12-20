@@ -63,6 +63,36 @@ export interface ReactionDetails {
   onsetMinutes?: number;
 }
 
+/** Device-local notification & reminder settings (never synced to Firestore). */
+export interface NotificationPreferences {
+  /** Generic lock-screen copy (hides baby's name and allergen/food names). */
+  privateLockScreen?: boolean;
+  /** Unified iron + vitamin D reminder by default, with optional split into two times. */
+  supplements?: {
+    enabled: boolean;
+    /** Unified time (HH:MM), or Iron time when `split` is true. */
+    time: string;
+    split?: boolean;
+    /** Separate Vitamin D time (HH:MM) when `split` is true. */
+    vitaminDTime?: string;
+    /** Skip today's reminder once already marked in supplementLog (default true). */
+    skipIfLoggedToday?: boolean;
+  };
+  /** Daily feeding / taste-log reminder (replaces legacy reminderEnabled/Time/Type). */
+  dailyFeeding?: {
+    enabled: boolean;
+    time: string;
+    type: 'both' | 'tastes' | 'log';
+    /** Skip today's 'log' reminder once any taste is logged today (default true). */
+    skipIfLoggedToday?: boolean;
+  };
+  /** Allergen observation watch settings (enabled by default; 120 or 180 minutes). */
+  allergenWatch?: {
+    enabled: boolean;
+    durationMinutes: 120 | 180;
+  };
+}
+
 export interface Profile {
   id: string;
   name: string;
@@ -96,6 +126,8 @@ export interface Profile {
   reminderEnabled?: boolean;
   reminderTime?: string;
   reminderType?: string;
+  /** Device-local modular notification preferences (preserved across cloud syncs). */
+  notificationPrefs?: NotificationPreferences;
 }
 
 export interface FoodItem {

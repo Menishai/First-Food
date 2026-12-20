@@ -4,9 +4,10 @@ import { FoodProvider, useFoodContext } from './context';
 import { CloudProvider } from './cloud/CloudProvider';
 import { PremiumProvider } from './premium/PremiumProvider';
 import { isNativeApp } from './native/platform';
+import { reconcileNativeNotifications } from './native/notifications';
 import { AllergyRisk, Category } from './types';
 import { QuickLogSheet } from './components/QuickLogSheet';
-import type { AllergenWatchEntry } from './utils/allergenWatch';
+import { loadAllergenWatches, type AllergenWatchEntry } from './utils/allergenWatch';
 import { OnboardingModal } from './components/OnboardingModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { hasAcceptedDisclaimer } from './data/legal';
@@ -27,7 +28,7 @@ import { FoodsView, FoodSortOrder, FoodStatusFilter } from './components/FoodsVi
 import { useModalA11y } from './hooks/useModalA11y';
 import { isSameDay } from 'date-fns';
 import { formatLocalDateHe, getBabyAge, getLocalDateString, parseLocalDate } from './utils/babyUtils';
-import { checkAndTriggerDailyReminder } from './utils/reminderUtils';
+import { checkAndTriggerWebReminders } from './utils/reminderUtils';
 import {
   Search,
   X,
@@ -63,6 +64,9 @@ const GuidelinesModal = lazy(() =>
 );
 const CreateFoodModal = lazy(() =>
   import('./components/CreateFoodModal').then(m => ({ default: m.CreateFoodModal }))
+);
+const NotificationsModal = lazy(() =>
+  import('./components/NotificationsModal').then(m => ({ default: m.NotificationsModal }))
 );
 const SettingsView = lazy(() =>
   import('./components/SettingsView').then(m => ({ default: m.SettingsView }))
@@ -110,6 +114,7 @@ const getParentGreeting = (hour = new Date().getHours()): string => {
 
 const Dashboard = () => {
   const {
+    profiles,
     foods,
     activeProfile,
     updateActiveProfile,
@@ -156,6 +161,7 @@ const Dashboard = () => {
   const [isCreateFoodModalOpen, setIsCreateFoodModalOpen] = useState(initialNav.overlay === 'new-food');
   const [isQuickLogOpen, setIsQuickLogOpen] = useState(initialNav.overlay === 'quick-log');
   const [isMealLogOpen, setIsMealLogOpen] = useState(initialNav.overlay === 'meal-log');
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(initialNav.overlay === 'notifications');
   const [sortOrder, setSortOrder] = useState<FoodSortOrder>('recommended');
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
   const [diarySortOrder, setDiarySortOrder] = useState<'desc' | 'asc'>('desc');
@@ -189,15 +195,17 @@ const Dashboard = () => {
       ? 'new-food'
       : isMealLogOpen
         ? 'meal-log'
-        : progressListType === 'הושלם'
-          ? 'list-done'
-          : progressListType === 'בתהליך'
-            ? 'list-active'
-            : progressListType === 'רגישות/תגובה'
-              ? 'list-sensitive'
-              : isQuickLogOpen
-                ? 'quick-log'
-                : null;
+        : isNotificationsOpen
+          ? 'notifications'
+          : progressListType === 'הושלם'
+            ? 'list-done'
+            : progressListType === 'בתהליך'
+              ? 'list-active'
+              : progressListType === 'רגישות/תגובה'
+                ? 'list-sensitive'
+                : isQuickLogOpen
+                  ? 'quick-log'
+                  : null;
   const navHash = navToHash({ tab: activeTab, foodId: selectedFoodId, overlay: navOverlay });
   const historyStackRef = useRef<string[]>([]);
 
@@ -209,6 +217,7 @@ const Dashboard = () => {
     setIsCreateFoodModalOpen(state.overlay === 'new-food');
     setIsQuickLogOpen(state.overlay === 'quick-log');
     setIsMealLogOpen(state.overlay === 'meal-log');
+    setIsNotificationsOpen(state.overlay === 'notifications');
     setProgressListType(
       state.overlay === 'list-done'
         ? 'הושלם'
@@ -265,6 +274,7 @@ const Dashboard = () => {
     isCreateFoodModalOpen ||
     isQuickLogOpen ||
     isMealLogOpen ||
+    isNotificationsOpen ||
     !!progressListType ||
     showOnboarding ||
     showDisclaimer;
@@ -346,29 +356,42 @@ const Dashboard = () => {
     };
   }, [isAnyModalOpen]);
 
-  // Active PWA runtime reminder checker (fires local notification when reminder time arrives)
+  // Active PWA runtime reminder checker (fires browser notifications for supplements + daily feeding while open)
   useEffect(() => {
-    // In the phone apps the reminder is a scheduled system notification instead.
-    if (isNativeApp() || !activeProfile?.reminderEnabled || !activeProfile?.reminderTime) return;
+    if (isNativeApp() || profiles.length === 0) return;
     const runCheck = () => {
-      checkAndTriggerDailyReminder(
-        activeProfile.id,
-        activeProfile.name,
-        activeProfile.reminderEnabled,
-        activeProfile.reminderTime,
-        activeProfile.reminderType
-      );
+      for (const p of profiles) {
+        checkAndTriggerWebReminders(p);
+      }
     };
     runCheck();
     const interval = setInterval(runCheck, 60_000);
     return () => clearInterval(interval);
-  }, [
-    activeProfile?.id,
-    activeProfile?.name,
-    activeProfile?.reminderEnabled,
-    activeProfile?.reminderTime,
-    activeProfile?.reminderType,
-  ]);
+  }, [profiles]);
+
+  // Native iOS/Android rolling notification reconciler: refreshes the up-to-14-day schedule
+  // on startup, on every state/cloud-sync change (supplementLog, birthDate, prefs), and on app resume.
+  const profilesRef = useRef(profiles);
+  profilesRef.current = profiles;
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const timer = setTimeout(() => {
+      const activeWatchIds = new Set(loadAllergenWatches().map(w => w.notificationId));
+      void reconcileNativeNotifications(profiles, activeWatchIds);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [profiles]);
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    const onResume = () => {
+      const activeWatchIds = new Set(loadAllergenWatches().map(w => w.notificationId));
+      void reconcileNativeNotifications(profilesRef.current, activeWatchIds);
+    };
+    window.addEventListener('teimali:app-resume', onResume);
+    return () => window.removeEventListener('teimali:app-resume', onResume);
+  }, []);
 
   const selectedFood = selectedFoodId ? foods.find(f => f.id === selectedFoodId) || null : null;
 
@@ -574,6 +597,7 @@ const Dashboard = () => {
               setDiarySubTab('planner');
               setActiveTab('calendar');
             }}
+            onOpenNotifications={() => setIsNotificationsOpen(true)}
             onReportWatchReaction={handleReportWatchReaction}
           />
         )}
@@ -991,7 +1015,10 @@ const Dashboard = () => {
               </div>
             }
           >
-            <SettingsView setIsGuidelinesOpen={setIsGuidelinesOpen} />
+            <SettingsView
+              setIsGuidelinesOpen={setIsGuidelinesOpen}
+              onOpenNotifications={() => setIsNotificationsOpen(true)}
+            />
           </Suspense>
         )}
       </main>
@@ -1109,6 +1136,10 @@ const Dashboard = () => {
               }}
             />
           )}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {isNotificationsOpen && <NotificationsModal onClose={() => setIsNotificationsOpen(false)} />}
         </AnimatePresence>
       </Suspense>
 

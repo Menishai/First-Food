@@ -8,6 +8,7 @@ import {
   FeedingStyle,
   FoodItem,
   MilestoneEntry,
+  NotificationPreferences,
   Preparation,
   Profile,
   Reaction,
@@ -504,6 +505,55 @@ const sanitizeMilestoneMap = <T extends string>(
   return Object.keys(out).length ? out : undefined;
 };
 
+const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const sanitizeHHMM = (raw: unknown, fallback: string): string =>
+  typeof raw === 'string' && HHMM_REGEX.test(raw) ? raw : fallback;
+
+export const sanitizeNotificationPrefs = (raw: unknown): NotificationPreferences | undefined => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const out: NotificationPreferences = {};
+
+  if (typeof obj.privateLockScreen === 'boolean') {
+    out.privateLockScreen = obj.privateLockScreen;
+  }
+
+  if (obj.supplements && typeof obj.supplements === 'object' && !Array.isArray(obj.supplements)) {
+    const s = obj.supplements as Record<string, unknown>;
+    out.supplements = {
+      enabled: Boolean(s.enabled),
+      time: sanitizeHHMM(s.time, '19:00'),
+      ...(typeof s.split === 'boolean' ? { split: s.split } : {}),
+      ...(typeof s.vitaminDTime === 'string' && HHMM_REGEX.test(s.vitaminDTime)
+        ? { vitaminDTime: s.vitaminDTime }
+        : {}),
+      ...(typeof s.skipIfLoggedToday === 'boolean' ? { skipIfLoggedToday: s.skipIfLoggedToday } : {}),
+    };
+  }
+
+  if (obj.dailyFeeding && typeof obj.dailyFeeding === 'object' && !Array.isArray(obj.dailyFeeding)) {
+    const d = obj.dailyFeeding as Record<string, unknown>;
+    const type = d.type === 'both' || d.type === 'tastes' || d.type === 'log' ? d.type : 'both';
+    out.dailyFeeding = {
+      enabled: Boolean(d.enabled),
+      time: sanitizeHHMM(d.time, '10:00'),
+      type,
+      ...(typeof d.skipIfLoggedToday === 'boolean' ? { skipIfLoggedToday: d.skipIfLoggedToday } : {}),
+    };
+  }
+
+  if (obj.allergenWatch && typeof obj.allergenWatch === 'object' && !Array.isArray(obj.allergenWatch)) {
+    const w = obj.allergenWatch as Record<string, unknown>;
+    out.allergenWatch = {
+      enabled: typeof w.enabled === 'boolean' ? w.enabled : true,
+      durationMinutes: w.durationMinutes === 180 ? 180 : 120,
+    };
+  }
+
+  return Object.keys(out).length > 0 ? out : undefined;
+};
+
 export const sanitizeImportedProfile = (
   raw: unknown,
   initialFoods: FoodItem[]
@@ -543,6 +593,7 @@ export const sanitizeImportedProfile = (
     obj.reminderType === 'both' || obj.reminderType === 'tastes' || obj.reminderType === 'log'
       ? obj.reminderType
       : undefined;
+  const notificationPrefs = sanitizeNotificationPrefs(obj.notificationPrefs);
 
   return {
     ...(typeof obj.id === 'string' && obj.id.trim() ? { id: obj.id.trim().slice(0, 80) } : {}),
@@ -564,6 +615,7 @@ export const sanitizeImportedProfile = (
     ...(reminderEnabled !== undefined ? { reminderEnabled } : {}),
     ...(reminderTime ? { reminderTime } : {}),
     ...(reminderType ? { reminderType } : {}),
+    ...(notificationPrefs ? { notificationPrefs } : {}),
     foods: sanitizeFoodsList(obj.foods, initialFoods),
   };
 };

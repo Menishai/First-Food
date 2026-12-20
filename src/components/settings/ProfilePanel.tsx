@@ -1,32 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   UserPlus,
   Bell,
   Users,
   Trash2,
-  CalendarPlus,
   ChevronDown,
+  ChevronLeft,
 } from 'lucide-react';
 import { useFoodContext } from '../../context';
 import { usePremium } from '../../premium/PremiumProvider';
 import { FREE_PROFILE_LIMIT } from '../../premium/config';
 import { getLocalDateString } from '../../utils/babyUtils';
 import { babyNoun } from '../../utils/gender';
-import { isNativeApp } from '../../native/platform';
-import {
-  cancelNativeDailyReminder,
-  nativeNotificationPermission,
-  requestNativeNotificationPermission,
-  scheduleNativeDailyReminder,
-} from '../../native/notifications';
-import {
-  downloadDailyReminderICS,
-  fireWebNotification,
-  getNotificationPermissionStatus,
-  getReminderCopy,
-  supportsWebNotifications,
-} from '../../utils/reminderUtils';
+import { summarizeActiveNotifications } from '../../utils/notificationScheduler';
 import {
   encodeUtf8Base64,
   mergeProfileFoods,
@@ -40,9 +27,10 @@ import { useToast } from '../ToastProvider';
 
 interface ProfilePanelProps {
   cloudConfigured: boolean;
+  onOpenNotifications?: () => void;
 }
 
-export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured }) => {
+export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured, onOpenNotifications }) => {
   const {
     profiles,
     activeProfile,
@@ -63,20 +51,9 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured }) =
   const [syncCodeToPaste, setSyncCodeToPaste] = useState('');
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
 
-  const [reminderEnabled, setReminderEnabled] = useState(activeProfile?.reminderEnabled ?? false);
-  const [reminderTime, setReminderTime] = useState(activeProfile?.reminderTime ?? '10:00');
-  const [reminderType, setReminderType] = useState(activeProfile?.reminderType ?? 'both');
-  const [notificationPerm, setNotificationPerm] = useState(getNotificationPermissionStatus());
-
-  useEffect(() => {
-    setReminderEnabled(activeProfile?.reminderEnabled ?? false);
-    setReminderTime(activeProfile?.reminderTime ?? '10:00');
-    setReminderType(activeProfile?.reminderType ?? 'both');
-    setNotificationPerm(getNotificationPermissionStatus());
-  }, [activeProfileId, activeProfile]);
-
   const todayLocal = getLocalDateString();
   const babyLabel = babyNoun(activeProfile?.sex);
+  const notificationsSummary = summarizeActiveNotifications(activeProfile);
 
   // Compact text sync code: preserves ALL custom food metadata + introducedPrior, omits heavy base64 images
   const generateSyncCode = (): string => {
@@ -204,68 +181,6 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured }) =
     showToast(message, { type: 'success' });
   };
 
-  const handleSaveReminders = async () => {
-    updateActiveProfile({
-      reminderEnabled,
-      reminderTime,
-      reminderType,
-    });
-
-    if (!reminderEnabled) {
-      if (isNativeApp()) await cancelNativeDailyReminder();
-      showToast('התזכורות היומיות כובו.', { type: 'info' });
-      return;
-    }
-
-    if (isNativeApp()) {
-      const granted =
-        (await nativeNotificationPermission()) === 'granted' || (await requestNativeNotificationPermission());
-      if (!granted) {
-        setNotificationPerm('denied');
-        showToast('ההתראות כבויות לטעימלי. אפשרו אותן בהגדרות הטלפון ונסו שוב.', { type: 'warning' });
-        return;
-      }
-      const copy = getReminderCopy(activeProfile?.name || babyLabel, reminderType);
-      await scheduleNativeDailyReminder(reminderTime, copy.title, copy.body);
-      setNotificationPerm('granted');
-      showToast(`תזכורת יומית נקבעה לשעה ${reminderTime}.`, { type: 'success' });
-      return;
-    }
-
-    if (!supportsWebNotifications()) {
-      setNotificationPerm('unsupported');
-      showToast(
-        'הדפדפן אינו תומך בהתראות Web. מומלץ להוסיף תזכורת ליומן הטלפון (.ics) למטה!',
-        { type: 'warning' }
-      );
-      return;
-    }
-
-    let permission = Notification.permission;
-    if (permission === 'default') {
-      permission = await Notification.requestPermission();
-    }
-    setNotificationPerm(permission);
-
-    if (permission === 'granted') {
-      const copy = getReminderCopy(activeProfile?.name || babyLabel, reminderType);
-      fireWebNotification(`טעימלי — תזכורות הופעלו לשעה ${reminderTime}`, copy.body);
-      showToast(`התראות הדפדפן הופעלו לשעה ${reminderTime}! (לכיסוי מלא גם כשהדפדפן סגור — הוסיפו ליומן)`, {
-        type: 'success',
-      });
-    } else {
-      showToast(
-        'הרשאת ההתראות חסומה בדפדפן. אפשרו התראות בהגדרות הדפדפן או השתמשו בתזכורת ליומן הטלפון (.ics).',
-        { type: 'warning' }
-      );
-    }
-  };
-
-  const handleDownloadCalendarReminder = () => {
-    downloadDailyReminderICS(activeProfile?.name || babyLabel, reminderTime, reminderType);
-    showToast('קובץ תזכורת יומית (.ics) ירד! פתחו אותו כדי להוסיף ליומן הטלפון.', { type: 'success' });
-  };
-
   const handleAddProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (profiles.length >= FREE_PROFILE_LIMIT && !premium.requirePremium('babies')) return;
@@ -290,11 +205,6 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured }) =
       showToast(`הפרופיל של ${profileName} נמחק`, { type: 'info' });
     }
   };
-
-  const isReminderDirty =
-    reminderEnabled !== (activeProfile?.reminderEnabled ?? false) ||
-    reminderTime !== (activeProfile?.reminderTime ?? '10:00') ||
-    reminderType !== (activeProfile?.reminderType ?? 'both');
 
   return (
     <div className="flex flex-col gap-3.5 duration-300">
@@ -492,101 +402,30 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured }) =
         </div>
       </div>
 
-      {/* Daily Reminders Card */}
-      <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3 text-right">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Bell size={16} className="text-brand-sage" />
-            <div>
-              <h3 className="font-serif text-sm font-bold text-[#2D2D2D] leading-tight">תזכורות יומיות</h3>
-              <span className="text-xs font-semibold text-brand-olive/75">
-                {reminderEnabled ? `פעיל לשעה ${reminderTime}` : 'כבוי כרגע'}
-              </span>
-            </div>
+      {/* Compact Notifications & Reminders Entry Card (opens lazy-loaded NotificationsModal) */}
+      <button
+        type="button"
+        onClick={() => onOpenNotifications?.()}
+        className="w-full bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex items-center justify-between gap-3 text-right hover:bg-brand-cream/35 active:scale-[0.99] transition-all"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-brand-cream text-brand-sage border border-brand-sand/50 flex items-center justify-center shrink-0">
+            <Bell size={16} />
           </div>
-          <label className="relative inline-flex items-center cursor-pointer" aria-label="הפעלת תזכורות יומיות">
-            <input
-              type="checkbox"
-              checked={reminderEnabled}
-              onChange={(e) => setReminderEnabled(e.target.checked)}
-              className="sr-only peer"
-            />
-            <div className="w-10 h-6 bg-brand-sand peer-focus:ring-2 peer-focus:ring-brand-sage/30 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-sage" />
-          </label>
+          <div className="min-w-0">
+            <h3 className="font-serif text-sm font-bold text-[#2D2D2D] leading-tight">
+              התראות ותזכורות
+            </h3>
+            <p className="text-xs font-semibold text-brand-olive/75 mt-0.5 truncate">
+              {notificationsSummary}
+            </p>
+          </div>
         </div>
-
-        {reminderEnabled && (
-          <>
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="reminder-time-input" className="text-xs font-bold text-brand-olive/75">
-                  שעת התזכורת
-                </label>
-                <input
-                  id="reminder-time-input"
-                  type="time"
-                  value={reminderTime}
-                  onChange={(e) => setReminderTime(e.target.value)}
-                  className="p-2 bg-brand-cream/40 border border-brand-sand rounded-lg text-sm font-semibold text-brand-olive outline-none focus:ring-2 focus:ring-brand-sage/15"
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="reminder-type-select" className="text-xs font-bold text-brand-olive/75">
-                  סוג התזכורת
-                </label>
-                <select
-                  id="reminder-type-select"
-                  value={reminderType}
-                  onChange={(e) => setReminderType(e.target.value)}
-                  className="p-2 bg-brand-cream/40 border border-brand-sand rounded-lg text-sm font-semibold text-brand-olive outline-none focus:ring-2 focus:ring-brand-sage/15"
-                >
-                  <option value="both">הכול (חשיפה + תיעוד)</option>
-                  <option value="tastes">רעיונות לחשיפה</option>
-                  <option value="log">תיעוד ביומן</option>
-                </select>
-              </div>
-            </div>
-
-            {notificationPerm === 'denied' && (
-              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
-                {isNativeApp()
-                  ? 'ההתראות כבויות לטעימלי. אפשרו אותן בהגדרות הטלפון ← אפליקציות ← טעימלי.'
-                  : 'התראות דפדפן חסומות במכשיר. השתמשו בכפתור היומן למטה לתזכורת אמינה גם כשהאפליקציה סגורה.'}
-              </div>
-            )}
-
-            <div className={`grid ${isNativeApp() ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
-              <button
-                type="button"
-                onClick={handleSaveReminders}
-                className="bg-brand-sage text-white py-2.5 px-2 rounded-lg text-xs font-bold active:scale-98 transition-all shadow-soft"
-              >
-                שמירת תזכורת
-              </button>
-              {!isNativeApp() && (
-                <button
-                  type="button"
-                  onClick={handleDownloadCalendarReminder}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 bg-brand-cream/60 border border-brand-sand rounded-lg text-xs font-bold text-brand-sage hover:bg-brand-cream transition-all"
-                >
-                  <CalendarPlus size={14} />
-                  <span>ליומן הטלפון (.ics)</span>
-                </button>
-              )}
-            </div>
-          </>
-        )}
-
-        {!reminderEnabled && isReminderDirty && (
-          <button
-            type="button"
-            onClick={handleSaveReminders}
-            className="bg-brand-sage text-white py-2.5 rounded-lg text-xs font-bold active:scale-98 transition-all shadow-soft"
-          >
-            שמירת כיבוי תזכורות
-          </button>
-        )}
-      </div>
+        <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-cream border border-brand-sand text-xs font-bold text-brand-sage shrink-0">
+          <span>ניהול</span>
+          <ChevronLeft size={14} />
+        </span>
+      </button>
 
       {/* Partner Sync Collapsible Card — replaced by account-based sharing when cloud is configured */}
       {/* Note: "בן/בת הזוג" refers to the co-parent, intentionally preserved as gender-inclusive slash form */}

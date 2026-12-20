@@ -12,8 +12,10 @@ import { isNativeApp } from '../native/platform';
 import { cancelNativeAllergenWatch, scheduleNativeAllergenWatch } from '../native/notifications';
 
 export const ALLERGEN_WATCH_STORAGE_KEY = 'teimaliAllergenWatchesV1';
-export const ALLERGEN_WATCH_DURATION_MS = 2 * 60 * 60 * 1000; // 2 hours
+export const ALLERGEN_WATCH_DURATION_MS = 2 * 60 * 60 * 1000; // 2 hours default
 export const ALLERGEN_WATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000; // Auto-expire stale watches after 24h
+export const ALLERGEN_WATCH_ID_MIN = 100_000;
+export const ALLERGEN_WATCH_ID_MAX = 999_999;
 const WATCH_CHANGE_EVENT = 'teimali-allergen-watch-change';
 
 export interface AllergenWatchEntry {
@@ -26,18 +28,23 @@ export interface AllergenWatchEntry {
   startedAt: number;
   checkAt: number;
   notificationId: number;
+  /** Configured watch duration in minutes (120 or 180). */
+  durationMinutes?: number;
   /** On native apps: true if OS notification was scheduled, false if permission denied / unavailable. */
   nativeNotificationScheduled?: boolean;
 }
 
-/** Deterministic positive 32-bit notification id in [2000, 999999] (avoids DAILY_REMINDER_ID = 1001). */
+/**
+ * Deterministic positive 32-bit notification id strictly in [100_000, 999_999],
+ * completely disjoint from managed rolling reminders (10_000..89_999) and legacy 1001.
+ */
 export const makeAllergenWatchNotificationId = (seed: string): number => {
   let hash = 2166136261;
   for (let i = 0; i < seed.length; i++) {
     hash ^= seed.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  return 2000 + (Math.abs(hash) % 997_000);
+  return ALLERGEN_WATCH_ID_MIN + (Math.abs(hash) % (ALLERGEN_WATCH_ID_MAX - ALLERGEN_WATCH_ID_MIN));
 };
 
 /**
@@ -63,7 +70,8 @@ export const shouldStartAllergenWatch = (
 export const computeWatchWindow = (
   date: string,
   time: string | undefined,
-  now = Date.now()
+  now = Date.now(),
+  durationMs = ALLERGEN_WATCH_DURATION_MS
 ): { startedAt: number; checkAt: number } => {
   let startedAt = now;
   if (time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
@@ -79,7 +87,7 @@ export const computeWatchWindow = (
   }
   return {
     startedAt,
-    checkAt: startedAt + ALLERGEN_WATCH_DURATION_MS,
+    checkAt: startedAt + durationMs,
   };
 };
 
@@ -160,12 +168,18 @@ export interface StartWatchInput {
   date: string;
   time?: string;
   reaction: Reaction;
+  /** Respects user preference (`notificationPrefs.allergenWatch.enabled`); defaults to true. */
+  enabled?: boolean;
+  /** Watch length in minutes (120 or 180); defaults to 120. */
+  durationMinutes?: 120 | 180;
+  /** Hide baby name and allergen name on the lock screen notification. */
+  privateLockScreen?: boolean;
   now?: number;
   today?: string;
 }
 
 /**
- * Starts a 2-hour observation watch if eligible (or clears any active watch for
+ * Starts an allergen observation watch if eligible (or clears any active watch for
  * this food if the logged reaction is allergic). Returns the created watch or null.
  */
 export const maybeStartAllergenWatch = (input: StartWatchInput): AllergenWatchEntry | null => {
@@ -177,11 +191,17 @@ export const maybeStartAllergenWatch = (input: StartWatchInput): AllergenWatchEn
     return null;
   }
 
+  if (input.enabled === false) {
+    return null;
+  }
+
   if (!shouldStartAllergenWatch(input.food, input.date, input.reaction, today)) {
     return null;
   }
 
-  const { startedAt, checkAt } = computeWatchWindow(input.date, input.time, now);
+  const durationMinutes = input.durationMinutes === 180 ? 180 : 120;
+  const durationMs = durationMinutes * 60 * 1000;
+  const { startedAt, checkAt } = computeWatchWindow(input.date, input.time, now, durationMs);
   const id = `watch-${input.attemptId}`;
   const notificationId = makeAllergenWatchNotificationId(`${input.profileId}:${input.food.id}:${input.attemptId}`);
 
@@ -201,12 +221,16 @@ export const maybeStartAllergenWatch = (input: StartWatchInput): AllergenWatchEn
     startedAt,
     checkAt,
     notificationId,
+    durationMinutes,
   };
 
   const next = [...existing.filter(w => !(w.profileId === input.profileId && w.foodId === input.food.id)), entry];
   saveAllergenWatches(next);
   if (isNativeApp()) {
-    void scheduleNativeAllergenWatch(notificationId, checkAt, input.food.name, input.babyName).then(scheduled => {
+    void scheduleNativeAllergenWatch(notificationId, checkAt, input.food.name, input.babyName, {
+      privateLockScreen: input.privateLockScreen,
+      durationMinutes,
+    }).then(scheduled => {
       const latest = loadAllergenWatches();
       if (!latest.some(w => w.id === entry.id)) {
         // Watch was undone/deleted/cleared while native scheduling was in flight -> cancel the OS notification!

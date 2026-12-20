@@ -16,6 +16,7 @@ export type NavOverlay =
   | 'list-sensitive'
   | 'quick-log'
   | 'meal-log'
+  | 'notifications'
   | null;
 
 export interface NavState {
@@ -33,6 +34,7 @@ const OVERLAYS: readonly Exclude<NavOverlay, null>[] = [
   'list-sensitive',
   'quick-log',
   'meal-log',
+  'notifications',
 ];
 
 export const HOME_HASH = '#/home';

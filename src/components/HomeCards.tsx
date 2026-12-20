@@ -1,7 +1,8 @@
 import React from 'react';
-import { CheckCircle2, Pill, RotateCcw, ShieldAlert, Sprout } from 'lucide-react';
+import { Bell, CheckCircle2, Pill, RotateCcw, ShieldAlert, Sprout } from 'lucide-react';
 import type { FoodItem, Profile, Reaction } from '../types';
 import { formatLocalDateHe, getLocalDateString } from '../utils/babyUtils';
+import { formatClockHHMM } from '../utils/allergenWatch';
 import { babyNoun, gendered, reactionLabel } from '../utils/gender';
 import { AllergenUpkeepItem, getSupplementPlan } from '../utils/insights';
 
@@ -81,12 +82,13 @@ export const AllergyRiskCard: React.FC<{
   </div>
 );
 
-/** Daily vitamin D / iron check-off, by chronological age. */
+/** Daily vitamin D / iron check-off, by chronological age. Shows exact timestamp when logged today to prevent two-parent double dosing. */
 export const SupplementsCard: React.FC<{
   profile: Profile;
   onToggle: (key: 'vitaminD' | 'iron') => void;
   onHide: () => void;
-}> = ({ profile, onToggle, onHide }) => {
+  onOpenNotifications?: () => void;
+}> = ({ profile, onToggle, onHide, onOpenNotifications }) => {
   const plan = getSupplementPlan(profile.birthDate);
   if (!plan) return null;
   const today = profile.supplementLog?.[getLocalDateString()] ?? {};
@@ -94,6 +96,8 @@ export const SupplementsCard: React.FC<{
     plan.vitaminD && { key: 'vitaminD' as const, label: 'ויטמין D', done: Boolean(today.vitaminD) },
     plan.iron && { key: 'iron' as const, label: 'ברזל', done: Boolean(today.iron) },
   ].filter(Boolean) as { key: 'vitaminD' | 'iron'; label: string; done: boolean }[];
+  const givenNames = items.filter(i => i.done).map(i => i.label);
+  const loggedAtClock = givenNames.length > 0 && today.at ? formatClockHHMM(today.at) : null;
 
   return (
     <div className={`${cardBase} border-brand-sand/50`}>
@@ -102,11 +106,36 @@ export const SupplementsCard: React.FC<{
           <Pill size={18} className="shrink-0" />
           <h4 className="font-serif font-bold text-base text-brand-olive">תוספים להיום</h4>
         </div>
-        <button type="button" onClick={onHide} className="text-xs font-bold text-brand-olive/70 underline">
-          הסתרה
-        </button>
+        <div className="flex items-center gap-2">
+          {onOpenNotifications && (
+            <button
+              type="button"
+              onClick={onOpenNotifications}
+              aria-label="הגדרת תזכורת יומית לתוספים"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-brand-cream border border-brand-sand text-xs font-bold text-brand-sage hover:bg-brand-sand/40 transition-colors"
+            >
+              <Bell size={12} />
+              <span>תזכורת</span>
+            </button>
+          )}
+          <button type="button" onClick={onHide} className="text-xs font-bold text-brand-olive/70 underline">
+            הסתרה
+          </button>
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+
+      {givenNames.length > 0 && (
+        <div className="text-xs font-bold text-brand-sage bg-brand-on-primary-container/75 border border-brand-sage/25 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
+          <CheckCircle2 size={14} className="shrink-0" />
+          <span>
+            {loggedAtClock
+              ? `סומן היום ב-${loggedAtClock}: ${givenNames.join(' ו-')}`
+              : `סומן היום: ${givenNames.join(' ו-')}`}
+          </span>
+        </div>
+      )}
+
+      <div className={`grid ${items.length === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
         {items.map(item => (
           <button
             key={item.key}

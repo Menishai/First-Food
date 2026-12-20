@@ -27,11 +27,10 @@ export const formatLocalDateHe = (dateStr: string): string => {
 };
 
 /** Returns exact baby age in decimal months, or null if birthDate is missing/invalid/future. */
-export const getBabyAgeInMonths = (birthDateStr?: string): number | null => {
+export const getBabyAgeInMonths = (birthDateStr?: string, now: Date = new Date()): number | null => {
   const birthDate = parseLocalDate(birthDateStr);
   if (!birthDate) return null;
 
-  const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diffMs = today.getTime() - birthDate.getTime();
   if (diffMs < 0) return null; // Reject future dates

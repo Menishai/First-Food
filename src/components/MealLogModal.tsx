@@ -10,6 +10,7 @@ import { gendered, reactionLabel } from '../utils/gender';
 import { getDefaultPreparationForFood } from '../utils/insights';
 import { matchesFoodSearch } from '../utils/foodSearch';
 import { maybeStartAllergenWatch } from '../utils/allergenWatch';
+import { resolveNotificationPrefs } from '../utils/notificationScheduler';
 import { getNewFoodsLoggedToday } from '../utils/recommendations';
 import {
   getMealPickBlockReason,
@@ -139,6 +140,7 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
     const combinedNote = cleanNote ? `${cleanNote} · ${mealSummary}` : mealSummary;
     const effectiveTime = time.trim() || undefined;
 
+    const watchPrefs = activeProfile ? resolveNotificationPrefs(activeProfile) : null;
     let startedWatchFood: string | null = null;
     for (const food of selectedFoods) {
       const createdId = addAttempt(food.id, {
@@ -150,7 +152,7 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
         notes: combinedNote,
       });
 
-      if (activeProfile) {
+      if (activeProfile && watchPrefs) {
         const watch = maybeStartAllergenWatch({
           profileId: activeProfile.id,
           babyName: activeProfile.name,
@@ -159,6 +161,9 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
           date,
           time: effectiveTime,
           reaction,
+          enabled: watchPrefs.allergenWatch.enabled,
+          durationMinutes: watchPrefs.allergenWatch.durationMinutes,
+          privateLockScreen: watchPrefs.privateLockScreen,
           today,
         });
         if (watch) startedWatchFood = food.name;

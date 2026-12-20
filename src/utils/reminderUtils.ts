@@ -1,31 +1,25 @@
+import type { Profile } from '../types';
+import { getLocalDateString } from './babyUtils';
+import {
+  getDailyFeedingNotificationCopy,
+  getSupplementNotificationCopy,
+  getSupplementReminderAgeStatus,
+  resolveNotificationPrefs,
+} from './notificationScheduler';
 import { sanitizeFilename } from './security';
 
-const LAST_NOTIFIED_KEY = 'teimaliLastReminderDate';
+const WEB_FIRED_STORAGE_KEY = 'teimaliWebNotifiedV2';
 
 export type ReminderType = 'both' | 'tastes' | 'log';
 
 export const getReminderCopy = (
   babyName: string,
-  reminderType: string = 'both'
+  reminderType: string = 'both',
+  privateLockScreen = false
 ): { title: string; body: string } => {
-  const name = babyName || 'הקטנטן/ה';
-  switch (reminderType) {
-    case 'tastes':
-      return {
-        title: `טעימלי — זמן טעימה ל${name}! 🥄`,
-        body: 'היכנסו לטעימלי כדי לבחור את הטעימה הבאה המומלצת להיום.',
-      };
-    case 'log':
-      return {
-        title: `טעימלי — לא לשכוח לתעד 📝`,
-        body: `טעמתם משהו חדש היום עם ${name}? תעדו את הטעימה והתגובה ביומן.`,
-      };
-    default:
-      return {
-        title: `טעימלי — תזכורת טעימות יומית 🍎`,
-        body: `זמן להציע ל${name} טעימה חדשה או לתעד את הטעימות של היום ביומן.`,
-      };
-  }
+  const safeType: ReminderType =
+    reminderType === 'tastes' || reminderType === 'log' ? reminderType : 'both';
+  return getDailyFeedingNotificationCopy(babyName, safeType, privateLockScreen);
 };
 
 export const supportsWebNotifications = (): boolean => {
@@ -37,7 +31,11 @@ export const getNotificationPermissionStatus = (): NotificationPermission | 'uns
   return Notification.permission;
 };
 
-export const fireWebNotification = (title: string, body: string): boolean => {
+export const fireWebNotification = (
+  title: string,
+  body: string,
+  tag = 'teimali-daily-reminder'
+): boolean => {
   if (!supportsWebNotifications() || Notification.permission !== 'granted') {
     return false;
   }
@@ -47,7 +45,7 @@ export const fireWebNotification = (title: string, body: string): boolean => {
     badge: '/pwa-192x192.png',
     dir: 'rtl',
     lang: 'he',
-    tag: 'teimali-daily-reminder',
+    tag,
   };
   const showDirect = (): boolean => {
     try {
@@ -74,58 +72,123 @@ export const fireWebNotification = (title: string, body: string): boolean => {
   return showDirect();
 };
 
-/** Checks if the daily reminder time has been reached today and hasn't fired yet while the app is open. */
-export const checkAndTriggerDailyReminder = (
-  profileId: string,
-  babyName: string,
-  reminderEnabled?: boolean,
-  reminderTime?: string,
-  reminderType?: string
-): boolean => {
-  if (!reminderEnabled || !reminderTime) return false;
-  if (!supportsWebNotifications() || Notification.permission !== 'granted') return false;
-
-  const [targetHour, targetMin] = reminderTime.split(':').map(Number);
-  if (Number.isNaN(targetHour) || Number.isNaN(targetMin)) return false;
-
-  const now = new Date();
-  const todayKey = `${profileId}:${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
+const loadFiredMap = (): Record<string, string> => {
   try {
-    if (localStorage.getItem(LAST_NOTIFIED_KEY) === todayKey) {
-      return false;
-    }
+    const raw = localStorage.getItem(WEB_FIRED_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, string>)
+      : {};
   } catch {
-    return false;
+    return {};
   }
+};
 
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const targetMinutes = targetHour * 60 + targetMin;
+const markFiredToday = (slotKey: string, today: string): void => {
+  try {
+    const map = loadFiredMap();
+    // Prune stale dates so the map never grows indefinitely.
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(map)) {
+      if (v === today) next[k] = v;
+    }
+    next[slotKey] = today;
+    localStorage.setItem(WEB_FIRED_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage failures
+  }
+};
 
-  // Trigger within the day once target time has arrived
-  if (nowMinutes >= targetMinutes) {
-    const copy = getReminderCopy(babyName, reminderType);
-    const fired = fireWebNotification(copy.title, copy.body);
-    if (fired) {
-      try {
-        localStorage.setItem(LAST_NOTIFIED_KEY, todayKey);
-      } catch {
-        // Ignore storage error
+const hasReachedTime = (hhmm: string, now: Date): boolean => {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isInteger(h) || !Number.isInteger(m)) return false;
+  return now.getHours() * 60 + now.getMinutes() >= h * 60 + m;
+};
+
+/**
+ * Checks all enabled web reminders (supplements + daily feeding) for the active profile
+ * while the PWA is open, honoring Smart Skip (skips already-logged items today) and
+ * per-profile/per-category daily deduplication.
+ */
+export const checkAndTriggerWebReminders = (profile: Profile, now = new Date()): number => {
+  if (!supportsWebNotifications() || Notification.permission !== 'granted') return 0;
+  const prefs = resolveNotificationPrefs(profile);
+  const today = getLocalDateString(now);
+  const firedMap = loadFiredMap();
+  let firedCount = 0;
+
+  const tryFire = (slotKey: string, time: string, title: string, body: string, tag: string) => {
+    if (firedMap[slotKey] === today) return;
+    if (!hasReachedTime(time, now)) return;
+    if (fireWebNotification(title, body, tag)) {
+      markFiredToday(slotKey, today);
+      firedMap[slotKey] = today;
+      firedCount++;
+    }
+  };
+
+  // 1. Supplements (Iron / Vitamin D)
+  if (prefs.supplements.enabled) {
+    const age = getSupplementReminderAgeStatus(profile, now);
+    const todaySupp = profile.supplementLog?.[today];
+
+    if (age.iron && age.vitaminD && prefs.supplements.split) {
+      if (!(prefs.supplements.skipIfLoggedToday && todaySupp?.iron)) {
+        const copy = getSupplementNotificationCopy(profile.name, 'iron', prefs.privateLockScreen);
+        tryFire(`${profile.id}:iron`, prefs.supplements.time, copy.title, copy.body, `teimali-iron-${profile.id}`);
+      }
+      if (!(prefs.supplements.skipIfLoggedToday && todaySupp?.vitaminD)) {
+        const copy = getSupplementNotificationCopy(profile.name, 'vitaminD', prefs.privateLockScreen);
+        tryFire(`${profile.id}:vitd`, prefs.supplements.vitaminDTime, copy.title, copy.body, `teimali-vitd-${profile.id}`);
+      }
+    } else if (age.iron || age.vitaminD) {
+      const ironDone = !age.iron || Boolean(todaySupp?.iron);
+      const vitDDone = !age.vitaminD || Boolean(todaySupp?.vitaminD);
+      const allDone = ironDone && vitDDone;
+
+      if (!(prefs.supplements.skipIfLoggedToday && allDone)) {
+        const target =
+          age.iron && age.vitaminD
+            ? prefs.supplements.skipIfLoggedToday && vitDDone
+              ? 'iron'
+              : prefs.supplements.skipIfLoggedToday && ironDone
+                ? 'vitaminD'
+                : 'both'
+            : age.iron
+              ? 'iron'
+              : 'vitaminD';
+        const copy = getSupplementNotificationCopy(profile.name, target, prefs.privateLockScreen);
+        tryFire(`${profile.id}:supp`, prefs.supplements.time, copy.title, copy.body, `teimali-supp-${profile.id}`);
       }
     }
-    return fired;
   }
 
-  return false;
+  // 2. Daily feeding / taste-log reminder
+  if (prefs.dailyFeeding.enabled) {
+    const loggedAnyToday = profile.foods.some(f => f.attempts.some(a => a.date === today));
+    const skip = prefs.dailyFeeding.skipIfLoggedToday && prefs.dailyFeeding.type === 'log' && loggedAnyToday;
+    if (!skip) {
+      const copy = getDailyFeedingNotificationCopy(
+        profile.name,
+        prefs.dailyFeeding.type,
+        prefs.privateLockScreen
+      );
+      tryFire(`${profile.id}:daily`, prefs.dailyFeeding.time, copy.title, copy.body, `teimali-daily-${profile.id}`);
+    }
+  }
+
+  return firedCount;
 };
 
 /** Generates and downloads a recurring daily .ics calendar reminder compatible with iOS, Android, and Google Calendar. */
-export const downloadDailyReminderICS = (
-  babyName: string,
-  reminderTime: string,
-  reminderType: string = 'both'
+export const downloadCustomDailyICS = (
+  title: string,
+  body: string,
+  time: string,
+  filePrefix: string
 ): void => {
-  const [hourStr = '10', minStr = '00'] = reminderTime.split(':');
+  const [hourStr = '10', minStr = '00'] = time.split(':');
   const hour = String(Number(hourStr) || 10).padStart(2, '0');
   const min = String(Number(minStr) || 0).padStart(2, '0');
 
@@ -139,7 +202,6 @@ export const downloadDailyReminderICS = (
   const dtEnd = `${endDate.getFullYear()}${String(endDate.getMonth() + 1).padStart(2, '0')}${String(endDate.getDate()).padStart(2, '0')}T${String(endDate.getHours()).padStart(2, '0')}${String(endDate.getMinutes()).padStart(2, '0')}00`;
 
   const dtStamp = now.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const copy = getReminderCopy(babyName, reminderType);
   const escapeIcs = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 
   const icsLines = [
@@ -153,12 +215,12 @@ export const downloadDailyReminderICS = (
     `DTSTART:${dtStart}`,
     `DTEND:${dtEnd}`,
     'RRULE:FREQ=DAILY',
-    `SUMMARY:${escapeIcs(copy.title)}`,
-    `DESCRIPTION:${escapeIcs(copy.body)}`,
+    `SUMMARY:${escapeIcs(title)}`,
+    `DESCRIPTION:${escapeIcs(body)}`,
     'BEGIN:VALARM',
     'TRIGGER:-PT0M',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${escapeIcs(copy.title)}`,
+    `DESCRIPTION:${escapeIcs(title)}`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
@@ -168,9 +230,19 @@ export const downloadDailyReminderICS = (
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `תזכורת_טעימלי_${sanitizeFilename(babyName || 'תינוק')}.ics`;
+  link.download = `${sanitizeFilename(filePrefix)}.ics`;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+export const downloadDailyReminderICS = (
+  babyName: string,
+  reminderTime: string,
+  reminderType: string = 'both',
+  privateLockScreen = false
+): void => {
+  const copy = getReminderCopy(babyName, reminderType, privateLockScreen);
+  downloadCustomDailyICS(copy.title, copy.body, reminderTime, `תזכורת_טעימלי_${babyName || 'תינוק'}`);
 };

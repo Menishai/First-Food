@@ -32,6 +32,7 @@ import {
   clearAllergenWatchesForFood,
   maybeStartAllergenWatch,
 } from '../utils/allergenWatch';
+import { resolveNotificationPrefs } from '../utils/notificationScheduler';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
@@ -113,7 +114,8 @@ export const FoodModal: React.FC<FoodModalProps> = ({
       photo: values.photo,
       ...(values.reactionDetails ? { reactionDetails: values.reactionDetails } : {}),
     });
-    const watch = activeProfile
+    const watchPrefs = activeProfile ? resolveNotificationPrefs(activeProfile) : null;
+    const watch = activeProfile && watchPrefs
       ? maybeStartAllergenWatch({
           profileId: activeProfile.id,
           babyName: activeProfile.name,
@@ -122,12 +124,16 @@ export const FoodModal: React.FC<FoodModalProps> = ({
           date: values.date,
           time: values.time,
           reaction: values.reaction,
+          enabled: watchPrefs.allergenWatch.enabled,
+          durationMinutes: watchPrefs.allergenWatch.durationMinutes,
+          privateLockScreen: watchPrefs.privateLockScreen,
         })
       : null;
     tapFeedback();
+    const hoursLabel = watch?.durationMinutes === 180 ? 'ל-3 שעות' : 'לשעתיים';
     showToast(
       watch
-        ? `טעימת ${food.name} נשמרה! הופעל טיימר מעקב אלרגן לשעתיים.`
+        ? `טעימת ${food.name} נשמרה! הופעל טיימר מעקב אלרגן ${hoursLabel}.`
         : `טעימת ${food.name} נשמרה ביומן!`,
       { type: 'success' }
     );

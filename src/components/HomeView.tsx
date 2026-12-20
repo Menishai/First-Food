@@ -15,6 +15,7 @@ import { AllergenWatchBanner } from './AllergenWatchBanner';
 import type { AllergenWatchEntry } from '../utils/allergenWatch';
 import { hasAllergyRisk } from './HealthBackgroundFields';
 import { getAllergenUpkeep, getDefaultPreparationForFood, getProgressStats, shouldShowSupplements } from '../utils/insights';
+import { getSupplementReminderAgeStatus, resolveNotificationPrefs } from '../utils/notificationScheduler';
 import {
   getFamiliarSuggestionsForToday,
   getNewFoodsLoggedToday,
@@ -44,6 +45,7 @@ interface HomeViewProps {
   setSelectedFoodId?: (id: string | null) => void;
   setIsGuidelinesOpen: (open: boolean) => void;
   onOpenPlanner?: () => void;
+  onOpenNotifications?: () => void;
   onReportWatchReaction?: (watch: AllergenWatchEntry) => void;
 }
 
@@ -70,6 +72,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   setSelectedFoodId,
   setIsGuidelinesOpen,
   onOpenPlanner,
+  onOpenNotifications,
   onReportWatchReaction,
 }) => {
   const { foods, activeProfile, updateActiveProfile } = useFoodContext();
@@ -85,6 +88,40 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const timelineModalRef = useRef<HTMLDivElement>(null);
 
   useModalA11y(timelineModalRef, () => setIsTimelineModalOpen(false), isTimelineModalOpen);
+
+  const [dismissedSuppAgeNotice, setDismissedSuppAgeNotice] = useState<string | null>(null);
+  const suppPrefs = resolveNotificationPrefs(activeProfile);
+  const suppAgeStatus = activeProfile ? getSupplementReminderAgeStatus(activeProfile) : null;
+  const suppAgeNoticeCode =
+    activeProfile &&
+    suppPrefs.supplements.enabled &&
+    (suppAgeStatus?.statusCode === 'completed-18m' || suppAgeStatus?.statusCode === 'iron-only-12m')
+      ? suppAgeStatus.statusCode
+      : null;
+  const suppAgeNoticeStorageKey =
+    activeProfile && suppAgeNoticeCode
+      ? `teimaliSuppAgeNoticeDismissed:${activeProfile.id}:${suppAgeNoticeCode}`
+      : null;
+  const showSuppAgeNotice = Boolean(
+    suppAgeNoticeStorageKey &&
+      dismissedSuppAgeNotice !== suppAgeNoticeStorageKey &&
+      (() => {
+        try {
+          return localStorage.getItem(suppAgeNoticeStorageKey) !== '1';
+        } catch {
+          return true;
+        }
+      })()
+  );
+  const dismissSuppAgeNotice = () => {
+    if (!suppAgeNoticeStorageKey) return;
+    try {
+      localStorage.setItem(suppAgeNoticeStorageKey, '1');
+    } catch {
+      // Ignore storage errors
+    }
+    setDismissedSuppAgeNotice(suppAgeNoticeStorageKey);
+  };
 
   useEffect(() => {
     setSkippedFoodIds(loadSkippedFoodIds(skipKey));
@@ -465,7 +502,41 @@ export const HomeView: React.FC<HomeViewProps> = ({
           profile={activeProfile}
           onToggle={toggleSupplement}
           onHide={() => updateActiveProfile({ supplementsHidden: true })}
+          onOpenNotifications={onOpenNotifications}
         />
+      )}
+
+      {showSuppAgeNotice && suppAgeStatus && (
+        <div
+          role="status"
+          className="bg-amber-50/85 border border-amber-200 rounded-xl p-3.5 shadow-soft flex items-start justify-between gap-2.5 text-right"
+        >
+          <div className="flex flex-col gap-1 min-w-0">
+            <p className="text-xs font-bold text-amber-950 leading-snug">
+              {suppAgeStatus.statusCode === 'completed-18m'
+                ? 'תזכורת התוספים הושהתה אוטומטית (גיל 18 חודשים)'
+                : 'תזכורת התוספים עודכנה לברזל בלבד (גיל שנה)'}
+            </p>
+            <p className="text-xs font-semibold text-amber-900/85 leading-snug">{suppAgeStatus.note}</p>
+            {onOpenNotifications && (
+              <button
+                type="button"
+                onClick={onOpenNotifications}
+                className="self-start text-xs font-bold text-brand-sage hover:underline mt-0.5"
+              >
+                פתיחת הגדרות התראות
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={dismissSuppAgeNotice}
+            aria-label="סגירת הודעה"
+            className="p-1.5 rounded-lg text-amber-900/70 hover:bg-amber-100 shrink-0"
+          >
+            <X size={15} />
+          </button>
+        </div>
       )}
 
       {/* 3. Compact Quick Actions Row (4 equal compact tiles) */}

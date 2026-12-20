@@ -15,11 +15,12 @@ import { useToast } from './ToastProvider';
 
 interface SettingsViewProps {
   setIsGuidelinesOpen: (open: boolean) => void;
+  onOpenNotifications?: () => void;
 }
 
 type ProfileSubTab = 'progress' | 'profile' | 'account' | 'data';
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen }) => {
+export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen, onOpenNotifications }) => {
   const { activeProfile, updateActiveProfile, foods } = useFoodContext();
   const { showToast } = useToast();
 
@@ -150,7 +151,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
       </div>
 
       {subTab === 'progress' && <ProgressPanel />}
-      {subTab === 'profile' && <ProfilePanel cloudConfigured={cloudConfigured} />}
+      {subTab === 'profile' && (
+        <ProfilePanel cloudConfigured={cloudConfigured} onOpenNotifications={onOpenNotifications} />
+      )}
       {subTab === 'account' && cloudConfigured && <AccountPanel />}
       {subTab === 'data' && <DataPanel cloudConfigured={cloudConfigured} />}
     </div>

@@ -6,6 +6,7 @@ import { getLocalDateString } from '../utils/babyUtils';
 import { reactionLabel } from '../utils/gender';
 import { getDefaultPreparationForFood, getQuickLogBlockReason } from '../utils/insights';
 import { clearAllergenWatchesForAttempt, maybeStartAllergenWatch } from '../utils/allergenWatch';
+import { resolveNotificationPrefs } from '../utils/notificationScheduler';
 import { tapFeedback } from '../native/shell';
 
 /**
@@ -40,7 +41,8 @@ export const useQuickLog = () => {
         preparation: getDefaultPreparationForFood(food),
         notes: '',
       });
-      const watch = activeProfile
+      const watchPrefs = activeProfile ? resolveNotificationPrefs(activeProfile) : null;
+      const watch = activeProfile && watchPrefs
         ? maybeStartAllergenWatch({
             profileId: activeProfile.id,
             babyName: activeProfile.name,
@@ -48,12 +50,16 @@ export const useQuickLog = () => {
             attemptId: createdId,
             date: today,
             reaction,
+            enabled: watchPrefs.allergenWatch.enabled,
+            durationMinutes: watchPrefs.allergenWatch.durationMinutes,
+            privateLockScreen: watchPrefs.privateLockScreen,
             today,
           })
         : null;
       tapFeedback();
       const baseMsg = `נרשמה טעימה של ${food.name} (${reactionLabel(reaction, activeProfile?.sex)})`;
-      showToast(watch ? `${baseMsg} · הופעל מעקב אלרגן לשעתיים` : baseMsg, {
+      const hoursLabel = watch?.durationMinutes === 180 ? 'ל-3 שעות' : 'לשעתיים';
+      showToast(watch ? `${baseMsg} · הופעל מעקב אלרגן ${hoursLabel}` : baseMsg, {
         type: 'success',
         actionLabel: 'ביטול',
         onAction: () => {
