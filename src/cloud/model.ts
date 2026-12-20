@@ -9,6 +9,7 @@
  * deletions. What stays on the device: photos, the avatar and reminder settings.
  */
 import type {
+  AllergenGroup,
   AllergyRisk,
   Attempt,
   EatingSkillId,
@@ -42,6 +43,7 @@ export interface CloudCustomFood {
   icon: string;
   category: string;
   isAllergen: boolean;
+  allergenGroup?: AllergenGroup;
   recommendedPhase?: number;
   servingSuggestion?: string;
   updatedAt?: number;
@@ -147,6 +149,7 @@ export const toCloudProfile = (profile: Profile): CloudProfile => {
           icon: food.icon,
           category: food.category,
           isAllergen: food.isAllergen,
+          allergenGroup: food.isAllergen ? food.allergenGroup : undefined,
           recommendedPhase: food.recommendedPhase,
           servingSuggestion: food.servingSuggestion,
           updatedAt: food.updatedAt,

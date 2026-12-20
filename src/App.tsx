@@ -9,6 +9,9 @@ import { FoodModal } from './components/FoodModal';
 import { GuidelinesModal } from './components/GuidelinesModal';
 import { CreateFoodModal } from './components/CreateFoodModal';
 import { QuickLogSheet } from './components/QuickLogSheet';
+import { MealLogModal } from './components/MealLogModal';
+import { WeeklyPlannerCard } from './components/WeeklyPlannerCard';
+import type { AllergenWatchEntry } from './utils/allergenWatch';
 import { OnboardingModal } from './components/OnboardingModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
 import { hasAcceptedDisclaimer } from './data/legal';
@@ -37,6 +40,7 @@ import {
   Home,
   Utensils,
   Calendar as CalendarIcon,
+  CalendarDays,
   Settings,
   ChevronLeft,
   Plus,
@@ -57,6 +61,7 @@ type ProgressListKind = 'הושלם' | 'בתהליך' | 'רגישות/תגובה
 interface FoodModalLaunchOptions {
   initialTab?: 'details' | 'form' | 'history';
   focusAttemptId?: string;
+  autoEditReaction?: boolean;
 }
 
 const CATEGORY_ICONS: Record<Category, string> = {
@@ -137,6 +142,7 @@ const Dashboard = () => {
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(initialNav.overlay === 'safety');
   const [isCreateFoodModalOpen, setIsCreateFoodModalOpen] = useState(initialNav.overlay === 'new-food');
   const [isQuickLogOpen, setIsQuickLogOpen] = useState(initialNav.overlay === 'quick-log');
+  const [isMealLogOpen, setIsMealLogOpen] = useState(initialNav.overlay === 'meal-log');
   const [sortOrder, setSortOrder] = useState<FoodSortOrder>('recommended');
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
   const [diarySortOrder, setDiarySortOrder] = useState<'desc' | 'asc'>('desc');
@@ -144,7 +150,7 @@ const Dashboard = () => {
   const [isDiarySearchOpen, setIsDiarySearchOpen] = useState(false);
   const [diarySearchQuery, setDiarySearchQuery] = useState('');
   const [diaryDateRange, setDiaryDateRange] = useState<'all' | '7days' | '30days' | 'month'>('all');
-  const [diarySubTab, setDiarySubTab] = useState<'log' | 'trends'>('log');
+  const [diarySubTab, setDiarySubTab] = useState<'log' | 'trends' | 'planner'>('log');
   const [progressListType, setProgressListType] = useState<ProgressListKind>(
     initialNav.overlay === 'list-done'
       ? 'הושלם'
@@ -168,15 +174,17 @@ const Dashboard = () => {
     ? 'safety'
     : isCreateFoodModalOpen
       ? 'new-food'
-      : progressListType === 'הושלם'
-        ? 'list-done'
-        : progressListType === 'בתהליך'
-          ? 'list-active'
-          : progressListType === 'רגישות/תגובה'
-            ? 'list-sensitive'
-            : isQuickLogOpen
-              ? 'quick-log'
-              : null;
+      : isMealLogOpen
+        ? 'meal-log'
+        : progressListType === 'הושלם'
+          ? 'list-done'
+          : progressListType === 'בתהליך'
+            ? 'list-active'
+            : progressListType === 'רגישות/תגובה'
+              ? 'list-sensitive'
+              : isQuickLogOpen
+                ? 'quick-log'
+                : null;
   const navHash = navToHash({ tab: activeTab, foodId: selectedFoodId, overlay: navOverlay });
   const historyStackRef = useRef<string[]>([]);
 
@@ -187,6 +195,7 @@ const Dashboard = () => {
     setIsGuidelinesOpen(state.overlay === 'safety');
     setIsCreateFoodModalOpen(state.overlay === 'new-food');
     setIsQuickLogOpen(state.overlay === 'quick-log');
+    setIsMealLogOpen(state.overlay === 'meal-log');
     setProgressListType(
       state.overlay === 'list-done'
         ? 'הושלם'
@@ -242,9 +251,27 @@ const Dashboard = () => {
     isGuidelinesOpen ||
     isCreateFoodModalOpen ||
     isQuickLogOpen ||
+    isMealLogOpen ||
     !!progressListType ||
     showOnboarding ||
     showDisclaimer;
+
+  const handleReportWatchReaction = useCallback(
+    (watch: AllergenWatchEntry) => {
+      const targetFood = foods.find(f => f.id === watch.foodId);
+      const hasAttempt = targetFood?.attempts.some(a => a.id === watch.attemptId);
+      if (hasAttempt) {
+        openFoodModal(watch.foodId, {
+          initialTab: 'history',
+          focusAttemptId: watch.attemptId,
+          autoEditReaction: true,
+        });
+      } else {
+        openFoodModal(watch.foodId, { initialTab: 'form' });
+      }
+    },
+    [foods, openFoodModal]
+  );
 
   const completeOnboarding = (
     name: string,
@@ -530,6 +557,11 @@ const Dashboard = () => {
             setProgressListCategory={setProgressListCategory}
             setSelectedFoodId={(id) => openFoodModal(id)}
             setIsGuidelinesOpen={setIsGuidelinesOpen}
+            onOpenPlanner={() => {
+              setDiarySubTab('planner');
+              setActiveTab('calendar');
+            }}
+            onReportWatchReaction={handleReportWatchReaction}
           />
         )}
 
@@ -557,37 +589,52 @@ const Dashboard = () => {
         {/* CALENDAR VIEW */}
         {activeTab === 'calendar' && (
           <div className="flex flex-col gap-3.5 duration-500">
-            {/* 2-Tab Segmented Switcher: Log vs Trends */}
-            <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-brand-sand/50 shadow-soft">
+            {/* 3-Tab Segmented Switcher: Log | Trends | Weekly Plan (zero horizontal swiping) */}
+            <div className="grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-brand-sand/50 shadow-soft">
               <button
                 type="button"
                 aria-pressed={diarySubTab === 'log'}
                 onClick={() => setDiarySubTab('log')}
-                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition-all ${
+                className={`flex items-center justify-center gap-1 py-2.5 px-1 rounded-lg text-xs font-bold transition-all ${
                   diarySubTab === 'log'
                     ? 'bg-brand-sage text-white shadow-soft'
                     : 'text-brand-olive/75 hover:text-brand-olive hover:bg-brand-cream/60'
                 }`}
               >
-                <CalendarIcon size={14} />
-                <span>לוח שנה ויומן</span>
+                <CalendarIcon size={14} className="shrink-0" />
+                <span className="truncate">יומן</span>
               </button>
               <button
                 type="button"
                 aria-pressed={diarySubTab === 'trends'}
                 onClick={() => setDiarySubTab('trends')}
-                className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-bold transition-all ${
+                className={`flex items-center justify-center gap-1 py-2.5 px-1 rounded-lg text-xs font-bold transition-all ${
                   diarySubTab === 'trends'
                     ? 'bg-brand-sage text-white shadow-soft'
                     : 'text-brand-olive/75 hover:text-brand-olive hover:bg-brand-cream/60'
                 }`}
               >
-                <TrendingUp size={14} />
-                <span>מגמות ומועדפים</span>
+                <TrendingUp size={14} className="shrink-0" />
+                <span className="truncate">מגמות</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={diarySubTab === 'planner'}
+                onClick={() => setDiarySubTab('planner')}
+                className={`flex items-center justify-center gap-1 py-2.5 px-1 rounded-lg text-xs font-bold transition-all ${
+                  diarySubTab === 'planner'
+                    ? 'bg-brand-sage text-white shadow-soft'
+                    : 'text-brand-olive/75 hover:text-brand-olive hover:bg-brand-cream/60'
+                }`}
+              >
+                <CalendarDays size={14} className="shrink-0" />
+                <span className="truncate">תכנית שבועית</span>
               </button>
             </div>
 
-            {diarySubTab === 'trends' ? (
+            {diarySubTab === 'planner' ? (
+              <WeeklyPlannerCard onSelectFood={(id) => openFoodModal(id)} />
+            ) : diarySubTab === 'trends' ? (
               <Suspense
                 fallback={
                   <div className="bg-white rounded-xl border border-brand-sand/50 p-8 text-center text-sm font-bold text-brand-olive/75 shadow-soft">
@@ -731,6 +778,14 @@ const Dashboard = () => {
                           : `מציג ${filteredAttempts.length} טעימות (${groupedDiaryDays.length} ימים)`}
                       </h2>
                       <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setIsMealLogOpen(true)}
+                          className="h-9 px-2.5 flex items-center gap-1 rounded-lg border border-brand-sand/70 bg-white text-brand-sage hover:bg-brand-cream text-xs font-bold transition-all shadow-soft"
+                        >
+                          <Utensils size={13} />
+                          <span>ארוחה</span>
+                        </button>
                         <button
                           type="button"
                           aria-pressed={isDiarySearchOpen || diarySearchQuery.length > 0}
@@ -981,6 +1036,7 @@ const Dashboard = () => {
             onClose={() => openFoodModal(null)}
             initialTab={foodModalOptions.initialTab}
             focusAttemptId={foodModalOptions.focusAttemptId}
+            autoEditReaction={foodModalOptions.autoEditReaction}
           />
         )}
       </AnimatePresence>
@@ -999,6 +1055,22 @@ const Dashboard = () => {
             onClose={() => setIsQuickLogOpen(false)}
             onOpenFood={(foodId) => {
               setIsQuickLogOpen(false);
+              openFoodModal(foodId);
+            }}
+            onOpenMealLog={() => {
+              setIsQuickLogOpen(false);
+              setIsMealLogOpen(true);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {isMealLogOpen && (
+          <MealLogModal
+            onClose={() => setIsMealLogOpen(false)}
+            onOpenFood={(foodId) => {
+              setIsMealLogOpen(false);
               openFoodModal(foodId);
             }}
           />

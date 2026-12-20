@@ -1,4 +1,5 @@
 import {
+  AllergenGroup,
   AllergyRisk,
   Amount,
   Attempt,
@@ -18,6 +19,10 @@ import {
 import { VALID_FEEDING_STYLES, VALID_SKILL_IDS, VALID_TEXTURE_IDS } from '../data/milestones';
 
 const VALID_CATEGORIES: readonly Category[] = ['ירקות', 'פירות', 'חלבונים', 'אלרגנים', 'דגנים', 'תיבול'];
+const VALID_ALLERGEN_GROUPS: readonly AllergenGroup[] = [
+  'peanut', 'egg', 'sesame', 'milk', 'fish', 'gluten', 'soy',
+  'almond', 'walnut', 'cashew', 'pistachio', 'hazelnut',
+];
 const VALID_AMOUNTS: readonly Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
 const VALID_REACTIONS: readonly Reaction[] = ['אהב/ה', 'ניטרלי', 'סירב/ה', 'תגובה אלרגית'];
 const VALID_PREPARATIONS: readonly Preparation[] = ['מאודה', 'מבושל', 'טחון', 'מעוך', 'חי', 'אחר'];
@@ -439,6 +444,10 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
     const category = VALID_CATEGORIES.includes(obj.category as Category) ? (obj.category as Category) : 'ירקות';
     const icon = typeof obj.icon === 'string' && obj.icon.trim() ? obj.icon.trim().slice(0, 8) : '🍽️';
     const isAllergen = typeof obj.isAllergen === 'boolean' ? obj.isAllergen : category === 'אלרגנים';
+    const allergenGroup =
+      isAllergen && VALID_ALLERGEN_GROUPS.includes(obj.allergenGroup as AllergenGroup)
+        ? (obj.allergenGroup as AllergenGroup)
+        : undefined;
     const recommendedPhase =
       obj.recommendedPhase === 1 || obj.recommendedPhase === 2 || obj.recommendedPhase === 3
         ? obj.recommendedPhase
@@ -462,6 +471,7 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
       icon,
       category,
       isAllergen,
+      ...(allergenGroup ? { allergenGroup } : {}),
       recommendedPhase,
       ...(servingSuggestion ? { servingSuggestion } : {}),
       ...(image ? { image } : {}),

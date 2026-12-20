@@ -5,6 +5,7 @@ import type { FoodItem, Reaction } from '../types';
 import { getLocalDateString } from '../utils/babyUtils';
 import { reactionLabel } from '../utils/gender';
 import { getDefaultPreparationForFood, getQuickLogBlockReason } from '../utils/insights';
+import { clearAllergenWatchesForAttempt, maybeStartAllergenWatch } from '../utils/allergenWatch';
 import { tapFeedback } from '../native/shell';
 
 /**
@@ -31,24 +32,38 @@ export const useQuickLog = () => {
         showToast(`${food.name} הוא אלרגן — פתחנו את הפרטים והאזהרות לפני החשיפה הראשונה.`, { type: 'warning' });
         return false;
       }
+      const today = getLocalDateString();
       const createdId = addAttempt(food.id, {
-        date: getLocalDateString(),
+        date: today,
         amount: 'טעימה',
         reaction,
         preparation: getDefaultPreparationForFood(food),
         notes: '',
       });
+      const watch = activeProfile
+        ? maybeStartAllergenWatch({
+            profileId: activeProfile.id,
+            babyName: activeProfile.name,
+            food,
+            attemptId: createdId,
+            date: today,
+            reaction,
+            today,
+          })
+        : null;
       tapFeedback();
-      showToast(`נרשמה טעימה של ${food.name} (${reactionLabel(reaction, activeProfile?.sex)})`, {
+      const baseMsg = `נרשמה טעימה של ${food.name} (${reactionLabel(reaction, activeProfile?.sex)})`;
+      showToast(watch ? `${baseMsg} · הופעל מעקב אלרגן לשעתיים` : baseMsg, {
         type: 'success',
         actionLabel: 'ביטול',
         onAction: () => {
           deleteAttempt(food.id, createdId);
+          clearAllergenWatchesForAttempt(createdId);
           showToast(`הטעימה של ${food.name} בוטלה`, { type: 'info' });
         },
       });
       return true;
     },
-    [activeProfile?.sex, addAttempt, deleteAttempt, showToast]
+    [activeProfile, addAttempt, deleteAttempt, showToast]
   );
 };

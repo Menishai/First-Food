@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertTriangle, ChevronLeft, Search, X, Zap } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Search, Utensils, X, Zap } from 'lucide-react';
 import type { FoodItem, Reaction } from '../types';
 import { useFoodContext } from '../context';
 import { useQuickLog } from '../hooks/useQuickLog';
@@ -15,6 +15,8 @@ interface QuickLogSheetProps {
   onClose: () => void;
   /** Opens the full food sheet (allergen warnings, reaction details, photo). */
   onOpenFood: (foodId: string) => void;
+  /** Opens the multi-food combined meal logger (2–5 foods). */
+  onOpenMealLog?: () => void;
 }
 
 const QUICK_REACTIONS: { reaction: Reaction; emoji: string }[] = [
@@ -26,7 +28,7 @@ const QUICK_REACTIONS: { reaction: Reaction; emoji: string }[] = [
 const RESULT_LIMIT = 30;
 const STARTER_RECOMMENDATIONS_LIMIT = 6;
 
-export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFood }) => {
+export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFood, onOpenMealLog }) => {
   const { foods, activeProfile } = useFoodContext();
   const quickLog = useQuickLog();
   const [query, setQuery] = useState('');
@@ -123,6 +125,20 @@ export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFoo
               className="w-full p-3 pr-9 bg-brand-cream/30 border border-brand-sand/60 rounded-lg text-sm text-brand-olive font-semibold placeholder:text-brand-olive/60 focus:border-brand-sage focus:outline-none"
             />
           </label>
+
+          {onOpenMealLog && (
+            <button
+              type="button"
+              onClick={onOpenMealLog}
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-brand-cream/65 border border-brand-sand text-brand-sage font-bold text-xs flex items-center justify-between gap-2 hover:bg-brand-cream transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <Utensils size={15} />
+                <span>תיעוד ארוחה מכמה מזונות (2–5 יחד)</span>
+              </span>
+              <ChevronLeft size={15} />
+            </button>
+          )}
 
           <h3 className="text-xs font-bold text-brand-olive/75">{sectionHeading}</h3>
 

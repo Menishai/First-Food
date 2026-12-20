@@ -27,6 +27,11 @@ import { isNativeApp } from '../native/platform';
 import { tapFeedback } from '../native/shell';
 import { openSafeExternalUrl, sanitizeFilename, countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 import { doesDeleteRemoveLastReaction, doesEditRemoveLastReaction } from '../utils/insights';
+import {
+  clearAllergenWatchesForAttempt,
+  clearAllergenWatchesForFood,
+  maybeStartAllergenWatch,
+} from '../utils/allergenWatch';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
@@ -38,6 +43,7 @@ interface FoodModalProps {
   food: FoodItem;
   initialTab?: 'details' | 'form' | 'history';
   focusAttemptId?: string | null;
+  autoEditReaction?: boolean;
   onClose: () => void;
 }
 
@@ -45,6 +51,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({
   food: initialFood,
   initialTab,
   focusAttemptId,
+  autoEditReaction = false,
   onClose,
 }) => {
   const { foods, addAttempt, editAttempt, deleteAttempt, deleteCustomFood, activeProfile, acknowledgeAllergen } =
@@ -96,7 +103,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({
   const needsAllergenAck = Boolean(food.isAllergen && !food.allergenWarningAcknowledged && !hasPriorReaction);
 
   const handleCreateAttempt = (values: AttemptFormValues) => {
-    addAttempt(food.id, {
+    const createdId = addAttempt(food.id, {
       date: values.date,
       time: values.time,
       amount: values.amount,
@@ -106,8 +113,24 @@ export const FoodModal: React.FC<FoodModalProps> = ({
       photo: values.photo,
       ...(values.reactionDetails ? { reactionDetails: values.reactionDetails } : {}),
     });
+    const watch = activeProfile
+      ? maybeStartAllergenWatch({
+          profileId: activeProfile.id,
+          babyName: activeProfile.name,
+          food,
+          attemptId: createdId,
+          date: values.date,
+          time: values.time,
+          reaction: values.reaction,
+        })
+      : null;
     tapFeedback();
-    showToast(`טעימת ${food.name} נשמרה ביומן!`, { type: 'success' });
+    showToast(
+      watch
+        ? `טעימת ${food.name} נשמרה! הופעל טיימר מעקב אלרגן לשעתיים.`
+        : `טעימת ${food.name} נשמרה ביומן!`,
+      { type: 'success' }
+    );
     onClose();
   };
 
@@ -123,6 +146,9 @@ export const FoodModal: React.FC<FoodModalProps> = ({
       if (!accepted) return false;
     }
     editAttempt(food.id, attemptId, updated);
+    if (updated.reaction === 'תגובה אלרגית' && activeProfile) {
+      clearAllergenWatchesForFood(activeProfile.id, food.id);
+    }
     showToast('פרטי הטעימה עודכנו בהצלחה', { type: 'success' });
     return true;
   };
@@ -140,6 +166,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({
     });
     if (accepted) {
       deleteAttempt(food.id, attemptId);
+      clearAllergenWatchesForAttempt(attemptId);
       showToast('הטעימה נמחקה והסטטוס עודכן', { type: 'info' });
     }
   };
@@ -154,6 +181,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({
     });
     if (accepted) {
       deleteCustomFood(food.id);
+      if (activeProfile) clearAllergenWatchesForFood(activeProfile.id, food.id);
       showToast(`המאכל "${food.name}" נמחק`, { type: 'info' });
       onClose();
     }
@@ -520,6 +548,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({
                 <FoodHistoryView
                   food={food}
                   focusAttemptId={focusAttemptId}
+                  autoEditReaction={autoEditReaction}
                   onEditAttempt={handleEditAttempt}
                   onDeleteAttempt={handleDeleteAttempt}
                   onOpenLightbox={(src) => setSelectedLightboxImage(src)}

@@ -11,6 +11,8 @@ import {
   usesCorrectedAge,
 } from '../utils/babyUtils';
 import { AllergenUpkeepCard, AllergyRiskCard, ReadinessCard, SupplementsCard } from './HomeCards';
+import { AllergenWatchBanner } from './AllergenWatchBanner';
+import type { AllergenWatchEntry } from '../utils/allergenWatch';
 import { hasAllergyRisk } from './HealthBackgroundFields';
 import { getAllergenUpkeep, getDefaultPreparationForFood, getProgressStats, shouldShowSupplements } from '../utils/insights';
 import { getRankedDailyRecommendations } from '../utils/recommendations';
@@ -37,6 +39,8 @@ interface HomeViewProps {
   setProgressListCategory: (category: Category | null) => void;
   setSelectedFoodId?: (id: string | null) => void;
   setIsGuidelinesOpen: (open: boolean) => void;
+  onOpenPlanner?: () => void;
+  onReportWatchReaction?: (watch: AllergenWatchEntry) => void;
 }
 
 
@@ -61,6 +65,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   setProgressListCategory,
   setSelectedFoodId,
   setIsGuidelinesOpen,
+  onOpenPlanner,
+  onReportWatchReaction,
 }) => {
   const { foods, activeProfile, updateActiveProfile } = useFoodContext();
   const quickLog = useQuickLog();
@@ -147,6 +153,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="flex flex-col gap-3.5 duration-400">
+      {/* 0. Active 2-Hour Allergen Observation Watch Banner (highest priority when active) */}
+      {activeProfile && (
+        <AllergenWatchBanner
+          profileId={activeProfile.id}
+          onReportReaction={(watch) => {
+            if (onReportWatchReaction) onReportWatchReaction(watch);
+            else setSelectedFoodId?.(watch.foodId);
+          }}
+        />
+      )}
+
       {/* 1. Compact Unified Progress & Stage Summary Strip (clean & uncramped even at 360px) */}
       <div className="bg-white rounded-xl p-3.5 sm:p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -426,11 +443,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setIsTimelineModalOpen(true)}
+          onClick={() => (onOpenPlanner ? onOpenPlanner() : setIsTimelineModalOpen(true))}
           className="bg-white border border-brand-sand/60 py-3 px-1.5 rounded-xl flex flex-col items-center gap-1 shadow-soft hover:bg-brand-cream/50 transition-colors"
         >
-          <span className="text-lg leading-none">📈</span>
-          <span className="text-xs font-bold text-brand-olive">התפתחות</span>
+          <span className="text-lg leading-none">{onOpenPlanner ? '🗓️' : '📈'}</span>
+          <span className="text-xs font-bold text-brand-olive">{onOpenPlanner ? 'תכנית' : 'התפתחות'}</span>
         </button>
 
         <button

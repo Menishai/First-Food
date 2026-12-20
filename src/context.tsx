@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { FoodItem, Attempt, Profile, Category } from './types';
+import { AllergenGroup, FoodItem, Attempt, Profile, Category } from './types';
 import { initialFoods } from './data';
 import {
   calculateFoodStatusSafe,
@@ -34,6 +34,7 @@ const ACTIVE_PROFILE_KEY = 'babyFirstTastesActiveProfile';
 
 export interface CustomFoodOptions {
   isAllergen?: boolean;
+  allergenGroup?: AllergenGroup;
   recommendedPhase?: 1 | 2 | 3;
   servingSuggestion?: string;
   image?: string;
@@ -324,12 +325,14 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (name: string, category: Category, icon: string, options: CustomFoodOptions = {}) => {
       const trimmed = name.trim().slice(0, 80);
       if (!trimmed) return;
+      const isAllergen = options.isAllergen ?? category === 'אלרגנים';
       const newFood: FoodItem = {
         id: generateId('custom-'),
         name: trimmed,
         icon: icon.trim().slice(0, 8) || '🍽️',
         category,
-        isAllergen: options.isAllergen ?? category === 'אלרגנים',
+        isAllergen,
+        ...(isAllergen && options.allergenGroup ? { allergenGroup: options.allergenGroup } : {}),
         recommendedPhase: options.recommendedPhase ?? 1,
         ...(options.servingSuggestion?.trim()
           ? { servingSuggestion: options.servingSuggestion.trim().slice(0, 500) }

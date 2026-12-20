@@ -31,6 +31,7 @@ const renderNotes = (text: string) => {
 interface FoodHistoryViewProps {
   food: FoodItem;
   focusAttemptId?: string | null;
+  autoEditReaction?: boolean;
   onEditAttempt: (attemptId: string, updated: Partial<Attempt>) => Promise<boolean> | boolean | void;
   onDeleteAttempt: (attemptId: string) => void;
   onOpenLightbox: (src: string) => void;
@@ -39,18 +40,32 @@ interface FoodHistoryViewProps {
 export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
   food,
   focusAttemptId,
+  autoEditReaction = false,
   onEditAttempt,
   onDeleteAttempt,
   onOpenLightbox,
 }) => {
   const babySex = useFoodContext().activeProfile?.sex;
-  const [editingAttemptId, setEditingAttemptId] = useState<string | null>(null);
+  const [editingAttemptId, setEditingAttemptId] = useState<string | null>(() =>
+    autoEditReaction && focusAttemptId && food.attempts.some(a => a.id === focusAttemptId)
+      ? focusAttemptId
+      : null
+  );
+  const [reactionEditId, setReactionEditId] = useState<string | null>(() =>
+    autoEditReaction && focusAttemptId && food.attempts.some(a => a.id === focusAttemptId)
+      ? focusAttemptId
+      : null
+  );
 
   useEffect(() => {
     if (!focusAttemptId) return;
+    if (autoEditReaction && food.attempts.some(a => a.id === focusAttemptId)) {
+      setEditingAttemptId(focusAttemptId);
+      setReactionEditId(focusAttemptId);
+    }
     const el = document.getElementById(`attempt-card-${focusAttemptId}`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [focusAttemptId]);
+  }, [focusAttemptId, autoEditReaction, food.attempts]);
 
   const handleSaveEdit = async (attemptId: string, values: AttemptFormValues) => {
     const saved = await onEditAttempt(attemptId, {
@@ -65,6 +80,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
     });
     if (saved !== false) {
       setEditingAttemptId(null);
+      setReactionEditId(null);
     }
   };
 
@@ -242,7 +258,10 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                       </div>
                       <button
                         type="button"
-                        onClick={() => setEditingAttemptId(editingAttemptId === attempt.id ? null : attempt.id)}
+                        onClick={() => {
+                          setReactionEditId(null);
+                          setEditingAttemptId(editingAttemptId === attempt.id ? null : attempt.id);
+                        }}
                         title="עריכת טעימה"
                         aria-label="עריכת טעימה"
                         className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-brand-olive/75 hover:text-brand-sage hover:bg-brand-cream transition-colors"
@@ -263,13 +282,17 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
 
                   {editingAttemptId === attempt.id ? (
                     <AttemptForm
-                      key={attempt.id}
+                      key={`${attempt.id}-${reactionEditId === attempt.id ? 'react' : 'edit'}`}
                       mode="edit"
                       food={food}
                       babySex={babySex}
                       initialAttempt={attempt}
+                      initialReactionOverride={reactionEditId === attempt.id ? 'תגובה אלרגית' : undefined}
                       onSubmit={(values) => handleSaveEdit(attempt.id, values)}
-                      onCancel={() => setEditingAttemptId(null)}
+                      onCancel={() => {
+                        setEditingAttemptId(null);
+                        setReactionEditId(null);
+                      }}
                     />
                   ) : (
                     <>

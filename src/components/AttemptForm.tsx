@@ -39,6 +39,8 @@ interface AttemptFormProps {
   food: FoodItem;
   babySex?: BabySex;
   initialAttempt?: Attempt;
+  /** Optional pre-selected reaction (e.g. when reporting a delayed reaction from the 2h allergen watch). */
+  initialReactionOverride?: Reaction;
   needsAllergenAck?: boolean;
   onNeedsAllergenAck?: () => void;
   onSubmit: (values: AttemptFormValues) => void;
@@ -58,6 +60,7 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
   food,
   babySex,
   initialAttempt,
+  initialReactionOverride,
   needsAllergenAck = false,
   onNeedsAllergenAck,
   onSubmit,
@@ -78,7 +81,7 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
     mode === 'edit' && initialAttempt ? initialAttempt.amount : 'טעימה'
   );
   const [reaction, setReaction] = useState<Reaction | null>(() =>
-    mode === 'edit' && initialAttempt ? initialAttempt.reaction : null
+    initialReactionOverride ?? (mode === 'edit' && initialAttempt ? initialAttempt.reaction : null)
   );
   const [preparation, setPreparation] = useState<Preparation>(() =>
     mode === 'edit' && initialAttempt?.preparation

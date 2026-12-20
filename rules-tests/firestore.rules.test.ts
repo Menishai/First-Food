@@ -276,6 +276,17 @@ describe('profiles', () => {
         feedingStyle: 'blw',
         textureMilestones: { smooth_puree: { achieved: true, at: Date.now() } },
         eatingSkills: { open_cup: { achieved: true, at: Date.now() } },
+        customFoods: [
+          {
+            id: 'custom-halva-1',
+            name: 'ממרח חלבה ביתי',
+            icon: '🥣',
+            category: 'אלרגנים',
+            isAllergen: true,
+            allergenGroup: 'sesame',
+            recommendedPhase: 2,
+          },
+        ],
       })
     );
 

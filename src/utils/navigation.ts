@@ -8,7 +8,15 @@
  */
 
 export type NavTab = 'home' | 'foods' | 'calendar' | 'settings';
-export type NavOverlay = 'safety' | 'new-food' | 'list-done' | 'list-active' | 'list-sensitive' | 'quick-log' | null;
+export type NavOverlay =
+  | 'safety'
+  | 'new-food'
+  | 'list-done'
+  | 'list-active'
+  | 'list-sensitive'
+  | 'quick-log'
+  | 'meal-log'
+  | null;
 
 export interface NavState {
   tab: NavTab;
@@ -24,6 +32,7 @@ const OVERLAYS: readonly Exclude<NavOverlay, null>[] = [
   'list-active',
   'list-sensitive',
   'quick-log',
+  'meal-log',
 ];
 
 export const HOME_HASH = '#/home';

@@ -49,3 +49,55 @@ export const cancelNativeDailyReminder = async (): Promise<void> => {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
   await LocalNotifications.cancel({ notifications: [{ id: DAILY_REMINDER_ID }] }).catch(() => undefined);
 };
+
+/**
+ * Schedules a one-shot phone notification 2 hours after an early allergen exposure.
+ * Fires even if the native iOS/Android app is closed. On the web PWA this is a no-op
+ * and the in-app banner informs the parent transparently.
+ */
+export const scheduleNativeAllergenWatch = async (
+  notificationId: number,
+  atMs: number,
+  foodName: string,
+  babyName?: string
+): Promise<boolean> => {
+  if (!isNativeApp()) return false;
+  if (!Number.isFinite(atMs) || atMs <= Date.now() + 5_000) return false;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    const perm = await LocalNotifications.checkPermissions();
+    let granted = perm.display === 'granted';
+    if (!granted && perm.display === 'prompt') {
+      const requested = await LocalNotifications.requestPermissions();
+      granted = requested.display === 'granted';
+    }
+    if (!granted) return false;
+
+    await LocalNotifications.cancel({ notifications: [{ id: notificationId }] }).catch(() => undefined);
+    const subject = babyName?.trim() ? `אצל ${babyName.trim()}` : 'אצל התינוק/ת';
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: notificationId,
+          title: `בדיקת מעקב אלרגן: ${foodName}`,
+          body: `עברו שעתיים מהחשיפה ל${foodName} — הכל בסדר ${subject}? פתחו את טעימלי לאישור או תיעוד תגובה.`,
+          schedule: { at: new Date(atMs), allowWhileIdle: true },
+          isExactNotification: false,
+        },
+      ],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const cancelNativeAllergenWatch = async (notificationId: number): Promise<void> => {
+  if (!isNativeApp()) return;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await LocalNotifications.cancel({ notifications: [{ id: notificationId }] }).catch(() => undefined);
+  } catch {
+    // Ignore cancellation failures
+  }
+};

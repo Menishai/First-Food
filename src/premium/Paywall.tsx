@@ -39,6 +39,7 @@ export const Paywall: React.FC<{ reason: PaywallReason }> = ({ reason }) => {
 
   const features = [
     'דו"ח מפורט לרופא: גרפים, יומן מלא ומעקב תוספים',
+    'תכנית האכלה שבועית חכמה: מזונות חדשים, אלרגנים ומקורות ברזל',
     'מעקב אחרי יותר מתינוק אחד',
     'המדריך המלא לכל המזונות: רכיבים תזונתיים והכנה לפי גיל',
     // Cloud sync is offered where it works (the web app today; the phone apps in the next update).

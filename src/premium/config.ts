@@ -45,12 +45,13 @@ export const isPremiumGuideFood = (food: Pick<FoodItem, 'id' | 'isAllergen'>): b
   !food.isAllergen && PREMIUM_GUIDE_FOOD_IDS.has(food.id);
 
 /** Why the paywall opened; picks the headline. */
-export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'settings';
+export type PaywallReason = 'babies' | 'report' | 'guide' | 'cloud' | 'planner' | 'settings';
 
 export const PAYWALL_HEADLINES: Record<PaywallReason, string> = {
   babies: 'מעקב אחרי יותר מתינוק אחד',
   report: 'דו"ח מפורט עם גרפים לרופא',
   guide: 'המדריך המלא לכל המזונות',
   cloud: 'גיבוי בענן ושיתוף עם בן/בת הזוג',
+  planner: 'תכנית האכלה שבועית חכמה',
   settings: 'טעימלי Premium',
 };
