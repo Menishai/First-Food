@@ -4,6 +4,7 @@ import type { Amount, Attempt, FoodItem, Preparation, Reaction, ReactionDetails 
 import { formatLocalDateHe, getLocalDateString, getLocalTimeString } from '../utils/babyUtils';
 import { getDefaultPreparationForFood } from '../utils/insights';
 import { compressImage } from '../utils/security';
+import { isIndexedDbAvailable } from '../utils/storage';
 import {
   extractAttemptSymptomsAndNotes,
   REACTION_ONSETS,
@@ -128,7 +129,8 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
     e.target.value = '';
     if (!file) return;
     try {
-      const compressed = await compressImage(file, 320, 0.76);
+      // 800px crisp photos when stored in IndexedDB's separate photos store; 320px in localStorage fallback.
+      const compressed = await compressImage(file, isIndexedDbAvailable() ? 800 : 320, 0.82);
       setPhoto(compressed);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'שגיאה בטעינת התמונה';

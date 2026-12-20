@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { FoodItem, Attempt, Status, Profile, Category } from './types';
+import { FoodItem, Attempt, Profile, Category } from './types';
 import { initialFoods } from './data';
 import {
   calculateFoodStatusSafe,
@@ -9,6 +9,7 @@ import {
 } from './utils/security';
 import { getLocalDateString, getLocalTimeString } from './utils/babyUtils';
 import { LEGACY_PROFILES_KEY, loadStoredProfiles, requestPersistentStorage, saveProfiles } from './utils/storage';
+import { parseBackupBytes } from './utils/zipBackup';
 import { addPendingProfileDelete, isCloudLinked } from './cloud/localState';
 
 /** Profile fields that sync between devices; changing one stamps metaUpdatedAt. */
@@ -45,9 +46,11 @@ interface FoodContextType {
   deleteAttempt: (foodId: string, attemptId: string) => void;
   addCustomFood: (name: string, category: Category, icon: string, options?: CustomFoodOptions) => void;
   deleteCustomFood: (foodId: string) => void;
-  updateStatus: (foodId: string, status: Status) => void;
+  setIntroducedPrior: (foodId: string, introduced: boolean) => void;
+  markFoodsIntroducedPrior: (foodIds: string[]) => void;
   acknowledgeAllergen: (foodId: string) => void;
   importBackupData: (jsonData: string) => boolean;
+  importBackupBytes: (bytes: Uint8Array) => boolean;
   storageError: string | null;
   clearStorageError: () => void;
   /** For cloud sync only: replace the whole profile list (already merged and sanitised). */
@@ -174,7 +177,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.error('Failed to persist profiles:', err);
         if (!cancelled) {
           setStorageError(
-            'שטח האחסון במכשיר מלא — חלק מהשינויים (במיוחד תמונות) לא נשמרו. מומלץ לייצא גיבוי JSON ולמחוק תמונות מיותרות.'
+            'שטח האחסון במכשיר מלא — חלק מהשינויים (במיוחד תמונות) לא נשמרו. מומלץ לייצא גיבוי ZIP ולמחוק תמונות מיותרות.'
           );
         }
       });
@@ -303,10 +306,10 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // Stamp the time for tastes logged today (useful for allergen timing and reaction onset).
           const time = attempt.time ?? (attempt.date === getLocalDateString() ? getLocalTimeString() : undefined);
           const newAttempt: Attempt = { ...attempt, ...(time ? { time } : {}), id: newId, updatedAt: Date.now() };
-          const updatedAttempts = [newAttempt, ...food.attempts].sort((a, b) =>
-            b.date.localeCompare(a.date)
+          const updatedAttempts = [newAttempt, ...food.attempts].sort(
+            (a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '')
           );
-          const newStatus = calculateFoodStatusSafe(updatedAttempts);
+          const newStatus = calculateFoodStatusSafe(updatedAttempts, food.introducedPrior);
           return { ...food, attempts: updatedAttempts, status: newStatus };
         })
       );
@@ -323,9 +326,9 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           const updatedAttempts = food.attempts
             .map(a => (a.id === attemptId ? { ...a, ...updated, updatedAt: Date.now() } : a))
-            .sort((a, b) => b.date.localeCompare(a.date));
+            .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? ''));
 
-          const newStatus = calculateFoodStatusSafe(updatedAttempts);
+          const newStatus = calculateFoodStatusSafe(updatedAttempts, food.introducedPrior);
           return { ...food, attempts: updatedAttempts, status: newStatus };
         })
       );
@@ -340,7 +343,7 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (food.id !== foodId) return food;
 
           const updatedAttempts = food.attempts.filter(a => a.id !== attemptId);
-          const newStatus = calculateFoodStatusSafe(updatedAttempts);
+          const newStatus = calculateFoodStatusSafe(updatedAttempts, food.introducedPrior);
           return { ...food, attempts: updatedAttempts, status: newStatus };
         })
       );
@@ -349,10 +352,40 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [updateProfileFoods, addTombstone]
   );
 
-  const updateStatus = useCallback(
-    (foodId: string, status: Status) => {
+  const setIntroducedPrior = useCallback(
+    (foodId: string, introduced: boolean) => {
+      const now = Date.now();
       updateProfileFoods(current =>
-        current.map(food => (food.id === foodId ? { ...food, status } : food))
+        current.map(food => {
+          if (food.id !== foodId) return food;
+          const nextPrior = introduced ? true : undefined;
+          return {
+            ...food,
+            introducedPrior: nextPrior,
+            introducedPriorAt: now,
+            status: calculateFoodStatusSafe(food.attempts, nextPrior),
+          };
+        })
+      );
+    },
+    [updateProfileFoods]
+  );
+
+  const markFoodsIntroducedPrior = useCallback(
+    (foodIds: string[]) => {
+      if (foodIds.length === 0) return;
+      const targetSet = new Set(foodIds);
+      const now = Date.now();
+      updateProfileFoods(current =>
+        current.map(food => {
+          if (!targetSet.has(food.id)) return food;
+          return {
+            ...food,
+            introducedPrior: true,
+            introducedPriorAt: now,
+            status: calculateFoodStatusSafe(food.attempts, true),
+          };
+        })
       );
     },
     [updateProfileFoods]
@@ -371,6 +404,14 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const importBackupData = useCallback((jsonData: string): boolean => {
     const sanitized = parseAndSanitizeBackup(jsonData, initialFoods);
+    if (!sanitized) return false;
+    setProfiles(sanitized.profiles);
+    setActiveProfileId(sanitized.activeProfileId);
+    return true;
+  }, []);
+
+  const importBackupBytes = useCallback((bytes: Uint8Array): boolean => {
+    const sanitized = parseBackupBytes(bytes, initialFoods);
     if (!sanitized) return false;
     setProfiles(sanitized.profiles);
     setActiveProfileId(sanitized.activeProfileId);
@@ -401,9 +442,11 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         deleteAttempt,
         addCustomFood,
         deleteCustomFood,
-        updateStatus,
+        setIntroducedPrior,
+        markFoodsIntroducedPrior,
         acknowledgeAllergen,
         importBackupData,
+        importBackupBytes,
         storageError,
         clearStorageError,
         replaceProfiles,

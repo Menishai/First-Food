@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Crown, Plus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Crown, RotateCcw } from 'lucide-react';
 import { FoodItem } from '../types';
 import { getScientificDetails } from '../data/foodDetails';
 import { useFoodContext } from '../context';
@@ -8,6 +8,9 @@ import { isPremiumGuideFood } from '../premium/config';
 import { hasAllergyRisk } from './HealthBackgroundFields';
 import { getLastEatenDate } from '../utils/insights';
 import { daysBetween, getLocalDateString } from '../utils/babyUtils';
+import { countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
+import { gendered } from '../utils/gender';
+import { useToast } from './ToastProvider';
 
 export const FOOD_STATUS_LABELS: Record<FoodItem['status'], { text: string; bg: string }> = {
   'נעול': { text: 'טרם נוסה', bg: 'bg-brand-sand/50 text-brand-olive/70 border border-brand-sand' },
@@ -18,19 +21,38 @@ export const FOOD_STATUS_LABELS: Record<FoodItem['status'], { text: string; bg: 
 
 interface FoodDetailsViewProps {
   food: FoodItem;
-  onLogClick: () => void;
 }
 
-export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogClick }) => {
+export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food }) => {
   const scientific = getScientificDetails(food);
   const premium = usePremium();
+  const { showToast } = useToast();
   // Every food can be logged and keeps its safety card for free; the full guide of a few advanced foods is Premium.
   const guideLocked = isPremiumGuideFood(food) && !premium.isPremium;
-  const { activeProfile } = useFoodContext();
-  const showRiskNote = food.isAllergen && food.attempts.length === 0 && hasAllergyRisk(activeProfile?.allergyRisk);
+  const { activeProfile, setIntroducedPrior } = useFoodContext();
+  const babySex = activeProfile?.sex;
+  const eatenExposures = countEatenExposures(food.attempts);
+  const isPriorOnly = Boolean(food.introducedPrior) && eatenExposures < REQUIRED_EXPOSURES && food.status === 'הושלם';
+  const showRiskNote =
+    food.isAllergen && food.attempts.length === 0 && !food.introducedPrior && hasAllergyRisk(activeProfile?.allergyRisk);
   const lastEaten = food.isAllergen ? getLastEatenDate(food) : null;
   const daysSinceEaten = lastEaten ? daysBetween(lastEaten, getLocalDateString()) : null;
-  const statusLabel = FOOD_STATUS_LABELS[food.status] || { text: food.status, bg: 'bg-brand-sand text-brand-olive' };
+  const statusLabel = isPriorOnly
+    ? { text: 'דווח שכבר בתפריט', bg: 'bg-brand-on-primary-container text-brand-sage border border-brand-sage/20 shadow-soft' }
+    : FOOD_STATUS_LABELS[food.status] || { text: food.status, bg: 'bg-brand-sand text-brand-olive' };
+
+  const canTogglePrior = food.status !== 'רגישות/תגובה' && eatenExposures < REQUIRED_EXPOSURES;
+
+  const handleTogglePrior = () => {
+    const next = !food.introducedPrior;
+    setIntroducedPrior(food.id, next);
+    showToast(
+      next
+        ? `${food.name} סומן שכבר נאכל בתפריט.`
+        : `בוטל הסימון של ${food.name} כ"כבר בתפריט".`,
+      { type: next ? 'success' : 'info' }
+    );
+  };
 
   return (
     <div className="flex flex-col gap-4 text-right duration-200">
@@ -58,15 +80,35 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
         </div>
       </div>
 
-      {/* Primary Quick CTA right below hero when untried */}
-      {food.attempts.length === 0 && (
+      {/* "Already eats this" toggle for parents who started solids before using TeimaLI */}
+      {canTogglePrior && (
         <button
           type="button"
-          onClick={onLogClick}
-          className="w-full py-3 bg-brand-sage text-white rounded-xl font-bold text-xs shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+          aria-pressed={Boolean(food.introducedPrior)}
+          onClick={handleTogglePrior}
+          className={`w-full py-2.5 px-3.5 rounded-xl font-bold text-xs border transition-all flex items-center justify-center gap-2 shadow-soft ${
+            food.introducedPrior
+              ? 'bg-brand-on-primary-container/70 text-brand-sage border-brand-sage/30 hover:bg-brand-on-primary-container'
+              : 'bg-white text-brand-sage border-brand-sand hover:bg-brand-cream'
+          }`}
         >
-          <Plus size={16} strokeWidth={2.5} />
-          דיווח טעימה ראשונה של {food.name}
+          {food.introducedPrior ? (
+            <>
+              <RotateCcw size={14} />
+              <span>סומן שכבר בתפריט · לחצו לביטול</span>
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={15} />
+              <span>
+                {gendered(babySex, {
+                  m: `כבר אוכל ${food.name} (הוכנס לפני האפליקציה)`,
+                  f: `כבר אוכלת ${food.name} (הוכנס לפני האפליקציה)`,
+                  n: `כבר אוכל/ת ${food.name} (הוכנס לפני האפליקציה)`,
+                })}
+              </span>
+            </>
+          )}
         </button>
       )}
 
@@ -78,12 +120,12 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
             {statusLabel.text}
           </span>
         </div>
-        <p className="text-xs text-brand-olive/75 font-semibold leading-relaxed">
+        <p className="text-sm text-brand-olive/80 font-semibold leading-relaxed">
           {scientific.description}
         </p>
         {food.servingSuggestion && (
-          <div className="mt-1 pt-2.5 border-t border-brand-sand/40 text-xs text-brand-sage font-bold leading-relaxed">
-            🥄 הגשה מהירה: <span className="text-brand-olive/75 font-semibold">{food.servingSuggestion}</span>
+          <div className="mt-1 pt-2.5 border-t border-brand-sand/40 text-sm text-brand-sage font-bold leading-relaxed">
+            🥄 הגשה מהירה: <span className="text-brand-olive/80 font-semibold">{food.servingSuggestion}</span>
           </div>
         )}
         {food.status === 'רגישות/תגובה' && (
@@ -91,13 +133,19 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
             תועדה תגובה חשודה למזון הזה. אל תציעו אותו שוב לפני שתתייעצו עם רופא הילדים.
           </div>
         )}
-        {food.isAllergen && food.status !== 'רגישות/תגובה' && food.attempts.length > 0 && (
+        {food.isAllergen && food.status !== 'רגישות/תגובה' && (food.attempts.length > 0 || food.introducedPrior) && (
           <div className="mt-1 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 font-bold leading-relaxed">
             אחרי שהאלרגן הוכנס לתפריט, המשיכו להציע אותו באופן קבוע, בלי הפסקות ארוכות.
-            {daysSinceEaten !== null && (
+            {daysSinceEaten !== null ? (
               <span className="block mt-1 font-semibold">
                 {daysSinceEaten === 0 ? 'נאכל לאחרונה היום.' : `נאכל לאחרונה לפני ${daysSinceEaten} ימים.`}
               </span>
+            ) : (
+              food.introducedPrior && (
+                <span className="block mt-1 font-semibold">
+                  סומן שכבר בתפריט — כדאי להציע השבוע כדי לשמור על הסבילות.
+                </span>
+              )
             )}
           </div>
         )}
@@ -192,16 +240,6 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food, onLogCli
           ))}
         </div>
       </div>
-
-      {/* Bottom Log Button */}
-      <button
-        type="button"
-        onClick={onLogClick}
-        className="w-full py-3.5 bg-brand-sage text-white rounded-xl font-bold text-xs shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-      >
-        <Plus size={16} strokeWidth={2.5} />
-        דיווח טעימה של {food.name}
-      </button>
     </div>
   );
 };

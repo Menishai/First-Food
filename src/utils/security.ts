@@ -34,11 +34,36 @@ export const REQUIRED_EXPOSURES = 3;
 export const countEatenExposures = (attempts: Attempt[]): number =>
   attempts.filter(a => a.reaction !== 'סירב/ה' && a.reaction !== 'תגובה אלרגית').length;
 
-export const calculateFoodStatusSafe = (attempts: Attempt[]): Status => {
-  if (attempts.length === 0) return 'נעול';
+export const calculateFoodStatusSafe = (attempts: Attempt[], introducedPrior?: boolean): Status => {
   if (attempts.some(a => a.reaction === 'תגובה אלרגית')) return 'רגישות/תגובה';
-  if (countEatenExposures(attempts) >= REQUIRED_EXPOSURES) return 'הושלם';
-  return 'בתהליך';
+  if (countEatenExposures(attempts) >= REQUIRED_EXPOSURES || introducedPrior === true) return 'הושלם';
+  if (attempts.length > 0) return 'בתהליך';
+  return 'נעול';
+};
+
+/**
+ * Last-Write-Wins merge for `introducedPrior` so un-checking on one device
+ * overrides an older check on another device (commutative and idempotent).
+ */
+export const mergeIntroducedPrior = (
+  aPrior: boolean | undefined,
+  aAt: number | undefined,
+  bPrior: boolean | undefined,
+  bAt: number | undefined
+): { introducedPrior?: boolean; introducedPriorAt?: number } => {
+  const ta = aAt ?? 0;
+  const tb = bAt ?? 0;
+  if (ta === 0 && tb === 0) {
+    return aPrior || bPrior ? { introducedPrior: true } : {};
+  }
+  if (ta > tb) {
+    return { ...(aPrior ? { introducedPrior: true } : {}), introducedPriorAt: ta };
+  }
+  if (tb > ta) {
+    return { ...(bPrior ? { introducedPrior: true } : {}), introducedPriorAt: tb };
+  }
+  const winner = Boolean(aPrior || bPrior);
+  return { ...(winner ? { introducedPrior: true } : {}), introducedPriorAt: ta };
 };
 
 /**
@@ -56,20 +81,29 @@ export const mergeProfileFoods = (local: FoodItem[], incoming: FoodItem[]): Food
     if (!other) return food;
     const known = new Set(food.attempts.map(a => a.id));
     const added = other.attempts.filter(a => !known.has(a.id));
-    if (added.length === 0 && !other.allergenWarningAcknowledged) return food;
+    const priorChanged = other.introducedPrior !== food.introducedPrior || other.introducedPriorAt !== food.introducedPriorAt;
+    if (added.length === 0 && !other.allergenWarningAcknowledged && !priorChanged) return food;
     // Newest first, matching how the app stores attempts.
     const attempts = [...food.attempts, ...added].sort((a, b) => b.date.localeCompare(a.date));
+    const priorMerged = mergeIntroducedPrior(
+      food.introducedPrior,
+      food.introducedPriorAt,
+      other.introducedPrior,
+      other.introducedPriorAt
+    );
     return {
       ...food,
       attempts,
-      status: calculateFoodStatusSafe(attempts),
+      ...priorMerged,
+      ...(priorMerged.introducedPrior ? {} : { introducedPrior: undefined }),
+      status: calculateFoodStatusSafe(attempts, priorMerged.introducedPrior),
       allergenWarningAcknowledged: Boolean(food.allergenWarningAcknowledged || other.allergenWarningAcknowledged),
     };
   });
 
   for (const food of incoming) {
     if (!localIds.has(food.id)) {
-      merged.push({ ...food, status: calculateFoodStatusSafe(food.attempts) });
+      merged.push({ ...food, status: calculateFoodStatusSafe(food.attempts, food.introducedPrior) });
     }
   }
   return merged;
@@ -137,7 +171,12 @@ export const validateImageFile = (file: File): { valid: boolean; error?: string 
   return { valid: true };
 };
 
-export const compressImage = (file: File, maxDim = 256, quality = 0.78): Promise<string> => {
+export const compressImage = (
+  file: File,
+  maxDim = 800,
+  quality = 0.82,
+  maxDataUrlChars = 240_000
+): Promise<string> => {
   return new Promise((resolve, reject) => {
     const check = validateImageFile(file);
     if (!check.valid) {
@@ -150,33 +189,50 @@ export const compressImage = (file: File, maxDim = 256, quality = 0.78): Promise
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-
-        if (width > height) {
-          if (width > maxDim) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          }
-        } else if (height > maxDim) {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-
-        canvas.width = Math.max(1, width);
-        canvas.height = Math.max(1, height);
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           reject(new Error('Canvas context not available'));
           return;
         }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        if (!isSafeImageDataUrl(dataUrl)) {
-          reject(new Error('התמונה שנוצרה גדולה מדי לשמירה מקומית'));
+
+        const cap = Math.min(maxDataUrlChars, MAX_DATA_URL_CHARS);
+        let curMaxDim = maxDim;
+        let dataUrl = '';
+
+        // Adaptive quality & dimension loop guarantees the image fits under `cap`
+        // so it can never be silently dropped during backup/restore.
+        for (let step = 0; step < 3; step++) {
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > curMaxDim) {
+              height = Math.round((height * curMaxDim) / width);
+              width = curMaxDim;
+            }
+          } else if (height > curMaxDim) {
+            width = Math.round((width * curMaxDim) / height);
+            height = curMaxDim;
+          }
+          canvas.width = Math.max(1, width);
+          canvas.height = Math.max(1, height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const qualities = [quality, Math.max(quality - 0.12, 0.55), 0.48];
+          for (const q of qualities) {
+            dataUrl = canvas.toDataURL('image/jpeg', q);
+            if (dataUrl.length <= cap && isSafeImageDataUrl(dataUrl)) {
+              resolve(dataUrl);
+              return;
+            }
+          }
+          curMaxDim = Math.max(240, Math.round(curMaxDim * 0.72));
+        }
+
+        if (isSafeImageDataUrl(dataUrl)) {
+          resolve(dataUrl);
           return;
         }
-        resolve(dataUrl);
+        reject(new Error('התמונה שנוצרה גדולה מדי לשמירה מקומית'));
       };
       img.onerror = () => reject(new Error('לא ניתן לקרוא את קובץ התמונה'));
       img.src = e.target?.result as string;
@@ -350,7 +406,9 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
           .sort((a, b) => b.date.localeCompare(a.date))
       : [];
 
-    const status = calculateFoodStatusSafe(attempts);
+    const introducedPrior = existing.introducedPrior === true ? true : undefined;
+    const introducedPriorAt = sanitizeTimestamp(existing.introducedPriorAt);
+    const status = calculateFoodStatusSafe(attempts, introducedPrior);
     const allergenWarningAcknowledged = Boolean(existing.allergenWarningAcknowledged);
 
     return {
@@ -358,6 +416,8 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
       attempts,
       status,
       allergenWarningAcknowledged,
+      ...(introducedPrior ? { introducedPrior } : {}),
+      ...(introducedPriorAt !== undefined ? { introducedPriorAt } : {}),
     };
   });
 
@@ -389,6 +449,8 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
           .sort((a, b) => b.date.localeCompare(a.date))
       : [];
 
+    const introducedPrior = obj.introducedPrior === true ? true : undefined;
+    const introducedPriorAt = sanitizeTimestamp(obj.introducedPriorAt);
     customFoods.push({
       id: id.startsWith('custom-') ? id.slice(0, 80) : `custom-${id.slice(0, 60)}`,
       name,
@@ -400,8 +462,10 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
       ...(image ? { image } : {}),
       ...(updatedAt ? { updatedAt } : {}),
       attempts,
-      status: calculateFoodStatusSafe(attempts),
+      status: calculateFoodStatusSafe(attempts, introducedPrior),
       allergenWarningAcknowledged: Boolean(obj.allergenWarningAcknowledged),
+      ...(introducedPrior ? { introducedPrior } : {}),
+      ...(introducedPriorAt !== undefined ? { introducedPriorAt } : {}),
     });
   }
 

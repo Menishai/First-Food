@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { X, Plus, AlertCircle, Sparkles } from 'lucide-react';
 import { Category } from '../types';
 import { useFoodContext } from '../context';
 import { STAGES_CONFIG, StageNumber } from '../data/stages';
 import { useToast } from './ToastProvider';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface CreateFoodModalProps {
   onClose: () => void;
@@ -33,19 +34,14 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
   const [isAllergen, setIsAllergen] = useState(false);
   const [servingSuggestion, setServingSuggestion] = useState('');
 
+  const modalRef = useRef<HTMLDivElement>(null);
+  useModalA11y(modalRef, onClose);
+
   useEffect(() => {
     if (category === 'אלרגנים') {
       setIsAllergen(true);
     }
   }, [category]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,10 +76,12 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div
+        ref={modalRef}
+        tabIndex={-1}
         initial={{ scale: 0.98, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.98, opacity: 0, y: 5 }}
-        className="bg-white w-full max-w-md rounded-xl shadow-xl flex flex-col max-h-[90dvh] relative z-10 overflow-hidden border border-brand-sand/50 m-4 touch-pan-y"
+        className="bg-white w-full max-w-md rounded-xl shadow-xl flex flex-col max-h-[90dvh] relative z-10 overflow-hidden border border-brand-sand/50 m-4 touch-pan-y outline-none"
       >
         <div className="px-5 py-3.5 flex justify-between items-center bg-white border-b border-brand-sand/40 relative select-none">
           <div className="flex items-center gap-3">
@@ -108,8 +106,9 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
         <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4 overflow-y-auto no-scrollbar">
           {/* Name Input */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-brand-olive/70">שם המאכל</label>
+            <label htmlFor="create-food-name" className="text-xs font-bold text-brand-olive/75">שם המאכל</label>
             <input
+              id="create-food-name"
               type="text"
               required
               autoFocus
@@ -117,14 +116,14 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="למשל: דלעת ערמונים, ארטישוק ירושלמי..."
-              className="p-3 bg-brand-cream/30 border border-brand-sand/60 rounded-lg w-full text-brand-olive focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage focus:outline-none transition-all font-semibold text-sm placeholder:text-brand-olive/55"
+              className="p-3 bg-brand-cream/30 border border-brand-sand/60 rounded-lg w-full text-brand-olive focus:ring-2 focus:ring-brand-sage/15 focus:border-brand-sage focus:outline-none transition-all font-semibold text-sm placeholder:text-brand-olive/60"
             />
           </div>
 
           {/* Icon Picker */}
           <div className="flex flex-col gap-1.5">
             <div className="flex justify-between items-center">
-              <label className="text-xs font-bold text-brand-olive/70">אייקון / אמוג׳י</label>
+              <span className="text-xs font-bold text-brand-olive/75">אייקון / אמוג׳י</span>
               <div className="bg-brand-cream border border-brand-sand/60 px-3 py-0.5 rounded-lg text-lg shadow-soft font-bold">
                 {icon}
               </div>
@@ -134,6 +133,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
                 <button
                   key={emoji}
                   type="button"
+                  aria-pressed={icon === emoji}
                   onClick={() => setIcon(emoji)}
                   className={`text-xl p-1.5 rounded-lg border transition-all ${
                     icon === emoji
@@ -149,12 +149,13 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
 
           {/* Category Picker */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-brand-olive/70">קטגוריה</label>
+            <span className="text-xs font-bold text-brand-olive/75">קטגוריה</span>
             <div className="grid grid-cols-2 gap-2">
               {CATEGORIES.map(cat => (
                 <button
                   key={cat.id}
                   type="button"
+                  aria-pressed={category === cat.id}
                   onClick={() => setCategory(cat.id)}
                   className={`flex items-center gap-2 p-2 rounded-lg border transition-all ${
                     category === cat.id
@@ -163,7 +164,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
                   }`}
                 >
                   <span className="text-xs p-1 rounded bg-white border border-brand-sand/30 shadow-soft">{cat.icon}</span>
-                  <span className={`text-xs font-bold ${category === cat.id ? 'text-brand-sage' : 'text-brand-olive/70'}`}>
+                  <span className={`text-xs font-bold ${category === cat.id ? 'text-brand-sage' : 'text-brand-olive/75'}`}>
                     {cat.label}
                   </span>
                 </button>
@@ -173,7 +174,7 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
 
           {/* Stage Selector */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-brand-olive/70">שלב מומלץ</label>
+            <span className="text-xs font-bold text-brand-olive/75">שלב מומלץ</span>
             <div className="grid grid-cols-3 gap-2">
               {([1, 2, 3] as StageNumber[]).map(stageNum => {
                 const st = STAGES_CONFIG[stageNum];
@@ -181,15 +182,16 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
                   <button
                     key={stageNum}
                     type="button"
+                    aria-pressed={recommendedPhase === stageNum}
                     onClick={() => setRecommendedPhase(stageNum)}
                     className={`py-2 px-2 rounded-lg border text-center transition-all ${
                       recommendedPhase === stageNum
                         ? 'bg-brand-sage text-white border-brand-sage shadow-soft'
-                        : 'bg-white border-brand-sand/60 text-brand-olive/70 hover:bg-brand-cream'
+                        : 'bg-white border-brand-sand/60 text-brand-olive/75 hover:bg-brand-cream'
                     }`}
                   >
                     <div className="text-xs font-bold">{st.label}</div>
-                    <div className={`text-xs font-semibold ${recommendedPhase === stageNum ? 'text-white/80' : 'text-brand-olive/70'}`}>
+                    <div className={`text-xs font-semibold ${recommendedPhase === stageNum ? 'text-white/85' : 'text-brand-olive/75'}`}>
                       {st.ageBadge}
                     </div>
                   </button>
@@ -209,20 +211,21 @@ export const CreateFoodModal: React.FC<CreateFoodModalProps> = ({ onClose }) => 
               checked={isAllergen || category === 'אלרגנים'}
               disabled={category === 'אלרגנים'}
               onChange={(e) => setIsAllergen(e.target.checked)}
-              className="w-4 h-4 accent-amber-700"
+              className="w-5 h-5 accent-amber-700"
             />
           </label>
 
           {/* Optional serving note */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-brand-olive/70">הצעת הגשה (אופציונלי)</label>
+            <label htmlFor="create-food-serving" className="text-xs font-bold text-brand-olive/75">הצעת הגשה (אופציונלי)</label>
             <input
+              id="create-food-serving"
               type="text"
               maxLength={300}
               value={servingSuggestion}
               onChange={(e) => setServingSuggestion(e.target.value)}
               placeholder="למשל: אידוי עד ריכוך מלא ומעיכה במזלג"
-              className="p-2.5 bg-brand-cream/20 border border-brand-sand/60 rounded-lg w-full text-xs text-brand-olive font-semibold outline-none focus:border-brand-sage"
+              className="p-2.5 bg-brand-cream/20 border border-brand-sand/60 rounded-lg w-full text-sm text-brand-olive font-semibold placeholder:text-brand-olive/60 outline-none focus:border-brand-sage"
             />
           </div>
 

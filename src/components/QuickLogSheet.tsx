@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { AlertTriangle, ChevronLeft, Search, X, Zap } from 'lucide-react';
 import type { FoodItem, Reaction } from '../types';
 import { useFoodContext } from '../context';
 import { useQuickLog } from '../hooks/useQuickLog';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { reactionLabel } from '../utils/gender';
 import { getQuickLogBlockReason, getRecentFoods } from '../utils/insights';
+import { getCurrentMilestone, getFeedingBirthDate, getLocalDateString } from '../utils/babyUtils';
+import { getRankedDailyRecommendations } from '../utils/recommendations';
+import { matchesFoodSearch } from '../utils/foodSearch';
 
 interface QuickLogSheetProps {
   onClose: () => void;
@@ -20,17 +24,42 @@ const QUICK_REACTIONS: { reaction: Reaction; emoji: string }[] = [
 ];
 
 const RESULT_LIMIT = 30;
+const STARTER_RECOMMENDATIONS_LIMIT = 6;
 
 export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFood }) => {
   const { foods, activeProfile } = useFoodContext();
   const quickLog = useQuickLog();
   const [query, setQuery] = useState('');
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  useModalA11y(sheetRef, onClose);
 
   const trimmed = query.trim();
+  const recentFoods = useMemo(() => getRecentFoods(foods), [foods]);
+
+  const starterRecommendations = useMemo(() => {
+    if (recentFoods.length > 0) return [];
+    const feedingBirthDate = getFeedingBirthDate(activeProfile?.birthDate, activeProfile?.gestationalWeeks);
+    const milestone = getCurrentMilestone(feedingBirthDate);
+    return getRankedDailyRecommendations({
+      foods,
+      recommendedStage: milestone?.recommendedStage || 1,
+      today: getLocalDateString(),
+      allergyRisk: activeProfile?.allergyRisk,
+      allergyRiskDoctorApproved: activeProfile?.allergyRiskDoctorApproved,
+    }).slice(0, STARTER_RECOMMENDATIONS_LIMIT);
+  }, [foods, recentFoods.length, activeProfile]);
+
   const list = useMemo(() => {
-    if (!trimmed) return getRecentFoods(foods);
-    return foods.filter(f => f.name.includes(trimmed)).slice(0, RESULT_LIMIT);
-  }, [foods, trimmed]);
+    if (!trimmed) return recentFoods.length > 0 ? recentFoods : starterRecommendations;
+    return foods.filter(f => matchesFoodSearch(f, trimmed)).slice(0, RESULT_LIMIT);
+  }, [foods, trimmed, recentFoods, starterRecommendations]);
+
+  const sectionHeading = trimmed
+    ? `תוצאות (${list.length})`
+    : recentFoods.length > 0
+      ? 'טעמו לאחרונה'
+      : 'מומלצים להתחלה';
 
   const handleLog = (food: FoodItem, reaction: Reaction) => {
     if (quickLog(food, reaction)) onClose();
@@ -52,10 +81,12 @@ export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFoo
       dir="rtl"
     >
       <motion.div
+        ref={sheetRef}
+        tabIndex={-1}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 30, opacity: 0 }}
-        className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-xl shadow-xl flex flex-col max-h-[85dvh] overflow-hidden border border-brand-sand/50 pb-[env(safe-area-inset-bottom)] touch-pan-y"
+        className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-xl shadow-xl flex flex-col max-h-[85dvh] overflow-hidden border border-brand-sand/50 pb-[env(safe-area-inset-bottom)] touch-pan-y outline-none"
       >
         <div className="px-5 py-3.5 flex justify-between items-center border-b border-brand-sand/40">
           <div className="flex items-center gap-3">
@@ -66,14 +97,14 @@ export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFoo
               <h2 id="quick-log-title" className="text-base font-serif font-bold text-brand-olive leading-none">
                 תיעוד מהיר
               </h2>
-              <p className="text-xs font-bold text-brand-olive/70 mt-0.5">טעימה של היום בנגיעה אחת</p>
+              <p className="text-xs font-bold text-brand-olive/75 mt-0.5">טעימה של היום בנגיעה אחת</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="סגירת חלון"
-            className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-brand-cream text-brand-olive/70 transition-colors"
+            className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-brand-cream text-brand-olive/75 transition-colors"
           >
             <X size={18} />
           </button>
@@ -87,18 +118,16 @@ export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFoo
               type="search"
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="חיפוש מזון…"
+              placeholder="חיפוש מזון (למשל: אבוקדו, אגוזים, דג...)"
               maxLength={60}
-              className="w-full p-3 pr-9 bg-brand-cream/30 border border-brand-sand/60 rounded-lg text-brand-olive font-semibold placeholder:text-brand-olive/55 focus:border-brand-sage focus:outline-none"
+              className="w-full p-3 pr-9 bg-brand-cream/30 border border-brand-sand/60 rounded-lg text-sm text-brand-olive font-semibold placeholder:text-brand-olive/60 focus:border-brand-sage focus:outline-none"
             />
           </label>
 
-          <h3 className="text-xs font-bold text-brand-olive/70">
-            {trimmed ? `תוצאות (${list.length})` : 'טעמו לאחרונה'}
-          </h3>
+          <h3 className="text-xs font-bold text-brand-olive/75">{sectionHeading}</h3>
 
           {list.length === 0 && (
-            <p className="text-sm font-semibold text-brand-olive/70 py-4 text-center">
+            <p className="text-sm font-semibold text-brand-olive/75 py-4 text-center">
               {trimmed ? 'לא נמצא מזון בשם הזה.' : 'עוד לא תועדו טעימות. חפשו מזון כדי להתחיל.'}
             </p>
           )}
@@ -134,7 +163,7 @@ export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFoo
                         )
                       )}
                     </span>
-                    <span className="flex items-center text-xs font-bold text-brand-olive/70 shrink-0">
+                    <span className="flex items-center text-xs font-bold text-brand-olive/75 shrink-0">
                       פרטים ותגובה
                       <ChevronLeft size={14} />
                     </span>
@@ -166,7 +195,7 @@ export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFoo
             })}
           </ul>
 
-          <p className="text-xs font-semibold text-brand-olive/70 leading-relaxed">
+          <p className="text-xs font-semibold text-brand-olive/75 leading-relaxed">
             חשד לתגובה אלרגית? פתחו את "פרטים ותגובה" כדי לתעד תסמינים, חומרה ומתי הופיעו.
           </p>
         </div>

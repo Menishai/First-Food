@@ -23,7 +23,7 @@ const card = 'bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft fl
 const primaryBtn =
   'w-full py-3 rounded-lg font-bold text-sm shadow-soft transition-all disabled:opacity-40 disabled:cursor-not-allowed';
 const input =
-  'w-full p-3 bg-brand-cream/30 border border-brand-sand/60 rounded-lg text-brand-olive font-semibold placeholder:text-brand-olive/55 focus:border-brand-sage focus:outline-none';
+  'w-full p-3 bg-brand-cream/30 border border-brand-sand/60 rounded-lg text-brand-olive font-semibold placeholder:text-brand-olive/65 focus:border-brand-sage focus:outline-none';
 
 const formatTime = (ts?: number) =>
   ts ? new Date(ts).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';

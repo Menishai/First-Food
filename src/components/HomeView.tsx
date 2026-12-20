@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFoodContext } from '../context';
 import { Category, FoodItem, Reaction } from '../types';
@@ -15,6 +15,7 @@ import { hasAllergyRisk } from './HealthBackgroundFields';
 import { getAllergenUpkeep, getDefaultPreparationForFood, getProgressStats, shouldShowSupplements } from '../utils/insights';
 import { getRankedDailyRecommendations } from '../utils/recommendations';
 import { useQuickLog } from '../hooks/useQuickLog';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { DEVELOPMENTAL_MILESTONES, getDailyTip } from '../data/stages';
 import { reactionLabel } from '../utils/gender';
 import {
@@ -30,9 +31,9 @@ import {
 } from 'lucide-react';
 
 interface HomeViewProps {
-  setSelectedCategory: (category: Category | 'הכל' | 'רגישויות') => void;
+  setSelectedCategory: (category: Category | 'הכל') => void;
   setActiveTab: (tab: 'home' | 'foods' | 'calendar' | 'settings') => void;
-  setProgressListType: (type: 'הושלם' | 'בתהליך' | null) => void;
+  setProgressListType: (type: 'הושלם' | 'בתהליך' | 'רגישות/תגובה' | null) => void;
   setProgressListCategory: (category: Category | null) => void;
   setSelectedFoodId?: (id: string | null) => void;
   setIsGuidelinesOpen: (open: boolean) => void;
@@ -70,6 +71,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [isTipOpen, setIsTipOpen] = useState(false);
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
   const [skippedFoodIds, setSkippedFoodIds] = useState<string[]>(() => loadSkippedFoodIds(skipKey));
+  const timelineModalRef = useRef<HTMLDivElement>(null);
+
+  useModalA11y(timelineModalRef, () => setIsTimelineModalOpen(false), isTimelineModalOpen);
 
   useEffect(() => {
     setSkippedFoodIds(loadSkippedFoodIds(skipKey));
@@ -174,7 +178,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div>
               <h3 className="font-serif font-bold text-base text-brand-olive leading-tight flex items-center gap-1">
                 מסע הטעימות
-                <ChevronLeft size={13} className="text-brand-sage/60" />
+                <ChevronLeft size={14} className="text-brand-sage" />
               </h3>
               <p className="text-xs font-semibold text-brand-olive/70">
                 {progress.tried} נוסו · {completedCount} הוכנסו לתפריט (מתוך {progress.total})
@@ -222,8 +226,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setSelectedCategory('רגישויות');
-              setActiveTab('foods');
+              setProgressListCategory(null);
+              setProgressListType('רגישות/תגובה');
             }}
             className={`border rounded-lg py-2 px-2.5 flex items-center justify-between text-xs transition-colors ${
               sensitiveCount > 0
@@ -457,7 +461,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
           <ChevronDown
             size={16}
-            className={`text-brand-sage/60 shrink-0 transition-transform duration-200 ${isTipOpen ? 'rotate-180' : ''}`}
+            className={`text-brand-sage shrink-0 transition-transform duration-200 ${isTipOpen ? 'rotate-180' : ''}`}
           />
         </button>
         {isTipOpen && (
@@ -479,10 +483,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onClick={(e) => e.target === e.currentTarget && setIsTimelineModalOpen(false)}
           >
             <motion.div
+              ref={timelineModalRef}
+              tabIndex={-1}
               initial={{ scale: 0.96, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.96, opacity: 0, y: 8 }}
-              className="bg-white w-full max-w-md rounded-2xl border border-brand-sand/60 shadow-2xl overflow-hidden max-h-[82dvh] flex flex-col"
+              className="bg-white w-full max-w-md rounded-2xl border border-brand-sand/60 shadow-2xl overflow-hidden max-h-[82dvh] flex flex-col outline-none"
             >
               <div className="px-5 py-3.5 flex items-center justify-between border-b border-brand-sand/40">
                 <div>

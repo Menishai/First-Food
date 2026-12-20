@@ -86,6 +86,10 @@ export interface FoodItem {
   isAromaticOnly?: boolean;
   servingSuggestion?: string;
   allergenWarningAcknowledged?: boolean;
+  /** Parent marked that the baby already ate this food before using TeimaLI. */
+  introducedPrior?: boolean;
+  /** Timestamp (ms since epoch) of the last change to `introducedPrior`, for LWW sync. */
+  introducedPriorAt?: number;
   image?: string;
   allergenGroup?: AllergenGroup;
   /** Custom foods only: last change (ms since epoch). */

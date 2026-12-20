@@ -38,6 +38,16 @@ export const doesEditRemoveLastReaction = (
   return !attempts.some(a => a.id !== attemptId && a.reaction === 'תגובה אלרגית');
 };
 
+/** True when deleting an attempt would erase the food's only recorded allergic reaction. */
+export const doesDeleteRemoveLastReaction = (
+  attempts: Pick<Attempt, 'id' | 'reaction'>[],
+  attemptId: string
+): boolean => {
+  const target = attempts.find(a => a.id === attemptId);
+  if (!target || target.reaction !== 'תגובה אלרגית') return false;
+  return !attempts.some(a => a.id !== attemptId && a.reaction === 'תגובה אלרגית');
+};
+
 /** Default preparation for a quick log, by food. */
 export const getDefaultPreparationForFood = (food: FoodItem): Preparation => {
   if (food.id === 'f10' || food.id === 'f13' || food.id === 'f50') return 'מעוך';
@@ -61,24 +71,36 @@ export const ALLERGEN_UPKEEP_DAYS = 7;
 
 export interface AllergenUpkeepItem {
   food: FoodItem;
-  lastEaten: string;
-  daysSince: number;
+  /** Null when the allergen was marked "already eaten before the app" with no logged attempts yet. */
+  lastEaten: string | null;
+  daysSince: number | null;
   due: boolean;
+  introducedPriorOnly?: boolean;
 }
 
 /**
  * Allergens that are already in the baby's diet and should keep being offered
  * regularly. Foods with a suspected reaction are excluded — those wait for the doctor.
+ * Allergens marked as introduced before the app (without a logged date yet) are
+ * flagged as due so parents remember to keep offering them this week.
  */
 export const getAllergenUpkeep = (foods: FoodItem[], today: string): AllergenUpkeepItem[] =>
   foods
-    .filter(f => f.isAllergen && f.status !== 'רגישות/תגובה' && countEatenExposures(f.attempts) > 0)
+    .filter(
+      f =>
+        f.isAllergen &&
+        f.status !== 'רגישות/תגובה' &&
+        (countEatenExposures(f.attempts) > 0 || f.introducedPrior === true)
+    )
     .map(food => {
-      const lastEaten = getLastEatenDate(food) as string;
+      const lastEaten = getLastEatenDate(food);
+      if (!lastEaten) {
+        return { food, lastEaten: null, daysSince: null, due: true, introducedPriorOnly: true };
+      }
       const daysSince = daysBetween(lastEaten, today);
       return { food, lastEaten, daysSince, due: daysSince >= ALLERGEN_UPKEEP_DAYS };
     })
-    .sort((a, b) => b.daysSince - a.daysSince);
+    .sort((a, b) => (b.daysSince ?? ALLERGEN_UPKEEP_DAYS) - (a.daysSince ?? ALLERGEN_UPKEEP_DAYS));
 
 export interface SupplementPlan {
   vitaminD: boolean;
@@ -124,7 +146,7 @@ export interface ProgressStats {
 /** Single source of truth for progress metrics across Home and Profile/Settings. */
 export const getProgressStats = (foods: FoodItem[]): ProgressStats => {
   const total = foods.length;
-  const tried = foods.filter(f => f.attempts.length > 0).length;
+  const tried = foods.filter(f => f.attempts.length > 0 || Boolean(f.introducedPrior)).length;
   const completed = foods.filter(f => f.status === 'הושלם').length;
   const inProgress = foods.filter(f => f.status === 'בתהליך').length;
   const sensitive = foods.filter(f => f.status === 'רגישות/תגובה').length;

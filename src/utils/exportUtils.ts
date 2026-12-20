@@ -4,6 +4,7 @@ import { STAGES_CONFIG } from '../data/stages';
 import { sanitizeFilename, sanitizeSpreadsheetCell } from './security';
 import { deliverFile } from '../native/files';
 import { downloadXlsxWorkbook } from './xlsxBuilder';
+import { buildBackupZipBlob } from './zipBackup';
 
 const formatHebrewDate = (isoDate: string): string => {
   const parts = isoDate.split('-').map(Number);
@@ -41,6 +42,15 @@ export const exportBackupJSON = (profiles: Profile[], activeProfileId: string, a
   };
   const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json;charset=utf-8' });
   return deliverFile(blob, `גיבוי_טעימלי_${sanitizeFilename(activeProfileName || 'פרופיל')}.json`, 'גיבוי טעימלי');
+};
+
+/**
+ * Exports all profiles plus attempt photos as a portable uncompressed ZIP archive
+ * (`backup.json` + `photos/<id>.jpg`), supporting 100+ high-res photos safely.
+ */
+export const exportBackupZip = (profiles: Profile[], activeProfileId: string, activeProfileName?: string): Promise<boolean> => {
+  const blob = buildBackupZipBlob(profiles, activeProfileId);
+  return deliverFile(blob, `גיבוי_טעימלי_${sanitizeFilename(activeProfileName || 'פרופיל')}.zip`, 'גיבוי טעימלי');
 };
 
 export const exportAllToExcel = async (foods: FoodItem[], activeProfileName?: string): Promise<boolean> => {

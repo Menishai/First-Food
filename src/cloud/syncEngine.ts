@@ -23,6 +23,7 @@ import {
 } from './model';
 import { CloudError } from './api';
 import { clearPendingProfileDeletes, getLinkedFamily, getPendingProfileDeletes, setLinkedFamily } from './localState';
+import { loadPhotoMap } from '../utils/storage';
 
 export type SyncState = 'starting' | 'syncing' | 'synced' | 'offline' | 'error';
 
@@ -62,6 +63,8 @@ export class SyncEngine {
   private stopped = false;
   /** Last state known to be in the cloud, per profile id (stable JSON). */
   private cloudState = new Map<string, string>();
+  /** Local attempt photos loaded from the IndexedDB `photos` store, used to reattach photos on cloud merges. */
+  private photoMap = new Map<string, string>();
   private lastSyncedAt: number | undefined;
   private readonly onOnline = () => this.schedulePush(0);
 
@@ -73,6 +76,8 @@ export class SyncEngine {
   async start(): Promise<void> {
     this.host.onStatus({ state: 'starting' });
     this.kit = await getFirebase();
+    if (this.stopped) return;
+    this.photoMap = await loadPhotoMap();
     if (this.stopped) return;
     window.addEventListener('online', this.onOnline);
     try {
@@ -121,11 +126,12 @@ export class SyncEngine {
   /** First sign-in on this device for this family: combine local and cloud profiles. */
   private async firstLink(): Promise<void> {
     const { fsMod } = this.kit!;
+    this.photoMap = await loadPhotoMap();
     const snap = await fsMod.getDocs(this.profilesRef());
     const cloud = snap.docs
       .map(d => parseCloudProfile(d.data(), d.id))
       .filter((c): c is CloudProfile => c !== null);
-    const plan = planFirstLink(this.host.getProfiles(), cloud);
+    const plan = planFirstLink(this.host.getProfiles(), cloud, Date.now(), this.photoMap);
     this.host.applyProfiles(() => plan.profiles);
     if (Object.keys(plan.renamed).length) this.host.onRenamed(plan.renamed);
     for (const c of cloud) this.cloudState.set(c.id, stableStringify(c));
@@ -163,11 +169,11 @@ export class SyncEngine {
           // ...and apply with an updater that merges against the real current state.
           this.host.applyProfiles(prev => {
             const local = prev.find(p => p.id === id);
-            if (!local) return [...prev, fromCloudProfile(remote)];
+            if (!local) return [...prev, fromCloudProfile(remote, undefined, this.photoMap)];
             const localCloud = toCloudProfile(local);
             const next = mergeCloudProfiles(localCloud, remote);
             if (sameCloudProfile(next, localCloud)) return prev;
-            const updated = fromCloudProfile(next, local);
+            const updated = fromCloudProfile(next, local, this.photoMap);
             return prev.map(p => (p.id === id ? updated : p));
           });
         }
@@ -222,7 +228,7 @@ export class SyncEngine {
               if (p.id !== profile.id) return p;
               // Merge again with the latest local copy in case it changed while we were writing.
               const latest = mergeCloudProfiles(toCloudProfile(p), merged);
-              return sameCloudProfile(latest, toCloudProfile(p)) ? p : fromCloudProfile(latest, p);
+              return sameCloudProfile(latest, toCloudProfile(p)) ? p : fromCloudProfile(latest, p, this.photoMap);
             })
           );
         }

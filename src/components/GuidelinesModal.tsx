@@ -1,19 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { motion } from 'motion/react';
 import { X, AlertTriangle, Droplets, Egg, Eye, Info, PhoneCall, ShieldAlert, CupSoda } from 'lucide-react';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface GuidelinesModalProps {
   onClose: () => void;
 }
 
 export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => {
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  const modalRef = useRef<HTMLDivElement>(null);
+  useModalA11y(modalRef, onClose);
 
   const safetyCards = [
     {
@@ -73,10 +69,12 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div
+        ref={modalRef}
+        tabIndex={-1}
         initial={{ scale: 0.98, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.98, opacity: 0, y: 5 }}
-        className="bg-white w-full max-w-lg rounded-2xl shadow-xl flex flex-col max-h-[86dvh] relative z-10 overflow-hidden border border-brand-sand/50 touch-pan-y"
+        className="bg-white w-full max-w-lg rounded-2xl shadow-xl flex flex-col max-h-[86dvh] relative z-10 overflow-hidden border border-brand-sand/50 touch-pan-y outline-none"
       >
         <div className="px-5 py-4 flex justify-between items-center bg-white border-b border-brand-sand/40 select-none">
           <div className="flex items-center gap-3">

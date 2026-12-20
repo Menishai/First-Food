@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { Calendar, TrendingUp, AlertCircle, Edit3, Trash2 } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import React, { useEffect, useState } from 'react';
+import { Calendar, CheckCircle2, AlertCircle, Edit3, Trash2 } from 'lucide-react';
 import { Attempt, FoodItem } from '../types';
 import { formatLocalDateHe } from '../utils/babyUtils';
 import { extractAttemptSymptomsAndNotes, formatReactionDetails } from '../data/symptoms';
+import { countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 import { useFoodContext } from '../context';
 import { reactionLabel } from '../utils/gender';
 import { AttemptForm, AttemptFormValues } from './AttemptForm';
@@ -30,6 +30,7 @@ const renderNotes = (text: string) => {
 
 interface FoodHistoryViewProps {
   food: FoodItem;
+  focusAttemptId?: string | null;
   onEditAttempt: (attemptId: string, updated: Partial<Attempt>) => Promise<boolean> | boolean | void;
   onDeleteAttempt: (attemptId: string) => void;
   onOpenLightbox: (src: string) => void;
@@ -37,12 +38,19 @@ interface FoodHistoryViewProps {
 
 export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
   food,
+  focusAttemptId,
   onEditAttempt,
   onDeleteAttempt,
   onOpenLightbox,
 }) => {
   const babySex = useFoodContext().activeProfile?.sex;
   const [editingAttemptId, setEditingAttemptId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focusAttemptId) return;
+    const el = document.getElementById(`attempt-card-${focusAttemptId}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [focusAttemptId]);
 
   const handleSaveEdit = async (attemptId: string, values: AttemptFormValues) => {
     const saved = await onEditAttempt(attemptId, {
@@ -62,77 +70,95 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
 
   if (food.attempts.length === 0) return null;
 
+  const eatenExposures = countEatenExposures(food.attempts);
+  const chronological = [...food.attempts].reverse();
+  const hasAllergy = food.status === 'רגישות/תגובה';
+
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2.5">
-        <h3 className="text-sm font-serif font-bold flex items-center gap-1.5 text-brand-olive">
-          <div className="bg-brand-cream p-1.5 rounded border border-brand-sand/50 text-brand-sage shadow-soft">
-            <TrendingUp size={14} strokeWidth={2.5} />
+      {/* Exposure Progress & Reactions Strip (replaces misleading preference+allergy LineChart & drops recharts from modal) */}
+      <div className="bg-white border border-brand-sand/50 rounded-xl p-4 shadow-soft flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="bg-brand-cream p-1.5 rounded border border-brand-sand/50 text-brand-sage shadow-soft">
+              <CheckCircle2 size={14} strokeWidth={2.5} />
+            </div>
+            <div>
+              <h3 className="text-sm font-serif font-bold text-brand-olive leading-tight">מעקב חשיפות ותגובות</h3>
+              <p className="text-xs font-semibold text-brand-olive/70">
+                {hasAllergy
+                  ? 'תועד חשד לתגובה אלרגית — נדרש ייעוץ רופא'
+                  : eatenExposures >= REQUIRED_EXPOSURES
+                    ? `הוכנס לתפריט (${eatenExposures} טעימות שנאכלו)`
+                    : `${eatenExposures} מתוך ${REQUIRED_EXPOSURES} טעימות שנאכלו`}
+              </p>
+            </div>
           </div>
-          מגמת התקדמות
-        </h3>
-
-        <div
-          className="flex flex-wrap items-center gap-2.5 text-xs font-bold text-brand-olive/70 bg-white border border-brand-sand p-2 rounded-lg shadow-soft"
-          dir="rtl"
-        >
-          <span className="text-brand-sage">מקרא:</span>
-          <span>🥄 טעימה</span>
-          <span>🥣 חצי מנה</span>
-          <span>🍲 מנה שלמה</span>
+          <span
+            className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border shrink-0 ${
+              hasAllergy
+                ? 'bg-red-50 text-red-800 border-red-200'
+                : eatenExposures >= REQUIRED_EXPOSURES
+                  ? 'bg-brand-on-primary-container text-brand-sage border-brand-sage/20'
+                  : 'bg-brand-cream text-brand-sage border-brand-sand'
+            }`}
+          >
+            {hasAllergy ? '⚠️ רגישות' : `${Math.min(eatenExposures, REQUIRED_EXPOSURES)}/${REQUIRED_EXPOSURES}`}
+          </span>
         </div>
 
-        <div className="h-44 w-full bg-white border border-brand-sand/40 rounded-lg p-3 shadow-soft" dir="ltr">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart
-              data={[...food.attempts].reverse().map((a, i) => ({
-                name: `ט#${i + 1}`,
-                date: formatLocalDateHe(a.date),
-                reactionValue:
-                  a.reaction === 'אהב/ה' ? 3 : a.reaction === 'ניטרלי' ? 2 : a.reaction === 'סירב/ה' ? 1 : 0,
-                reaction: reactionLabel(a.reaction, babySex),
-                amount: a.amount,
-              }))}
-              margin={{ top: 10, right: 10, bottom: 0, left: -25 }}
-            >
-              <CartesianGrid strokeDasharray="6 6" vertical={false} stroke="#EFEEEB" />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: '#94a3b8', fontWeight: 500 }} />
-              <YAxis
-                domain={[0, 3]}
-                ticks={[0, 1, 2, 3]}
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={(val) => (val === 3 ? '😍' : val === 2 ? '😐' : val === 1 ? '🙅' : '⚠️')}
-                tick={{ fontSize: 13 }}
-              />
-              <Tooltip
-                contentStyle={{
-                  borderRadius: '8px',
-                  border: '1px solid #EFEEEB',
-                  boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-                  textAlign: 'right',
-                  fontSize: '11px',
-                  fontWeight: 'bold',
-                }}
-                formatter={(_val: unknown, _name: unknown, props: { payload?: { reaction?: string; amount?: string } }) => [
-                  `${props.payload?.reaction || ''} ${AMOUNT_ICONS[props.payload?.amount || ''] || ''}`,
-                  'תגובה',
-                ]}
-                labelFormatter={(label, payload) => payload?.[0]?.payload?.date || label}
-              />
-              <Line
-                type="monotone"
-                dataKey="reactionValue"
-                stroke="#475B4C"
-                strokeWidth={2}
-                dot={{ r: 3, strokeWidth: 1.5, fill: '#fff', stroke: '#475B4C' }}
-                activeDot={{ r: 5, fill: '#475B4C', stroke: '#fff', strokeWidth: 1.5 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+        {/* 3-slot Exposure Progress Bar */}
+        <div className="grid grid-cols-3 gap-1.5" aria-label={`התקדמות חשיפות: ${Math.min(eatenExposures, REQUIRED_EXPOSURES)} מתוך ${REQUIRED_EXPOSURES}`}>
+          {Array.from({ length: REQUIRED_EXPOSURES }).map((_, i) => (
+            <div
+              key={i}
+              className={`h-2 rounded-full transition-all ${
+                hasAllergy
+                  ? 'bg-red-200'
+                  : i < eatenExposures
+                    ? 'bg-brand-sage'
+                    : 'bg-brand-sand'
+              }`}
+            />
+          ))}
+        </div>
+
+        {/* Chronological Reaction Pills (separates preference reactions from medical alerts) */}
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {chronological.map((a, idx) => {
+            const isAllergic = a.reaction === 'תגובה אלרגית';
+            const emoji =
+              a.reaction === 'אהב/ה'
+                ? '😍'
+                : a.reaction === 'ניטרלי'
+                  ? '😐'
+                  : a.reaction === 'סירב/ה'
+                    ? '🙅'
+                    : '⚠️';
+            const cls =
+              a.reaction === 'אהב/ה'
+                ? 'bg-brand-on-primary-container/70 text-brand-sage border-brand-sage/25'
+                : isAllergic
+                  ? 'bg-red-100 text-red-800 border-red-300 ring-1 ring-red-200'
+                  : a.reaction === 'סירב/ה'
+                    ? 'bg-amber-50 text-amber-900 border-amber-200'
+                    : 'bg-brand-sand/60 text-brand-olive border-brand-sand';
+            return (
+              <span
+                key={a.id}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold ${cls}`}
+              >
+                <span className="text-brand-olive/70">#{idx + 1}</span>
+                <span>{emoji}</span>
+                <span>{reactionLabel(a.reaction, babySex)}</span>
+                <span className="text-[11px] font-semibold opacity-80">{AMOUNT_ICONS[a.amount]}</span>
+              </span>
+            );
+          })}
         </div>
       </div>
 
+      {/* Attempts Timeline */}
       <div className="flex flex-col gap-3">
         <h3 className="text-sm font-serif font-bold flex items-center gap-1.5 text-brand-olive">
           <div className="bg-brand-cream p-1.5 rounded border border-brand-sand/50 text-brand-sage shadow-soft">
@@ -148,9 +174,14 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
               attempt.reaction === 'תגובה אלרגית'
                 ? formatReactionDetails(attempt.reactionDetails, { includeSymptoms: false })
                 : '';
+            const isHighlighted = focusAttemptId === attempt.id;
 
             return (
-              <div key={attempt.id} className="flex items-start gap-3 relative z-10">
+              <div
+                key={attempt.id}
+                id={`attempt-card-${attempt.id}`}
+                className="flex items-start gap-3 relative z-10"
+              >
                 <div
                   className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center shadow-soft border-2 border-white ${
                     attempt.reaction === 'אהב/ה'
@@ -163,10 +194,14 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                   <span className="text-xs font-bold">{food.attempts.length - index}</span>
                 </div>
 
-                <div className="flex-1 bg-white p-4 rounded-lg border border-brand-sand/40 shadow-soft">
+                <div
+                  className={`flex-1 bg-white p-3.5 rounded-xl border shadow-soft transition-all ${
+                    isHighlighted ? 'border-brand-sage ring-2 ring-brand-sage/20' : 'border-brand-sand/50'
+                  }`}
+                >
                   <div className="flex justify-between items-start gap-2 mb-1.5">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-brand-olive">טעימה של {food.name}</p>
+                      <p className="text-sm font-bold text-brand-olive">טעימה של {food.name}</p>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span className="text-xs font-bold text-brand-olive/70">
                           {formatLocalDateHe(attempt.date)}
@@ -189,7 +224,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
 
                     <div className="flex items-center gap-1 shrink-0">
                       <div
-                        className={`text-xs px-2 py-0.5 rounded font-bold flex items-center gap-1 shadow-soft border ${
+                        className={`text-xs px-2 py-1 rounded font-bold flex items-center gap-1 shadow-soft border ${
                           attempt.reaction === 'אהב/ה'
                             ? 'bg-brand-on-primary-container text-brand-sage border-brand-sage/20'
                             : attempt.reaction === 'תגובה אלרגית'
@@ -202,7 +237,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                         {attempt.reaction === 'אהב/ה' && <span className="text-xs">😍</span>}
                         {attempt.reaction === 'ניטרלי' && <span className="text-xs">😐</span>}
                         {attempt.reaction === 'סירב/ה' && <span className="text-xs">🙅</span>}
-                        {attempt.reaction === 'תגובה אלרגית' && <AlertCircle size={10} strokeWidth={2.5} />}
+                        {attempt.reaction === 'תגובה אלרגית' && <AlertCircle size={11} strokeWidth={2.5} />}
                         <span>{reactionLabel(attempt.reaction, babySex)}</span>
                       </div>
                       <button
@@ -210,18 +245,18 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                         onClick={() => setEditingAttemptId(editingAttemptId === attempt.id ? null : attempt.id)}
                         title="עריכת טעימה"
                         aria-label="עריכת טעימה"
-                        className="p-2 rounded text-brand-olive/70 hover:text-brand-sage hover:bg-brand-cream transition-colors"
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-brand-olive/75 hover:text-brand-sage hover:bg-brand-cream transition-colors"
                       >
-                        <Edit3 size={14} />
+                        <Edit3 size={16} />
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeleteAttempt(attempt.id)}
                         title="מחיקת טעימה"
                         aria-label="מחיקת טעימה"
-                        className="p-2 rounded text-brand-olive/70 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-brand-olive/75 hover:text-red-600 hover:bg-red-50 transition-colors"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={16} />
                       </button>
                     </div>
                   </div>
@@ -268,7 +303,7 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
                         </div>
                       )}
                       {freeNotes && (
-                        <div className="text-xs text-brand-olive/80 mt-2 bg-brand-cream/30 p-2.5 rounded-lg italic font-medium leading-relaxed border border-brand-sand/30">
+                        <div className="text-sm text-brand-olive/80 mt-2 bg-brand-cream/30 p-2.5 rounded-lg italic font-medium leading-relaxed border border-brand-sand/30">
                           {renderNotes(freeNotes)}
                         </div>
                       )}

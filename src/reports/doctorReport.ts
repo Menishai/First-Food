@@ -12,10 +12,11 @@
 import type { AllergenGroup, FoodItem, Profile, Status } from '../types';
 import { STAGES_CONFIG } from '../data/stages';
 import { REPORT_DISCLAIMER_TEXT } from '../data/legal';
-import { countEatenExposures, escapeHtml } from '../utils/security';
+import { countEatenExposures, escapeHtml, REQUIRED_EXPOSURES } from '../utils/security';
 import { attemptNoteText } from '../utils/exportUtils';
 import { daysBetween, getBabyAge, getFeedingBirthDate, getLocalDateString, usesCorrectedAge } from '../utils/babyUtils';
 import { getSupplementPlan } from '../utils/insights';
+import { babyNoun, reactionLabel } from '../utils/gender';
 
 export interface DoctorReportInput {
   profile: Pick<Profile, 'name' | 'birthDate' | 'sex' | 'gestationalWeeks' | 'allergyRisk' | 'supplementLog'>;
@@ -249,10 +250,10 @@ const exposureGridSvg = (rows: { name: string; marks: (DayMark | null)[] }[], to
 // ---------------------------------------------------------------------------
 
 export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDateString() }: DoctorReportInput): DoctorReport => {
-  const name = profile.name || 'התינוק/ת';
+  const name = profile.name || babyNoun(profile.sex);
   const completedFoods = foods.filter(f => f.status === 'הושלם');
   const sensitiveFoods = foods.filter(f => f.status === 'רגישות/תגובה');
-  const triedFoods = foods.filter(f => f.attempts.length > 0);
+  const triedFoods = foods.filter(f => f.attempts.length > 0 || Boolean(f.introducedPrior));
   const allAttempts = foods
     .flatMap(f => f.attempts.map(a => ({ ...a, foodName: f.name, foodIcon: f.icon, category: f.category })))
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? ''));
@@ -293,9 +294,13 @@ export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDa
     const matched = foodsInAllergenGroup(foods, mapping);
     let status: Status = 'נעול';
     let count = 0;
+    let eatenCount = 0;
+    let hasPrior = false;
     let lastEaten: string | null = null;
     for (const f of matched) {
       count += f.attempts.length;
+      eatenCount += countEatenExposures(f.attempts);
+      if (f.introducedPrior) hasPrior = true;
       if (f.status === 'רגישות/תגובה') status = 'רגישות/תגובה';
       else if (f.status === 'הושלם' && status !== 'רגישות/תגובה') status = 'הושלם';
       else if (f.status === 'בתהליך' && status === 'נעול') status = 'בתהליך';
@@ -304,7 +309,10 @@ export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDa
         if (!lastEaten || a.date > lastEaten) lastEaten = a.date;
       }
     }
-    const badge = STATUS_BADGE[status];
+    const badge =
+      status === 'הושלם' && hasPrior && eatenCount < REQUIRED_EXPOSURES
+        ? { cls: 'badge-success', text: 'דווח ע"י ההורה' }
+        : STATUS_BADGE[status];
     return `<tr><td><strong>${escapeHtml(mapping.name)}</strong></td><td><span class="badge ${badge.cls}">${escapeHtml(badge.text)}</span></td><td class="center">${count}</td><td class="center">${lastEaten ? escapeHtml(formatDate(lastEaten)) : '—'}</td></tr>`;
   }).join('');
 
@@ -353,13 +361,14 @@ export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDa
     const foodRows = triedFoods
       .map(f => {
         const dates = f.attempts.map(a => a.date).sort();
-        const badge = STATUS_BADGE[f.status];
-        return { f, first: dates[0], last: dates[dates.length - 1], badge };
+        const isPriorOnly = Boolean(f.introducedPrior) && countEatenExposures(f.attempts) < REQUIRED_EXPOSURES && f.status === 'הושלם';
+        const badge = isPriorOnly ? { cls: 'badge-success', text: 'דווח ע"י ההורה' } : STATUS_BADGE[f.status];
+        return { f, first: dates[0] ?? '', last: dates[dates.length - 1] ?? '', badge };
       })
-      .sort((a, b) => a.first.localeCompare(b.first))
+      .sort((a, b) => (a.first || '9999').localeCompare(b.first || '9999'))
       .map(
         ({ f, first, last, badge }) =>
-          `<tr><td><strong>${escapeHtml(f.icon)} ${escapeHtml(f.name)}</strong>${f.isAllergen ? ' <span class="badge badge-warning">אלרגן</span>' : ''}</td><td>${escapeHtml(f.category)}</td><td class="center">${escapeHtml(formatDate(first))}</td><td class="center">${escapeHtml(formatDate(last))}</td><td class="center">${countEatenExposures(f.attempts)} / ${f.attempts.length}</td><td><span class="badge ${badge.cls}">${escapeHtml(badge.text)}</span></td></tr>`
+          `<tr><td><strong>${escapeHtml(f.icon)} ${escapeHtml(f.name)}</strong>${f.isAllergen ? ' <span class="badge badge-warning">אלרגן</span>' : ''}</td><td>${escapeHtml(f.category)}</td><td class="center">${first ? escapeHtml(formatDate(first)) : '—'}</td><td class="center">${last ? escapeHtml(formatDate(last)) : '—'}</td><td class="center">${countEatenExposures(f.attempts)} / ${f.attempts.length}</td><td><span class="badge ${badge.cls}">${escapeHtml(badge.text)}</span></td></tr>`
       )
       .join('');
 
@@ -369,7 +378,7 @@ export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDa
       <h2 class="section-title">🛡️ חשיפות לאלרגנים — 8 השבועות האחרונים</h2>
       ${
         grid.length
-          ? `<div class="chart">${exposureGridSvg(grid, today)}</div><div class="legend"><span style="background:${MARK_COLOR.eaten}"></span>נאכל<span style="background:${MARK_COLOR.refused}"></span>סירב/ה<span style="background:${MARK_COLOR.reaction}"></span>חשד לתגובה</div>`
+          ? `<div class="chart">${exposureGridSvg(grid, today)}</div><div class="legend"><span style="background:${MARK_COLOR.eaten}"></span>נאכל<span style="background:${MARK_COLOR.refused}"></span>${escapeHtml(reactionLabel('סירב/ה', profile.sex))}<span style="background:${MARK_COLOR.reaction}"></span>חשד לתגובה</div>`
           : '<p class="note">לא תועדו חשיפות לאלרגנים ב-8 השבועות האחרונים.</p>'
       }
       ${supplements}

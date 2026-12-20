@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, Crown, ShieldCheck, X } from 'lucide-react';
 import { usePremium, type PaywallPackage } from './PremiumProvider';
@@ -6,6 +6,7 @@ import { PAYWALL_HEADLINES, type PaywallReason } from './config';
 import { isCloudAvailable } from '../cloud/config';
 import { isNativeApp, nativePlatform } from '../native/platform';
 import { legalUrl, PRIVACY_POLICY_URL, TERMS_URL } from '../data/legal';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 const PERIOD_LABEL: Record<PaywallPackage['kind'], string> = { annual: 'לשנה', monthly: 'לחודש', other: '' };
 const NAME_LABEL: Record<PaywallPackage['kind'], string> = { annual: 'שנתי', monthly: 'חודשי', other: 'מנוי' };
@@ -26,6 +27,8 @@ export const Paywall: React.FC<{ reason: PaywallReason }> = ({ reason }) => {
   const store = nativePlatform() === 'ios' ? 'App Store' : 'Google Play';
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  useModalA11y(modalRef, premium.closePaywall);
 
   useEffect(() => {
     if (!selected && premium.packages.length) setSelected(premium.packages[0].id);
@@ -71,10 +74,12 @@ export const Paywall: React.FC<{ reason: PaywallReason }> = ({ reason }) => {
       dir="rtl"
     >
       <motion.div
+        ref={modalRef}
+        tabIndex={-1}
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 30, opacity: 0 }}
-        className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-xl shadow-xl flex flex-col max-h-[92dvh] overflow-hidden pb-[env(safe-area-inset-bottom)]"
+        className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-xl shadow-xl flex flex-col max-h-[92dvh] overflow-hidden pb-[env(safe-area-inset-bottom)] outline-none"
       >
         <div className="relative bg-brand-sage text-white px-5 pt-5 pb-4 text-right">
           <button

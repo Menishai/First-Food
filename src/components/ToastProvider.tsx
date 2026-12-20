@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -42,6 +43,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const confirmRef = useRef<HTMLDivElement>(null);
 
   const dismissToast = useCallback((id: string) => {
     const timer = timersRef.current.get(id);
@@ -83,14 +85,8 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [confirmState]
   );
 
-  useEffect(() => {
-    if (!confirmState) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleConfirmChoice(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmState, handleConfirmChoice]);
+  const cancelConfirm = useCallback(() => handleConfirmChoice(false), [handleConfirmChoice]);
+  useModalA11y(confirmRef, cancelConfirm, Boolean(confirmState));
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -180,10 +176,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             onClick={(e) => e.target === e.currentTarget && handleConfirmChoice(false)}
           >
             <motion.div
+              ref={confirmRef}
+              tabIndex={-1}
               initial={{ scale: 0.95, opacity: 0, y: 8 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 8 }}
-              className="bg-white w-full max-w-sm rounded-2xl border border-brand-sand/60 shadow-2xl p-6 flex flex-col gap-4 text-right"
+              className="bg-white w-full max-w-sm rounded-2xl border border-brand-sand/60 shadow-2xl p-6 flex flex-col gap-4 text-right outline-none"
             >
               <div className="flex items-start gap-3">
                 <div

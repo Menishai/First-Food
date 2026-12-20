@@ -158,7 +158,9 @@ export const AllergenUpkeepCard: React.FC<{
             <span className="flex flex-col min-w-0">
               <span className="text-sm font-bold text-brand-olive truncate">{food.name}</span>
               <span className="text-xs font-semibold text-brand-olive/70">
-                לפני {daysSince} ימים ({formatLocalDateHe(lastEaten)})
+                {lastEaten && daysSince !== null
+                  ? `לפני ${daysSince} ימים (${formatLocalDateHe(lastEaten)})`
+                  : 'סומן שכבר בתפריט — הציעו השבוע'}
               </span>
             </span>
           </button>

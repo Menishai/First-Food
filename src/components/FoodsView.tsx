@@ -1,28 +1,75 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFoodContext } from '../context';
-import { Category } from '../types';
+import { Category, Status } from '../types';
 import { getBabyAge, getFeedingBirthDate, getRecommendedPhaseInfo, usesCorrectedAge } from '../utils/babyUtils';
+import { matchesFoodSearch } from '../utils/foodSearch';
 import { FoodCard } from './FoodCard';
 import { FoodListItem } from './FoodListItem';
-import { Baby, Search, ListFilter, LayoutGrid, List, Plus, X, RotateCcw, ShieldAlert } from 'lucide-react';
+import { Baby, Search, SlidersHorizontal, LayoutGrid, List, Plus, X, RotateCcw, ShieldAlert } from 'lucide-react';
 import { initialFoods } from '../data';
+
+export type FoodSortOrder =
+  | 'recommended'
+  | 'name-asc'
+  | 'name-desc'
+  | 'status-tried'
+  | 'status-untried'
+  | 'completed';
+
+export type FoodStatusFilter = 'all' | Status;
 
 interface FoodsViewProps {
   searchQuery: string;
   setSearchQuery: (query: string) => void;
-  sortOrder: 'recommended' | 'name-asc' | 'name-desc' | 'status-tried' | 'status-untried' | 'completed';
-  setSortOrder: (order: 'recommended' | 'name-asc' | 'name-desc' | 'status-tried' | 'status-untried' | 'completed') => void;
+  sortOrder: FoodSortOrder;
+  setSortOrder: (order: FoodSortOrder) => void;
   viewMode: 'grid' | 'list';
   setViewMode: (mode: 'grid' | 'list') => void;
-  selectedCategory: Category | 'הכל' | 'רגישויות';
-  setSelectedCategory: (category: Category | 'הכל' | 'רגישויות') => void;
+  selectedCategory: Category | 'הכל';
+  setSelectedCategory: (category: Category | 'הכל') => void;
   selectedStage: 'all' | 1 | 2 | 3;
   setSelectedStage: (stage: 'all' | 1 | 2 | 3) => void;
+  selectedStatus: FoodStatusFilter;
+  setSelectedStatus: (status: FoodStatusFilter) => void;
   setSelectedFoodId: (id: string | null) => void;
   setIsCreateFoodModalOpen: (open: boolean) => void;
   setIsGuidelinesOpen: (open: boolean) => void;
 }
+
+const CATEGORIES: (Category | 'הכל')[] = [
+  'הכל',
+  'ירקות',
+  'פירות',
+  'חלבונים',
+  'אלרגנים',
+  'דגנים',
+  'תיבול',
+];
+
+const STAGES: { id: 'all' | 1 | 2 | 3; label: string; sub?: string }[] = [
+  { id: 'all', label: 'הכל' },
+  { id: 1, label: 'שלב 1', sub: '6+ח׳' },
+  { id: 2, label: 'שלב 2', sub: '7–8ח׳' },
+  { id: 3, label: 'שלב 3', sub: '9–12ח׳' },
+];
+
+const STATUS_FILTERS: { id: FoodStatusFilter; label: string }[] = [
+  { id: 'all', label: 'הכל' },
+  { id: 'נעול', label: 'טרם נוסה' },
+  { id: 'בתהליך', label: 'בתהליך' },
+  { id: 'הושלם', label: 'הושלם' },
+  { id: 'רגישות/תגובה', label: 'רגישויות' },
+];
+
+const SORT_OPTIONS: { id: FoodSortOrder; label: string; short: string }[] = [
+  { id: 'recommended', label: 'מומלץ (ברירת מחדל)', short: 'מומלץ' },
+  { id: 'name-asc', label: 'א-ת', short: 'א-ת' },
+  { id: 'name-desc', label: 'ת-א', short: 'ת-א' },
+  { id: 'status-tried', label: 'נוסה תחילה', short: 'נוסה' },
+  { id: 'status-untried', label: 'טרם נוסה תחילה', short: 'טרם נוסה' },
+  { id: 'completed', label: 'הושלם תחילה', short: 'הושלם' },
+];
 
 export const FoodsView: React.FC<FoodsViewProps> = ({
   searchQuery,
@@ -35,60 +82,48 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   setSelectedCategory,
   selectedStage,
   setSelectedStage,
+  selectedStatus,
+  setSelectedStatus,
   setSelectedFoodId,
   setIsCreateFoodModalOpen,
   setIsGuidelinesOpen,
 }) => {
   const { foods, activeProfile } = useFoodContext();
-  const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
-
-  const categories: (Category | 'הכל' | 'רגישויות')[] = [
-    'הכל',
-    'ירקות',
-    'פירות',
-    'חלבונים',
-    'אלרגנים',
-    'דגנים',
-    'תיבול',
-    'רגישויות',
-  ];
-
-  // Compact 4-column stages (all 4 visible simultaneously — ZERO horizontal swiping needed!)
-  const stages: { id: 'all' | 1 | 2 | 3; label: string; sub?: string }[] = [
-    { id: 'all', label: 'הכל' },
-    { id: 1, label: 'שלב 1', sub: '6+ח׳' },
-    { id: 2, label: 'שלב 2', sub: '7–8ח׳' },
-    { id: 3, label: 'שלב 3', sub: '9–12ח׳' },
-  ];
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
   let filteredFoods =
     selectedCategory === 'הכל'
       ? foods
-      : selectedCategory === 'רגישויות'
-        ? foods.filter(f => f.status === 'רגישות/תגובה')
-        : selectedCategory === 'אלרגנים'
-          ? foods.filter(f => f.isAllergen || f.category === 'אלרגנים')
-          : foods.filter(f => f.category === selectedCategory);
+      : selectedCategory === 'אלרגנים'
+        ? foods.filter(f => f.isAllergen || f.category === 'אלרגנים')
+        : foods.filter(f => f.category === selectedCategory);
 
   if (selectedStage !== 'all') {
     filteredFoods = filteredFoods.filter(f => (f.recommendedPhase || 1) === selectedStage);
   }
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  if (normalizedQuery) {
-    filteredFoods = filteredFoods.filter(
-      f =>
-        f.name.toLowerCase().includes(normalizedQuery) ||
-        f.category.toLowerCase().includes(normalizedQuery)
-    );
+  if (selectedStatus !== 'all') {
+    filteredFoods = filteredFoods.filter(f => f.status === selectedStatus);
   }
 
-  const hasActiveFilters =
-    selectedCategory !== 'הכל' || selectedStage !== 'all' || normalizedQuery.length > 0;
+  const normalizedQuery = searchQuery.trim();
+  if (normalizedQuery) {
+    filteredFoods = filteredFoods.filter(f => matchesFoodSearch(f, normalizedQuery));
+  }
+
+  const activePanelFilterCount =
+    (selectedStage !== 'all' ? 1 : 0) +
+    (selectedCategory !== 'הכל' ? 1 : 0) +
+    (selectedStatus !== 'all' ? 1 : 0) +
+    (sortOrder !== 'recommended' ? 1 : 0);
+
+  const hasActiveFilters = activePanelFilterCount > 0 || normalizedQuery.length > 0;
 
   const resetFilters = () => {
     setSelectedCategory('הכל');
     setSelectedStage('all');
+    setSelectedStatus('all');
+    setSortOrder('recommended');
     setSearchQuery('');
   };
 
@@ -130,8 +165,11 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   const babyAge = getBabyAge(activeProfile?.birthDate, activeProfile?.sex);
   const correctedAge = isCorrected ? getBabyAge(feedingBirthDate, activeProfile?.sex) : null;
 
+  const activeStatusLabel = STATUS_FILTERS.find(s => s.id === selectedStatus)?.label;
+  const activeSortShort = SORT_OPTIONS.find(s => s.id === sortOrder)?.short;
+
   return (
-    <div className="flex flex-col gap-3.5 duration-400">
+    <div className="flex flex-col gap-3 duration-400">
       {/* Compact Age Tip Banner */}
       {babyAge && (
         <div className="bg-white border border-brand-sand/50 rounded-xl px-3.5 py-2.5 flex gap-2.5 items-center justify-between relative overflow-hidden shadow-soft">
@@ -140,7 +178,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             <div className="bg-brand-cream p-1.5 rounded-lg border border-brand-sand/30 shrink-0 text-brand-sage">
               <Baby size={16} strokeWidth={2.5} />
             </div>
-            <p className="text-brand-olive/75 text-xs leading-snug font-semibold line-clamp-2">
+            <p className="text-brand-olive/80 text-xs leading-snug font-semibold line-clamp-2">
               <strong className="text-brand-sage">
                 {correctedAge ? `${babyAge} (מתוקן: ${correctedAge})` : babyAge}:{' '}
               </strong>
@@ -151,206 +189,289 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             type="button"
             onClick={() => setIsGuidelinesOpen(true)}
             title="דגשי בטיחות וחירום"
-            className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs font-bold hover:bg-red-100 transition-colors"
+            className="shrink-0 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs font-bold hover:bg-red-100 transition-colors"
           >
-            <ShieldAlert size={12} />
+            <ShieldAlert size={13} />
             בטיחות
           </button>
         </div>
       )}
 
-      {/* Search & Controls */}
-      <div className="flex flex-col gap-2.5">
+      {/* Compact Single-Row Search + Collapsible Filter & Sort Trigger */}
+      <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-olive/70" />
+          <div className="relative flex-1 min-w-0">
+            <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-olive/70" />
             <input
-              type="text"
-              placeholder="חיפוש מזון..."
+              type="search"
+              placeholder="חיפוש מזון (אבוקדו, אגוזים, דג...)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="חיפוש מזון"
-              className="w-full bg-white border border-brand-sand/60 rounded-lg pr-9 pl-8 py-2 text-xs font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage/30 outline-none transition-all placeholder:text-brand-olive/55"
+              className="w-full bg-white border border-brand-sand/70 rounded-xl pr-9 pl-8 py-2.5 text-sm font-semibold text-brand-olive shadow-soft focus:ring-2 focus:ring-brand-sage/15 focus:border-brand-sage outline-none transition-all placeholder:text-brand-olive/60"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="ניקוי חיפוש"
-                className="absolute left-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-brand-olive/70 hover:text-brand-olive"
+                className="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-brand-olive/75 hover:bg-brand-cream hover:text-brand-olive"
               >
-                <X size={13} />
+                <X size={15} />
               </button>
             )}
           </div>
 
-          <div className="flex bg-white p-1 rounded-lg border border-brand-sand/50 shadow-soft gap-0.5 shrink-0">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsSortMenuOpen(!isSortMenuOpen)}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded transition-all ${
-                  isSortMenuOpen
-                    ? 'bg-brand-sage text-white shadow-soft'
-                    : 'text-brand-olive/70 hover:text-brand-sage hover:bg-brand-cream'
-                }`}
-                title="מיון"
-                aria-label="מיון רשימה"
-              >
-                <ListFilter size={14} />
-                <span className="text-xs font-bold select-none">
-                  {sortOrder === 'recommended' && 'מומלץ'}
-                  {sortOrder === 'name-asc' && 'א-ת'}
-                  {sortOrder === 'name-desc' && 'ת-א'}
-                  {sortOrder === 'status-tried' && 'נוסה'}
-                  {sortOrder === 'status-untried' && 'טרם נוסה'}
-                  {sortOrder === 'completed' && 'הושלם'}
-                </span>
-              </button>
-
-              <AnimatePresence>
-                {isSortMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsSortMenuOpen(false)} />
-                    <motion.div
-                      initial={{ opacity: 0, y: 5, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 5, scale: 0.98 }}
-                      className="absolute left-0 top-full mt-2 w-48 bg-white rounded-xl shadow-xl border border-brand-sand z-50 p-1 overflow-hidden"
-                    >
-                      {[
-                        { id: 'recommended', label: 'סדר מומלץ (ברירת מחדל)', icon: '⭐' },
-                        { id: 'name-asc', label: 'א-ת (אלפבית)', icon: 'AZ' },
-                        { id: 'name-desc', label: 'ת-א (הפוך)', icon: 'ZA' },
-                        { id: 'status-tried', label: 'נוסה תחילה', icon: '✔' },
-                        { id: 'status-untried', label: 'טרם נוסה תחילה', icon: '❓' },
-                        { id: 'completed', label: 'הושלם תחילה', icon: '🏆' },
-                      ].map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setSortOrder(opt.id as FoodsViewProps['sortOrder']);
-                            setIsSortMenuOpen(false);
-                          }}
-                          className={`w-full text-right px-3 py-2 text-xs font-bold rounded transition-colors flex items-center justify-between ${
-                            sortOrder === opt.id
-                              ? 'bg-brand-cream text-brand-sage'
-                              : 'text-brand-olive/70 hover:bg-brand-cream'
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          <span className="opacity-45">{opt.icon}</span>
-                        </button>
-                      ))}
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <div className="w-px h-4 bg-brand-sand self-center mx-0.5" />
-
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              aria-label="תצוגת כרטיסים (2 עמודות)"
-              title="כרטיסיות"
-              className={`p-1.5 rounded transition-all ${
-                viewMode === 'grid'
-                  ? 'bg-brand-sage text-white shadow-soft'
-                  : 'text-brand-olive/70 hover:text-brand-sage hover:bg-brand-cream'
-              }`}
-            >
-              <LayoutGrid size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              aria-label="תצוגה צפופה (2 עמודות)"
-              title="רשימה צפופה (2 עמודות)"
-              className={`p-1.5 rounded transition-all ${
-                viewMode === 'list'
-                  ? 'bg-brand-sage text-white shadow-soft'
-                  : 'text-brand-olive/70 hover:text-brand-sage hover:bg-brand-cream'
-              }`}
-            >
-              <List size={15} />
-            </button>
-          </div>
-        </div>
-
-        {/* Stage Filter: 4-column full-visibility segmented grid (ZERO swiping needed!) */}
-        <div className="grid grid-cols-4 gap-1.5">
-          {stages.map((st) => {
-            const isSelected = selectedStage === st.id;
-            return (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => setSelectedStage(st.id)}
-                className={`py-1.5 px-1 rounded-xl text-center transition-all border shadow-soft flex flex-col items-center justify-center leading-tight ${
-                  isSelected
-                    ? 'bg-brand-sage text-white border-brand-sage'
-                    : 'bg-white text-brand-olive/75 border-brand-sand/60 hover:bg-brand-cream/60'
+          <button
+            type="button"
+            onClick={() => setIsFiltersOpen(open => !open)}
+            aria-expanded={isFiltersOpen}
+            aria-controls="foods-filter-panel"
+            className={`shrink-0 flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold shadow-soft transition-all ${
+              isFiltersOpen || activePanelFilterCount > 0
+                ? 'bg-brand-sage text-white border-brand-sage'
+                : 'bg-white text-brand-olive border-brand-sand/70 hover:bg-brand-cream'
+            }`}
+          >
+            <SlidersHorizontal size={15} />
+            <span>סינון ומיון</span>
+            {activePanelFilterCount > 0 && (
+              <span
+                className={`min-w-[18px] h-[18px] px-1 rounded-full text-xs font-extrabold flex items-center justify-center ${
+                  isFiltersOpen || activePanelFilterCount > 0
+                    ? 'bg-white text-brand-sage'
+                    : 'bg-brand-sage text-white'
                 }`}
               >
-                <span className="text-xs font-bold">{st.label}</span>
-                {st.sub && (
-                  <span className={`text-xs font-semibold ${isSelected ? 'text-white/80' : 'text-brand-olive/70'}`}>
-                    {st.sub}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                {activePanelFilterCount}
+              </span>
+            )}
+          </button>
         </div>
 
-        {/* Category Filter: 4x2 full-visibility compact pill grid (ALL 8 categories visible at once — ZERO swiping!) */}
-        <div className="grid grid-cols-4 gap-1.5">
-          {categories.map((cat) => {
-            const isAllergen = cat === 'רגישויות' || cat === 'אלרגנים';
-            const isSelected = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`py-1.5 px-1 rounded-lg text-xs font-bold transition-all border text-center truncate ${
-                  isSelected
-                    ? isAllergen
-                      ? 'bg-red-700 text-white border-red-700 shadow-soft'
-                      : 'bg-brand-primary text-white border-brand-primary shadow-soft'
-                    : isAllergen
-                      ? 'bg-white text-red-700/85 border-red-200 hover:bg-red-50/50'
-                      : 'bg-white text-brand-olive/70 border-brand-sand/60 hover:bg-brand-cream'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Active filter bar */}
+        {/* Removable Active Filter Chips Row — ALWAYS visible so parents never forget a filter is active */}
         {hasActiveFilters && (
-          <div className="flex items-center justify-between px-1 text-xs">
-            <span className="font-bold text-brand-olive/70">
-              מציג {filteredFoods.length} מתוך {foods.length} מזונות
+          <div className="flex flex-wrap items-center gap-1.5 px-0.5" aria-label="סינונים פעילים">
+            {selectedStage !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedStage('all')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-sage text-white text-xs font-bold shadow-soft"
+              >
+                <span>שלב {selectedStage}</span>
+                <X size={12} />
+              </button>
+            )}
+            {selectedCategory !== 'הכל' && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('הכל')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shadow-soft ${
+                  selectedCategory === 'אלרגנים' ? 'bg-amber-700 text-white' : 'bg-brand-primary text-white'
+                }`}
+              >
+                <span>{selectedCategory}</span>
+                <X size={12} />
+              </button>
+            )}
+            {selectedStatus !== 'all' && activeStatusLabel && (
+              <button
+                type="button"
+                onClick={() => setSelectedStatus('all')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold shadow-soft ${
+                  selectedStatus === 'רגישות/תגובה' ? 'bg-red-700 text-white' : 'bg-brand-olive text-white'
+                }`}
+              >
+                <span>{activeStatusLabel}</span>
+                <X size={12} />
+              </button>
+            )}
+            {sortOrder !== 'recommended' && activeSortShort && (
+              <button
+                type="button"
+                onClick={() => setSortOrder('recommended')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-brand-olive border border-brand-sand text-xs font-bold shadow-soft"
+              >
+                <span>מיון: {activeSortShort}</span>
+                <X size={12} />
+              </button>
+            )}
+            <span className="text-xs font-bold text-brand-olive/75 mr-auto">
+              {filteredFoods.length} מתוך {foods.length}
             </span>
             <button
               type="button"
               onClick={resetFilters}
-              className="flex items-center gap-1 text-brand-sage font-bold hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-bold text-brand-sage hover:underline px-1.5 py-1"
             >
-              <RotateCcw size={11} />
-              ניקוי סינון
+              <RotateCcw size={12} />
+              <span>ניקוי הכל</span>
             </button>
           </div>
         )}
+
+        {/* Collapsible Filter & Sort Panel — ZERO horizontal scrolling, all grids fully visible */}
+        <AnimatePresence initial={false}>
+          {isFiltersOpen && (
+            <motion.div
+              id="foods-filter-panel"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="bg-white border border-brand-sand/70 rounded-xl p-3.5 shadow-soft flex flex-col gap-3">
+                {/* Stages: 4-col grid */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-brand-olive/75">שלב התפתחותי</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {STAGES.map(st => {
+                      const isSelected = selectedStage === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setSelectedStage(st.id)}
+                          className={`py-1.5 px-1 rounded-lg text-center transition-all border flex flex-col items-center justify-center leading-tight ${
+                            isSelected
+                              ? 'bg-brand-sage text-white border-brand-sage shadow-soft'
+                              : 'bg-brand-cream/40 text-brand-olive border-brand-sand/60 hover:bg-brand-cream'
+                          }`}
+                        >
+                          <span className="text-xs font-bold">{st.label}</span>
+                          {st.sub && (
+                            <span className={`text-[11px] font-semibold ${isSelected ? 'text-white/85' : 'text-brand-olive/70'}`}>
+                              {st.sub}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Categories: full wrap grid, no horizontal swipe */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-brand-olive/75">קטגוריה</span>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {CATEGORIES.map(cat => {
+                      const isAllergen = cat === 'אלרגנים';
+                      const isSelected = selectedCategory === cat;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setSelectedCategory(cat)}
+                          className={`py-2 px-1 rounded-lg text-xs font-bold transition-all border text-center truncate ${
+                            isSelected
+                              ? isAllergen
+                                ? 'bg-amber-700 text-white border-amber-700 shadow-soft'
+                                : 'bg-brand-primary text-white border-brand-primary shadow-soft'
+                              : isAllergen
+                                ? 'bg-amber-50/60 text-amber-900 border-amber-200 hover:bg-amber-50'
+                                : 'bg-brand-cream/40 text-brand-olive border-brand-sand/60 hover:bg-brand-cream'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Status Filter (separate from Categories!) */}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-brand-olive/75">סטטוס</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {STATUS_FILTERS.map(st => {
+                      const isSelected = selectedStatus === st.id;
+                      const isSensitive = st.id === 'רגישות/תגובה';
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setSelectedStatus(st.id)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                            isSelected
+                              ? isSensitive
+                                ? 'bg-red-700 text-white border-red-700 shadow-soft'
+                                : 'bg-brand-sage text-white border-brand-sage shadow-soft'
+                              : isSensitive
+                                ? 'bg-red-50/60 text-red-800 border-red-200 hover:bg-red-50'
+                                : 'bg-brand-cream/40 text-brand-olive border-brand-sand/60 hover:bg-brand-cream'
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Sort & View Mode */}
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-brand-sand/40">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-brand-olive/75">מיון ותצוגה</span>
+                    <div className="flex bg-brand-cream/60 p-0.5 rounded-lg border border-brand-sand/60 gap-0.5">
+                      <button
+                        type="button"
+                        aria-pressed={viewMode === 'grid'}
+                        onClick={() => setViewMode('grid')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-bold transition-all ${
+                          viewMode === 'grid'
+                            ? 'bg-brand-sage text-white shadow-soft'
+                            : 'text-brand-olive/75 hover:text-brand-olive'
+                        }`}
+                      >
+                        <LayoutGrid size={13} />
+                        <span>כרטיסיות</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={viewMode === 'list'}
+                        onClick={() => setViewMode('list')}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-bold transition-all ${
+                          viewMode === 'list'
+                            ? 'bg-brand-sage text-white shadow-soft'
+                            : 'text-brand-olive/75 hover:text-brand-olive'
+                        }`}
+                      >
+                        <List size={13} />
+                        <span>צפוף</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SORT_OPTIONS.map(opt => {
+                      const isSelected = sortOrder === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setSortOrder(opt.id)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border ${
+                            isSelected
+                              ? 'bg-brand-olive text-white border-brand-olive shadow-soft'
+                              : 'bg-brand-cream/40 text-brand-olive border-brand-sand/60 hover:bg-brand-cream'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Foods Collection — ALWAYS 2 columns on mobile (both visual grid & compact list!) */}
+      {/* Foods Collection — ALWAYS 2 columns on mobile (crisp at 360px+) */}
       <div className="flex-1">
         {filteredFoods.length > 0 ? (
           viewMode === 'grid' ? (
@@ -374,7 +495,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             <h2 className="text-base font-serif font-bold text-brand-olive">
               {hasActiveFilters ? 'אין מזונות התואמים לסינון הנוכחי' : 'לא מצאתם את המאכל?'}
             </h2>
-            <p className="text-xs text-brand-olive/70 mt-1 mb-4">
+            <p className="text-xs text-brand-olive/75 mt-1 mb-4">
               {hasActiveFilters ? 'אפשר לאפס סינון או להוסיף מאכל מותאם אישית' : 'תוכלו להוסיף אותו ידנית'}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -407,7 +528,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
           <button
             type="button"
             onClick={() => setIsCreateFoodModalOpen(true)}
-            className="flex items-center gap-1.5 text-brand-sage font-bold py-2 px-4 rounded-lg border-2 border-dashed border-brand-sage/20 hover:border-brand-sage/40 hover:bg-brand-sage/5 transition-all text-xs"
+            className="flex items-center gap-1.5 text-brand-sage font-bold py-2 px-4 rounded-lg border-2 border-dashed border-brand-sage/25 hover:border-brand-sage/45 hover:bg-brand-sage/5 transition-all text-xs"
           >
             <Plus size={15} strokeWidth={2.5} />
             הוספת מאכל מותאם אישית

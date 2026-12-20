@@ -10,7 +10,7 @@
  */
 import type { AllergyRisk, Attempt, Profile, SupplementDay } from '../types';
 import { initialFoods } from '../data';
-import { generateId, sanitizeImportedProfile, TOMBSTONE_MAX_AGE_MS } from '../utils/security';
+import { generateId, mergeIntroducedPrior, sanitizeImportedProfile, TOMBSTONE_MAX_AGE_MS } from '../utils/security';
 
 export const CLOUD_SCHEMA_VERSION = 1 as const;
 /** Firestore's limit is 1 MiB per document; stay well below it. */
@@ -21,6 +21,9 @@ export type CloudAttempt = Omit<Attempt, 'photo'>;
 
 export interface CloudFoodLog {
   ack?: true;
+  /** Parent marked food as already eaten before using the app; merged LWW via `priorAt`. */
+  prior?: true;
+  priorAt?: number;
   attempts: CloudAttempt[];
 }
 
@@ -115,8 +118,14 @@ export const toCloudProfile = (profile: Profile): CloudProfile => {
     const attempts = food.attempts
       .map(({ photo: _photo, ...rest }) => compact(rest) as CloudAttempt)
       .sort(byDateDescThenId);
-    if (attempts.length > 0 || food.allergenWarningAcknowledged) {
-      foods[food.id] = compact({ ack: food.allergenWarningAcknowledged ? (true as const) : undefined, attempts });
+    const hasPrior = food.introducedPrior === true || food.introducedPriorAt !== undefined;
+    if (attempts.length > 0 || food.allergenWarningAcknowledged || hasPrior) {
+      foods[food.id] = compact({
+        ack: food.allergenWarningAcknowledged ? (true as const) : undefined,
+        prior: food.introducedPrior ? (true as const) : undefined,
+        priorAt: food.introducedPriorAt,
+        attempts,
+      });
     }
     if (isCustomFoodId(food.id)) {
       customFoods.push(
@@ -156,9 +165,14 @@ export const toCloudProfile = (profile: Profile): CloudProfile => {
 
 /**
  * Builds a local profile from a cloud document. Device-only data (photos, the
- * avatar, custom food images, reminders) is carried over from `local`.
+ * avatar, custom food images, reminders) is carried over from `local` and/or
+ * the dedicated IndexedDB `photos` store (`photoLookup`).
  */
-export const fromCloudProfile = (cloud: CloudProfile, local?: Profile): Profile => {
+export const fromCloudProfile = (
+  cloud: CloudProfile,
+  local?: Profile,
+  photoLookup?: ReadonlyMap<string, string>
+): Profile => {
   const localAttempts = new Map<string, Attempt>();
   const localFoods = new Map(local?.foods.map(f => [f.id, f]) ?? []);
   for (const food of local?.foods ?? []) for (const a of food.attempts) localAttempts.set(a.id, a);
@@ -172,14 +186,23 @@ export const fromCloudProfile = (cloud: CloudProfile, local?: Profile): Profile 
 
   const withPhotos = (attempts: unknown): Attempt[] =>
     (Array.isArray(attempts) ? attempts : []).filter(isRecord).map(a => {
-      const photo = typeof a.id === 'string' ? localAttempts.get(a.id)?.photo : undefined;
+      const photo =
+        typeof a.id === 'string'
+          ? (localAttempts.get(a.id)?.photo ?? photoLookup?.get(a.id))
+          : undefined;
       return (photo ? { ...a, photo } : { ...a }) as unknown as Attempt;
     });
 
   const rawFoods: Record<string, unknown>[] = [];
   for (const [id, log] of Object.entries(foodsMap)) {
     if (isCustomFoodId(id) || !isRecord(log)) continue;
-    rawFoods.push({ id, attempts: withPhotos(log.attempts), allergenWarningAcknowledged: log.ack === true });
+    rawFoods.push({
+      id,
+      attempts: withPhotos(log.attempts),
+      allergenWarningAcknowledged: log.ack === true,
+      ...(log.prior === true ? { introducedPrior: true } : {}),
+      ...(typeof log.priorAt === 'number' ? { introducedPriorAt: log.priorAt } : {}),
+    });
   }
   for (const cf of customList) {
     const log = isRecord(foodsMap[cf.id]) ? foodsMap[cf.id] : undefined;
@@ -188,6 +211,8 @@ export const fromCloudProfile = (cloud: CloudProfile, local?: Profile): Profile 
       image: localFoods.get(cf.id)?.image,
       attempts: withPhotos(log?.attempts),
       allergenWarningAcknowledged: log?.ack === true,
+      ...(log?.prior === true ? { introducedPrior: true } : {}),
+      ...(typeof log?.priorAt === 'number' ? { introducedPriorAt: log.priorAt } : {}),
     });
   }
 
@@ -327,7 +352,12 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       })
       .sort(byDateDescThenId);
     const ack = la?.ack || lb?.ack ? (true as const) : undefined;
-    if (attempts.length > 0 || ack) foods[foodId] = compact({ ack, attempts });
+    const mergedPrior = mergeIntroducedPrior(la?.prior, la?.priorAt, lb?.prior, lb?.priorAt);
+    const prior = mergedPrior.introducedPrior ? (true as const) : undefined;
+    const priorAt = mergedPrior.introducedPriorAt;
+    if (attempts.length > 0 || ack || prior || priorAt !== undefined) {
+      foods[foodId] = compact({ ack, prior, priorAt, attempts });
+    }
   }
 
   const customFoods = [...customById.values()].sort((x, y) => x.id.localeCompare(y.id));
@@ -352,7 +382,9 @@ const isDefaultName = (name: string | undefined) => DEFAULT_PROFILE_NAMES.includ
 
 /** A profile nobody has used yet: default name, no birth date, nothing logged. */
 export const isUntouchedProfile = (p: Profile): boolean =>
-  isDefaultName(p.name) && !p.birthDate && p.foods.every(f => f.attempts.length === 0 && !isCustomFoodId(f.id));
+  isDefaultName(p.name) &&
+  !p.birthDate &&
+  p.foods.every(f => f.attempts.length === 0 && !f.introducedPrior && !isCustomFoodId(f.id));
 
 /** Same baby? Same name, or one side never got a real name. */
 export const namesCompatible = (a: string | undefined, b: string | undefined): boolean =>
@@ -371,7 +403,12 @@ export interface FirstLinkPlan {
  * signs in. Nothing the parent logged is lost: matching babies are merged and a
  * different baby that happens to share an id gets a new id.
  */
-export const planFirstLink = (local: Profile[], cloud: CloudProfile[], now = Date.now()): FirstLinkPlan => {
+export const planFirstLink = (
+  local: Profile[],
+  cloud: CloudProfile[],
+  now = Date.now(),
+  photoLookup?: ReadonlyMap<string, string>
+): FirstLinkPlan => {
   const live = cloud.filter(c => !c.deleted);
   const cloudById = new Map(cloud.map(c => [c.id, c]));
   const renamed: Record<string, string> = {};
@@ -386,7 +423,7 @@ export const planFirstLink = (local: Profile[], cloud: CloudProfile[], now = Dat
     }
     const remote = cloudById.get(profile.id);
     if (remote && !remote.deleted && namesCompatible(profile.name, remote.name)) {
-      result.push(fromCloudProfile(mergeCloudProfiles(toCloudProfile(profile), remote, now), profile));
+      result.push(fromCloudProfile(mergeCloudProfiles(toCloudProfile(profile), remote, now), profile, photoLookup));
       usedIds.add(profile.id);
       continue;
     }
@@ -402,7 +439,7 @@ export const planFirstLink = (local: Profile[], cloud: CloudProfile[], now = Dat
   }
 
   for (const remote of live) {
-    if (!usedIds.has(remote.id)) result.push(fromCloudProfile(remote));
+    if (!usedIds.has(remote.id)) result.push(fromCloudProfile(remote, undefined, photoLookup));
   }
 
   return { profiles: result, renamed, dropped };

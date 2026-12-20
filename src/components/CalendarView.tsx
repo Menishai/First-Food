@@ -15,6 +15,7 @@ import {
 import { he } from 'date-fns/locale';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
 import { parseLocalDate } from '../utils/babyUtils';
+import { reactionLabel, type BabySex } from '../utils/gender';
 
 interface CalendarAttempt {
   id: string;
@@ -30,9 +31,10 @@ interface CalendarViewProps {
   attempts: CalendarAttempt[];
   onDateSelect: (date: Date | null) => void;
   selectedDate: Date | null;
+  sex?: BabySex;
 }
 
-export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSelect, selectedDate }) => {
+export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSelect, selectedDate, sex }) => {
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
   const today = new Date();
   const isViewingCurrentMonth = isSameMonth(currentMonth, today);
@@ -195,7 +197,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ attempts, onDateSele
         <div className="flex flex-wrap items-center gap-2.5 bg-white px-3 py-1.5 rounded-lg border border-brand-sand/60 shadow-soft text-xs font-bold text-brand-olive/70">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-brand-sage" />
-            אהב/ה
+            {reactionLabel('אהב/ה', sex)}
           </span>
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-amber-400" />

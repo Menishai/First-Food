@@ -111,7 +111,11 @@ export const FoodCard: React.FC<FoodCardProps> = ({ food, onClick }) => {
 
         <div className="flex items-center justify-between gap-1 w-full mt-auto">
           <span className="text-xs text-brand-olive/70 font-bold truncate">
-            {food.attempts.length > 0 ? `${food.attempts.length} טעימות` : food.category}
+            {food.attempts.length > 0
+              ? `${food.attempts.length} טעימות`
+              : food.introducedPrior
+                ? 'כבר בתפריט'
+                : food.category}
           </span>
           {food.recommendedPhase && (
             <span className="text-xs bg-brand-cream border border-brand-sand text-brand-sage px-1.5 py-0.5 rounded font-bold shrink-0">
