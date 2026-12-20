@@ -6,7 +6,7 @@
  *    (explicitly excluding spinach `f36` due to high oxalates inhibiting absorption)
  * 4. "Try Again" suggestions for recently refused foods with texture/prep pivot ideas
  */
-import type { AllergenGroup, Category, FoodItem, Preparation } from '../types';
+import type { AllergenGroup, FoodItem, Preparation } from '../types';
 import { CLINICAL_ALLERGEN_GROUPS, foodsInAllergenGroup } from '../reports/doctorReport';
 import { daysBetween, getLocalDateString, parseLocalDate } from './babyUtils';
 import { ALLERGEN_UPKEEP_DAYS, getLastEatenDate } from './insights';
@@ -124,19 +124,88 @@ export const getAllergenCoverage = (
     };
   });
 
-export const CORE_VARIETY_CATEGORIES: readonly Category[] = [
+/** 5 real nutritional groups for weekly dietary variety (instead of UI category "אלרגנים"). */
+export type NutritionGroup = 'ירקות' | 'פירות' | 'חלבונים' | 'דגנים' | 'שומן וחלב';
+
+export const NUTRITION_GROUPS: readonly NutritionGroup[] = [
   'ירקות',
   'פירות',
   'חלבונים',
   'דגנים',
-  'אלרגנים',
+  'שומן וחלב',
 ];
+
+const PROTEIN_ALLERGEN_GROUPS: ReadonlySet<AllergenGroup> = new Set(['egg', 'fish', 'soy']);
+const FAT_DAIRY_ALLERGEN_GROUPS: ReadonlySet<AllergenGroup> = new Set([
+  'milk',
+  'sesame',
+  'peanut',
+  'almond',
+  'walnut',
+  'cashew',
+  'pistachio',
+  'hazelnut',
+]);
+
+/**
+ * Maps a food to its genuine nutritional group(s), so allergens like eggs, fish,
+ * yogurt, tahini, and bread properly count toward protein, dairy/healthy fats, or grains.
+ */
+export const getNutritionGroupsForFood = (
+  food: Pick<FoodItem, 'id' | 'category' | 'allergenGroup' | 'isAromaticOnly'>
+): NutritionGroup[] => {
+  if (food.category === 'תיבול' || food.isAromaticOnly) return [];
+
+  const groups = new Set<NutritionGroup>();
+
+  if (food.category === 'ירקות') groups.add('ירקות');
+  if (food.category === 'פירות') groups.add('פירות');
+  if (food.category === 'חלבונים') groups.add('חלבונים');
+  if (food.category === 'דגנים') groups.add('דגנים');
+
+  // Allergen & special-food nutritional mappings
+  if (food.allergenGroup === 'gluten') groups.add('דגנים');
+  if (food.allergenGroup && PROTEIN_ALLERGEN_GROUPS.has(food.allergenGroup)) groups.add('חלבונים');
+  if (food.allergenGroup && FAT_DAIRY_ALLERGEN_GROUPS.has(food.allergenGroup)) groups.add('שומן וחלב');
+
+  // Specific nutrient-rich cross-group foods
+  if (food.id === 'f10') groups.add('שומן וחלב'); // אבוקדו — healthy fats + vegetable
+  if (food.id === 'f32') groups.add('שומן וחלב'); // סלמון — omega-3 healthy fat + protein
+  if (['f35', 'f40', 'f66'].includes(food.id)) groups.add('חלבונים'); // יוגורט, גבינה לבנה/צהובה — dairy + protein
+
+  // Fallback for ungrouped custom allergens
+  if (groups.size === 0 && food.category === 'אלרגנים') {
+    groups.add('חלבונים');
+  }
+
+  return NUTRITION_GROUPS.filter(g => groups.has(g));
+};
+
+export const formatHebrewFoodsCount = (n: number): string => {
+  if (n <= 0) return 'ללא מזונות';
+  if (n === 1) return 'מזון אחד';
+  return `${n} מזונות`;
+};
+
+export const formatHebrewDaysCount = (n: number): string => {
+  if (n <= 0) return 'אף יום';
+  if (n === 1) return 'יום אחד';
+  if (n === 2) return 'יומיים';
+  return `${n} ימים`;
+};
+
+export const formatHebrewDaysAgo = (n: number): string => {
+  if (n <= 0) return 'היום';
+  if (n === 1) return 'אתמול';
+  if (n === 2) return 'לפני יומיים';
+  return `לפני ${n} ימים`;
+};
 
 export interface WeeklyVarietyStats {
   distinctFoodsCount: number;
   totalEatenTastes: number;
-  categoriesCovered: Category[];
-  missingCategories: Category[];
+  categoriesCovered: NutritionGroup[];
+  missingCategories: NutritionGroup[];
   spicesCount: number;
 }
 
@@ -147,7 +216,7 @@ export const getWeeklyVarietyStats = (
 ): WeeklyVarietyStats => {
   const foodIds = new Set<string>();
   const spiceIds = new Set<string>();
-  const categories = new Set<Category>();
+  const coveredSet = new Set<NutritionGroup>();
   let totalEatenTastes = 0;
 
   for (const food of foods) {
@@ -165,17 +234,14 @@ export const getWeeklyVarietyStats = (
       spiceIds.add(food.id);
     } else {
       foodIds.add(food.id);
-      if (CORE_VARIETY_CATEGORIES.includes(food.category)) {
-        categories.add(food.category);
-      }
-      if (food.isAllergen) {
-        categories.add('אלרגנים');
+      for (const g of getNutritionGroupsForFood(food)) {
+        coveredSet.add(g);
       }
     }
   }
 
-  const categoriesCovered = CORE_VARIETY_CATEGORIES.filter(c => categories.has(c));
-  const missingCategories = CORE_VARIETY_CATEGORIES.filter(c => !categories.has(c));
+  const categoriesCovered = NUTRITION_GROUPS.filter(g => coveredSet.has(g));
+  const missingCategories = NUTRITION_GROUPS.filter(g => !coveredSet.has(g));
 
   return {
     distinctFoodsCount: foodIds.size,

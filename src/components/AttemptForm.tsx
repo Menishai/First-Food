@@ -3,6 +3,7 @@ import { AlertCircle, Calendar, Clock, Image as ImageIcon, Info, Plus, ShieldAle
 import type { Amount, Attempt, FoodItem, Preparation, Reaction, ReactionDetails } from '../types';
 import { formatLocalDateHe, getLocalDateString, getLocalTimeString } from '../utils/babyUtils';
 import { getDefaultPreparationForFood } from '../utils/insights';
+import { getNewFoodsLoggedToday, wasNewBeforeToday } from '../utils/recommendations';
 import { compressImage } from '../utils/security';
 import { isIndexedDbAvailable } from '../utils/storage';
 import {
@@ -37,6 +38,8 @@ export interface AttemptFormValues {
 interface AttemptFormProps {
   mode: 'create' | 'edit';
   food: FoodItem;
+  /** Full food list used in create mode to softly warn if another new food was already logged on the same date. */
+  allFoods?: FoodItem[];
   babySex?: BabySex;
   initialAttempt?: Attempt;
   /** Optional pre-selected reaction (e.g. when reporting a delayed reaction from the 2h allergen watch). */
@@ -58,6 +61,7 @@ interface AttemptFormProps {
 export const AttemptForm: React.FC<AttemptFormProps> = ({
   mode,
   food,
+  allFoods,
   babySex,
   initialAttempt,
   initialReactionOverride,
@@ -104,12 +108,22 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
     mode === 'edit' && initialAttempt ? initialAttempt.photo : undefined
   );
   const [doctorReexposureApproved, setDoctorReexposureApproved] = useState(false);
+  const [sameDayNewFoodConfirmed, setSameDayNewFoodConfirmed] = useState(false);
 
   const hasPriorReaction = mode === 'create' && food.status === 'רגישות/תגובה';
   const lastReactionAttempt = hasPriorReaction
     ? food.attempts.find(a => a.reaction === 'תגובה אלרגית')
     : undefined;
   const needsDoctorReexposure = hasPriorReaction && !doctorReexposureApproved;
+
+  // Soft warning when logging a second distinct new (not-yet-completed) food on the same date.
+  // Never blocks recording an allergic reaction.
+  const otherNewFoodsOnDate =
+    mode === 'create' && allFoods && !food.isAromaticOnly && wasNewBeforeToday(food, date)
+      ? getNewFoodsLoggedToday(allFoods, date).filter(f => f.id !== food.id)
+      : [];
+  const showSameDayNewWarning = otherNewFoodsOnDate.length > 0 && reaction !== 'תגובה אלרגית';
+  const needsSameDayNewConfirm = showSameDayNewWarning && !sameDayNewFoodConfirmed;
 
   const hasSevereSymptom = symptoms.some(s => SEVERE_REACTION_SYMPTOMS.has(s));
   const effectiveSeverity = severity ?? (hasSevereSymptom ? 'severe' : undefined);
@@ -152,6 +166,10 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
       showToast('לפני תיעוד חשיפה נוספת למזון עם תגובה קודמת, אשרו התייעצות עם הרופא', { type: 'warning' });
       return;
     }
+    if (needsSameDayNewConfirm) {
+      showToast('כבר תועד היום מזון חדש — אשרו את ההודעה שלמטה כדי להמשיך', { type: 'warning' });
+      return;
+    }
     if (!reaction) {
       showToast(
         gendered(babySex, {
@@ -191,20 +209,22 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
     });
   };
 
-  const isSubmitDisabled = needsAllergenAck || needsDoctorReexposure || !reaction;
+  const isSubmitDisabled = needsAllergenAck || needsDoctorReexposure || needsSameDayNewConfirm || !reaction;
   const submitButtonText = needsAllergenAck
     ? 'קראו ואשרו את הנחיות האלרגן כדי לשמור'
     : needsDoctorReexposure
       ? 'אשרו התייעצות עם הרופא כדי לשמור'
-      : !reaction
-        ? gendered(babySex, {
-            m: 'בחרו איך התינוק הגיב כדי לשמור',
-            f: 'בחרו איך התינוקת הגיבה כדי לשמור',
-            n: 'בחרו איך התינוק/ת הגיב/ה כדי לשמור',
-          })
-        : mode === 'edit'
-          ? 'שמירת שינויים'
-          : 'שמירת טעימה';
+      : needsSameDayNewConfirm
+        ? 'אשרו הוספת מזון חדש נוסף היום'
+        : !reaction
+          ? gendered(babySex, {
+              m: 'בחרו איך התינוק הגיב כדי לשמור',
+              f: 'בחרו איך התינוקת הגיבה כדי לשמור',
+              n: 'בחרו איך התינוק/ת הגיב/ה כדי לשמור',
+            })
+          : mode === 'edit'
+            ? 'שמירת שינויים'
+            : 'שמירת טעימה';
 
   return (
     <form
@@ -275,6 +295,7 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
               onChange={e => {
                 const nextDate = e.target.value;
                 setDate(nextDate);
+                setSameDayNewFoodConfirmed(false);
                 if (mode === 'create') {
                   setTime(nextDate === today ? getLocalTimeString() : '');
                 }
@@ -531,6 +552,26 @@ export const AttemptForm: React.FC<AttemptFormProps> = ({
           }
         />
       </div>
+
+      {/* Soft warning when another new food was already logged on the selected date */}
+      {showSameDayNewWarning && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex flex-col gap-2 text-xs text-amber-950">
+          <p className="font-bold leading-relaxed">
+            בתאריך זה כבר תועד מזון חדש ({otherNewFoodsOnDate.map(f => f.name).join(', ')}). כדי שיהיה ברור מה גרם לתגובה אם תופיע, מומלץ לחכות למחר לפני חשיפה ל{food.name}.
+          </p>
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={sameDayNewFoodConfirmed}
+              onChange={e => setSameDayNewFoodConfirmed(e.target.checked)}
+              className="mt-0.5 w-5 h-5 accent-amber-700 shrink-0"
+            />
+            <span className="font-bold leading-snug">
+              הבנתי — אני מעוניין/ת לתעד גם את {food.name} היום
+            </span>
+          </label>
+        </div>
+      )}
 
       {/* Submit / Cancel buttons */}
       <div className={mode === 'edit' ? 'flex gap-2' : ''}>

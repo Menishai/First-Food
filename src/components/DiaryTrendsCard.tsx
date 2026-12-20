@@ -3,11 +3,14 @@ import { useFoodContext } from '../context';
 import { getLast7DaysStats, getLocalDateString } from '../utils/babyUtils';
 import { babyNoun } from '../utils/gender';
 import {
-  CORE_VARIETY_CATEGORIES,
+  formatHebrewDaysAgo,
+  formatHebrewDaysCount,
+  formatHebrewFoodsCount,
   getAllergenCoverage,
   getTryAgainSuggestions,
   getWeeklyIronStats,
   getWeeklyVarietyStats,
+  NUTRITION_GROUPS,
   type AllergenCoverageStatus,
 } from '../utils/trends';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -90,16 +93,16 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
             גיוון שבועי (7 ימים אחרונים)
           </h4>
           <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-brand-cream text-brand-sage border border-brand-sand">
-            {variety.distinctFoodsCount} מזונות · {variety.categoriesCovered.length}/{CORE_VARIETY_CATEGORIES.length} קבוצות
+            {formatHebrewFoodsCount(variety.distinctFoodsCount)} · {variety.categoriesCovered.length}/{NUTRITION_GROUPS.length} קבוצות
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-1.5" aria-label="קבוצות מזון שנאכלו השבוע">
-          {CORE_VARIETY_CATEGORIES.map(cat => {
-            const covered = variety.categoriesCovered.includes(cat);
+        <div className="grid grid-cols-5 gap-1.5" aria-label="קבוצות תזונה שנאכלו השבוע">
+          {NUTRITION_GROUPS.map(group => {
+            const covered = variety.categoriesCovered.includes(group);
             return (
               <div
-                key={cat}
+                key={group}
                 className={`py-2 px-1 rounded-lg border text-center text-xs font-bold transition-colors ${
                   covered
                     ? 'bg-brand-on-primary-container border-brand-sage/30 text-brand-sage'
@@ -107,7 +110,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
                 }`}
               >
                 <span className="block text-sm leading-none mb-1">{covered ? '✓' : '·'}</span>
-                <span className="truncate block">{cat}</span>
+                <span className="truncate block">{group}</span>
               </div>
             );
           })}
@@ -201,11 +204,11 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-brand-olive/80">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-brand-sage inline-block" />
-            מן החי ({ironStats.daysWithHeme} ימים): הודו אדום, בקר, כבד עוף, כבש
+            מן החי ({formatHebrewDaysCount(ironStats.daysWithHeme)}): הודו אדום, בקר, כבד עוף, כבש
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
-            צמחי ({ironStats.daysWithNonHeme} ימים): עדשים, חומוס, טחינה, כוסמת, טופו
+            צמחי ({formatHebrewDaysCount(ironStats.daysWithNonHeme)}): עדשים, חומוס, טחינה, כוסמת, טופו
           </span>
         </div>
         <p className="text-xs font-semibold text-brand-olive/70 leading-relaxed">
@@ -251,7 +254,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
                       : item.daysSince !== null
                         ? item.daysSince === 0
                           ? 'נאכל היום'
-                          : `לפני ${item.daysSince} ימים`
+                          : formatHebrewDaysAgo(item.daysSince)
                         : 'סומן שכבר בתפריט'}
                 </span>
               </button>
@@ -279,8 +282,7 @@ export const DiaryTrendsCard: React.FC<DiaryTrendsCardProps> = ({ onSelectFood }
                     <div className="min-w-0">
                       <span className="text-sm font-bold text-brand-olive truncate block">{item.food.name}</span>
                       <span className="text-xs font-semibold text-brand-olive/70">
-                        {item.refusalCount === 1 ? 'סירוב אחד' : `${item.refusalCount} סירובים`}
-                        {item.daysSinceLast > 0 ? ` · לפני ${item.daysSinceLast} ימים` : ' · היום'}
+                        {item.refusalCount === 1 ? 'סירוב אחד' : `${item.refusalCount} סירובים`} · {formatHebrewDaysAgo(item.daysSinceLast)}
                       </span>
                     </div>
                   </div>

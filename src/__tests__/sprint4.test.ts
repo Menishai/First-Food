@@ -11,8 +11,12 @@ import {
   shouldStartAllergenWatch,
 } from '../utils/allergenWatch';
 import {
+  formatHebrewDaysAgo,
+  formatHebrewDaysCount,
+  formatHebrewFoodsCount,
   getAllergenCoverage,
   getIronSourceType,
+  getNutritionGroupsForFood,
   getTryAgainSuggestions,
   getWeeklyIronStats,
   getWeeklyVarietyStats,
@@ -23,7 +27,12 @@ import {
   isFoodNewForMeal,
   validateMealSelection,
 } from '../utils/mealLog';
-import { getRankedDailyRecommendations } from '../utils/recommendations';
+import {
+  getFamiliarSuggestionsForToday,
+  getNewAllergensLoggedToday,
+  getNewFoodsLoggedToday,
+  getRankedDailyRecommendations,
+} from '../utils/recommendations';
 import { buildDoctorReport } from '../reports/doctorReport';
 import { calculateFoodStatusSafe, sanitizeImportedProfile } from '../utils/security';
 import { fromCloudProfile, mergeCloudProfiles, toCloudProfile } from '../cloud/model';
@@ -239,10 +248,30 @@ describe('Sprint 4 — Trends (12 allergens, weekly variety, heme vs non-heme ir
     expect(byGroup.almond.status).toBe('untried');
 
     const variety = getWeeklyVarietyStats(foods, TODAY);
-    // f26 (egg), f27 (fish), f10 (avocado) were eaten in last 7 days; f50 reaction & f6 refusal excluded
+    // f26 (egg -> protein), f27 (fish -> protein), f10 (avocado -> veg + healthy fat/dairy) eaten in last 7 days; f50 reaction & f6 refusal excluded
     expect(variety.distinctFoodsCount).toBe(3);
-    expect(variety.categoriesCovered).toContain('אלרגנים');
+    expect(variety.categoriesCovered).toContain('חלבונים');
     expect(variety.categoriesCovered).toContain('ירקות');
+    expect(variety.categoriesCovered).toContain('שומן וחלב');
+
+    // Allergens map to real nutritional groups (not a fake "אלרגנים" nutrition group)
+    const byId = Object.fromEntries(foods.map(f => [f.id, f]));
+    expect(getNutritionGroupsForFood(byId.f26)).toContain('חלבונים'); // egg
+    expect(getNutritionGroupsForFood(byId.f35)).toEqual(expect.arrayContaining(['חלבונים', 'שומן וחלב'])); // yogurt
+    expect(getNutritionGroupsForFood(byId.f24)).toContain('שומן וחלב'); // tahini
+    expect(getNutritionGroupsForFood(byId.f51)).toContain('דגנים'); // bread
+
+    // Natural Hebrew singular/plural counts
+    expect(formatHebrewFoodsCount(0)).toBe('ללא מזונות');
+    expect(formatHebrewFoodsCount(1)).toBe('מזון אחד');
+    expect(formatHebrewFoodsCount(3)).toBe('3 מזונות');
+    expect(formatHebrewDaysCount(0)).toBe('אף יום');
+    expect(formatHebrewDaysCount(1)).toBe('יום אחד');
+    expect(formatHebrewDaysCount(2)).toBe('יומיים');
+    expect(formatHebrewDaysCount(4)).toBe('4 ימים');
+    expect(formatHebrewDaysAgo(0)).toBe('היום');
+    expect(formatHebrewDaysAgo(1)).toBe('אתמול');
+    expect(formatHebrewDaysAgo(2)).toBe('לפני יומיים');
 
     const tryAgain = getTryAgainSuggestions(foods, TODAY);
     expect(tryAgain.map(t => t.food.id)).toEqual(['f6']);
@@ -327,9 +356,75 @@ describe('Sprint 4 — Smart Weekly Feeding Planner', () => {
       expect(allergenDayIndices[i] - allergenDayIndices[i - 1]).toBeGreaterThanOrEqual(3);
     }
 
-    // Due egg upkeep and completed iron foods are included
+    // Due egg upkeep and completed iron foods are included, and upkeep is NEVER scheduled on consecutive days
     expect(plan.summary.upkeepSlots).toBeGreaterThan(0);
     expect(plan.summary.ironSlots).toBeGreaterThan(0);
+    const eggUpkeepDays = plan.days
+      .filter(d => d.slots.some(s => s.kind === 'allergen-upkeep' && s.food.id === 'f26'))
+      .map(d => d.dayIndex);
+    for (let i = 1; i < eggUpkeepDays.length; i++) {
+      expect(eggUpkeepDays[i] - eggUpkeepDays[i - 1]).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('strictly caps chicken liver (f64) to at most once per week (and 0x if eaten within last 6 days)', () => {
+    // Case A: f64 is the ONLY completed iron food, last eaten 10 days ago -> max 1 day out of 7!
+    let foods = cloneFoods();
+    foods = withAttempts(foods, 'f64', [
+      makeAttempt({ date: '2026-12-10', reaction: 'אהב/ה' }),
+      makeAttempt({ date: '2026-12-03', reaction: 'אהב/ה' }),
+      makeAttempt({ date: '2026-11-26', reaction: 'אהב/ה' }),
+    ]);
+    const liverOnlyPlan = buildWeeklyFeedingPlan({ foods, recommendedStage: 3, today: TODAY });
+    const liverCountOnly = liverOnlyPlan.days.flatMap(d => d.slots).filter(s => s.food.id === 'f64').length;
+    expect(liverCountOnly).toBe(1);
+
+    // Case B: f64 + lentils (f22) completed -> f64 still appears at most ONCE!
+    const withLentils = completeFood(foods, 'f22', '2026-12-17');
+    const liverAndLentilsPlan = buildWeeklyFeedingPlan({ foods: withLentils, recommendedStage: 3, today: TODAY });
+    const liverCountMixed = liverAndLentilsPlan.days.flatMap(d => d.slots).filter(s => s.food.id === 'f64').length;
+    expect(liverCountMixed).toBe(1);
+
+    // Case C: f64 was ALREADY eaten 2 days ago -> 0 times in this week's plan!
+    const recentLiverFoods = completeFood(cloneFoods(), 'f64', '2026-12-18');
+    const recentLiverPlan = buildWeeklyFeedingPlan({ foods: recentLiverFoods, recommendedStage: 3, today: TODAY });
+    const liverCountRecent = recentLiverPlan.days.flatMap(d => d.slots).filter(s => s.food.id === 'f64').length;
+    expect(liverCountRecent).toBe(0);
+  });
+
+  it('respects new foods & new allergens already logged today across planner and shared helper', () => {
+    let foods = cloneFoods();
+    // Already-completed food eaten today must NOT flag as a new food logged today
+    foods = withAttempts(foods, 'f1', [
+      makeAttempt({ date: TODAY, reaction: 'אהב/ה' }),
+      makeAttempt({ date: '2026-12-18', reaction: 'אהב/ה' }),
+      makeAttempt({ date: '2026-12-15', reaction: 'אהב/ה' }),
+      makeAttempt({ date: '2026-12-12', reaction: 'אהב/ה' }),
+    ]);
+    expect(getNewFoodsLoggedToday(foods, TODAY)).toHaveLength(0);
+
+    // Log a brand-new allergen (tahini f24) today
+    foods = withAttempts(foods, 'f24', [makeAttempt({ date: TODAY, reaction: 'אהב/ה' })], {
+      allergenWarningAcknowledged: true,
+    });
+    // Also have a completed familiar food NOT eaten today (avocado f10)
+    foods = completeFood(foods, 'f10', '2026-12-16');
+
+    expect(getNewFoodsLoggedToday(foods, TODAY).map(f => f.id)).toEqual(['f24']);
+    expect(getNewAllergensLoggedToday(foods, TODAY).map(f => f.id)).toEqual(['f24']);
+    expect(getFamiliarSuggestionsForToday(foods, TODAY).map(f => f.id)).toContain('f10');
+    expect(getFamiliarSuggestionsForToday(foods, TODAY).map(f => f.id)).not.toContain('f1'); // already logged today
+
+    const plan = buildWeeklyFeedingPlan({ foods, recommendedStage: 1, today: TODAY });
+    // Day 0 ("היום") MUST NOT schedule any new food or new allergen
+    expect(plan.days[0].slots.some(s => s.kind === 'new-food' || s.kind === 'new-allergen')).toBe(false);
+    // Day 1 ("מחר") MUST ALSO stay clear of new foods because today was a new allergen day!
+    expect(plan.days[1].slots.some(s => s.kind === 'new-food' || s.kind === 'new-allergen')).toBe(false);
+    // Next new allergen cannot appear until Day 3 (>= 3 days from today)
+    const nextAllergenDay = plan.days.find(d => d.slots.some(s => s.kind === 'new-allergen'));
+    if (nextAllergenDay) {
+      expect(nextAllergenDay.dayIndex).toBeGreaterThanOrEqual(3);
+    }
   });
 });
 

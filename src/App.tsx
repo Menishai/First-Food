@@ -5,12 +5,7 @@ import { CloudProvider } from './cloud/CloudProvider';
 import { PremiumProvider } from './premium/PremiumProvider';
 import { isNativeApp } from './native/platform';
 import { AllergyRisk, Category } from './types';
-import { FoodModal } from './components/FoodModal';
-import { GuidelinesModal } from './components/GuidelinesModal';
-import { CreateFoodModal } from './components/CreateFoodModal';
 import { QuickLogSheet } from './components/QuickLogSheet';
-import { MealLogModal } from './components/MealLogModal';
-import { WeeklyPlannerCard } from './components/WeeklyPlannerCard';
 import type { AllergenWatchEntry } from './utils/allergenWatch';
 import { OnboardingModal } from './components/OnboardingModal';
 import { DisclaimerModal } from './components/DisclaimerModal';
@@ -29,7 +24,6 @@ import {
 import { CalendarView } from './components/CalendarView';
 import { HomeView } from './components/HomeView';
 import { FoodsView, FoodSortOrder, FoodStatusFilter } from './components/FoodsView';
-import { SettingsView } from './components/SettingsView';
 import { useModalA11y } from './hooks/useModalA11y';
 import { isSameDay } from 'date-fns';
 import { formatLocalDateHe, getBabyAge, getLocalDateString, parseLocalDate } from './utils/babyUtils';
@@ -50,9 +44,28 @@ import {
   RotateCcw,
 } from 'lucide-react';
 
-// Lazy-load DiaryTrendsCard so recharts (~350 kB) stays completely out of the initial boot bundle.
+// Code-split heavy views and modals so foodDetails (~150 kB), recharts (~350 kB),
+// ZIP/PDF tools, and secondary modals stay completely out of the initial boot bundle.
 const DiaryTrendsCard = lazy(() =>
   import('./components/DiaryTrendsCard').then(m => ({ default: m.DiaryTrendsCard }))
+);
+const WeeklyPlannerCard = lazy(() =>
+  import('./components/WeeklyPlannerCard').then(m => ({ default: m.WeeklyPlannerCard }))
+);
+const FoodModal = lazy(() =>
+  import('./components/FoodModal').then(m => ({ default: m.FoodModal }))
+);
+const MealLogModal = lazy(() =>
+  import('./components/MealLogModal').then(m => ({ default: m.MealLogModal }))
+);
+const GuidelinesModal = lazy(() =>
+  import('./components/GuidelinesModal').then(m => ({ default: m.GuidelinesModal }))
+);
+const CreateFoodModal = lazy(() =>
+  import('./components/CreateFoodModal').then(m => ({ default: m.CreateFoodModal }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then(m => ({ default: m.SettingsView }))
 );
 
 type ViewTab = 'home' | 'foods' | 'calendar' | 'settings';
@@ -633,7 +646,15 @@ const Dashboard = () => {
             </div>
 
             {diarySubTab === 'planner' ? (
-              <WeeklyPlannerCard onSelectFood={(id) => openFoodModal(id)} />
+              <Suspense
+                fallback={
+                  <div className="bg-white rounded-xl border border-brand-sand/50 p-8 text-center text-sm font-bold text-brand-olive/75 shadow-soft">
+                    טוען תכנית שבועית...
+                  </div>
+                }
+              >
+                <WeeklyPlannerCard onSelectFood={(id) => openFoodModal(id)} />
+              </Suspense>
             ) : diarySubTab === 'trends' ? (
               <Suspense
                 fallback={
@@ -962,7 +983,17 @@ const Dashboard = () => {
         )}
 
         {/* SETTINGS VIEW */}
-        {activeTab === 'settings' && <SettingsView setIsGuidelinesOpen={setIsGuidelinesOpen} />}
+        {activeTab === 'settings' && (
+          <Suspense
+            fallback={
+              <div className="bg-white rounded-xl border border-brand-sand/50 p-8 text-center text-sm font-bold text-brand-olive/75 shadow-soft">
+                טוען הגדרות ופרופיל...
+              </div>
+            }
+          >
+            <SettingsView setIsGuidelinesOpen={setIsGuidelinesOpen} />
+          </Suspense>
+        )}
       </main>
 
       {/* Bottom Navbar — Visible labels on all tabs for clarity */}
@@ -1029,25 +1060,27 @@ const Dashboard = () => {
         {showDisclaimer && <DisclaimerModal onAccept={() => setNeedsDisclaimer(false)} />}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {selectedFood && (
-          <FoodModal
-            food={selectedFood}
-            onClose={() => openFoodModal(null)}
-            initialTab={foodModalOptions.initialTab}
-            focusAttemptId={foodModalOptions.focusAttemptId}
-            autoEditReaction={foodModalOptions.autoEditReaction}
-          />
-        )}
-      </AnimatePresence>
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {selectedFood && (
+            <FoodModal
+              food={selectedFood}
+              onClose={() => openFoodModal(null)}
+              initialTab={foodModalOptions.initialTab}
+              focusAttemptId={foodModalOptions.focusAttemptId}
+              autoEditReaction={foodModalOptions.autoEditReaction}
+            />
+          )}
+        </AnimatePresence>
 
-      <AnimatePresence>
-        {isGuidelinesOpen && <GuidelinesModal onClose={() => setIsGuidelinesOpen(false)} />}
-      </AnimatePresence>
+        <AnimatePresence>
+          {isGuidelinesOpen && <GuidelinesModal onClose={() => setIsGuidelinesOpen(false)} />}
+        </AnimatePresence>
 
-      <AnimatePresence>
-        {isCreateFoodModalOpen && <CreateFoodModal onClose={() => setIsCreateFoodModalOpen(false)} />}
-      </AnimatePresence>
+        <AnimatePresence>
+          {isCreateFoodModalOpen && <CreateFoodModal onClose={() => setIsCreateFoodModalOpen(false)} />}
+        </AnimatePresence>
+      </Suspense>
 
       <AnimatePresence>
         {isQuickLogOpen && (
@@ -1065,17 +1098,19 @@ const Dashboard = () => {
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {isMealLogOpen && (
-          <MealLogModal
-            onClose={() => setIsMealLogOpen(false)}
-            onOpenFood={(foodId) => {
-              setIsMealLogOpen(false);
-              openFoodModal(foodId);
-            }}
-          />
-        )}
-      </AnimatePresence>
+      <Suspense fallback={null}>
+        <AnimatePresence>
+          {isMealLogOpen && (
+            <MealLogModal
+              onClose={() => setIsMealLogOpen(false)}
+              onOpenFood={(foodId) => {
+                setIsMealLogOpen(false);
+                openFoodModal(foodId);
+              }}
+            />
+          )}
+        </AnimatePresence>
+      </Suspense>
 
       {/* Unified Progress List Modal: Completed / In Progress (with X/3 & Offer Again) / Sensitivities */}
       <AnimatePresence>

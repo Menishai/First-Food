@@ -15,7 +15,11 @@ import { AllergenWatchBanner } from './AllergenWatchBanner';
 import type { AllergenWatchEntry } from '../utils/allergenWatch';
 import { hasAllergyRisk } from './HealthBackgroundFields';
 import { getAllergenUpkeep, getDefaultPreparationForFood, getProgressStats, shouldShowSupplements } from '../utils/insights';
-import { getRankedDailyRecommendations } from '../utils/recommendations';
+import {
+  getFamiliarSuggestionsForToday,
+  getNewFoodsLoggedToday,
+  getRankedDailyRecommendations,
+} from '../utils/recommendations';
 import { useQuickLog } from '../hooks/useQuickLog';
 import { useModalA11y } from '../hooks/useModalA11y';
 import { DEVELOPMENTAL_MILESTONES, getDailyTip } from '../data/stages';
@@ -76,6 +80,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const [isTipOpen, setIsTipOpen] = useState(false);
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
+  const [showNewFoodAnyway, setShowNewFoodAnyway] = useState(false);
   const [skippedFoodIds, setSkippedFoodIds] = useState<string[]>(() => loadSkippedFoodIds(skipKey));
   const timelineModalRef = useRef<HTMLDivElement>(null);
 
@@ -120,6 +125,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   const recommendedStage = currentMilestone?.recommendedStage || 1;
+  const newFoodsToday = getNewFoodsLoggedToday(foods, today);
+  const familiarToday = getFamiliarSuggestionsForToday(foods, today, 3);
   const recommendationCandidates = getRankedDailyRecommendations({
     foods,
     recommendedStage,
@@ -271,7 +278,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         />
       )}
 
-      {/* 2. Primary Focus Card: Today's Next Recommended Taste + Fast-Log */}
+      {/* 2. Primary Focus Card: Today's Next Recommended Taste + Fast-Log (switches to familiar foods if a new food was already logged today) */}
       {showReadiness ? (
         <ReadinessCard sex={activeProfile?.sex} onStart={() => setActiveTab('foods')} />
       ) : isPreSolids ? (
@@ -289,6 +296,52 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <p className="text-xs text-brand-olive/75 font-semibold leading-relaxed">
             בגיל {babyAge} התזונה מבוססת על הנקה או תמ"ל בלבד. מומלץ להתחיל טעימות סביב גיל 6 חודשים לפי סימני מוכנות.
           </p>
+        </div>
+      ) : newFoodsToday.length > 0 && !showNewFoodAnyway ? (
+        <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-1.5 h-full bg-brand-sage" />
+          <div className="flex items-start justify-between gap-2">
+            <div className="text-right min-w-0">
+              <span className="text-xs font-bold text-brand-sage">היום: מזונות מוכרים</span>
+              <h4 className="font-serif font-bold text-base text-brand-olive mt-0.5">
+                היום כבר נחשפתם למזון חדש ({newFoodsToday.map(f => f.name).join(', ')})
+              </h4>
+              <p className="text-xs font-semibold text-brand-olive/75 mt-1 leading-relaxed">
+                להמשך היום מומלץ להציע מזונות שכבר הושלמו כדי לשמור על זיהוי ברור במקרה של תגובה.
+              </p>
+            </div>
+          </div>
+
+          {familiarToday.length > 0 && (
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-brand-sand/40">
+              <span className="text-xs font-bold text-brand-olive/75">רעיונות ממזונות שכבר הושלמו:</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {familiarToday.map(food => (
+                  <button
+                    key={food.id}
+                    type="button"
+                    onClick={() => setSelectedFoodId?.(food.id)}
+                    className="p-2 rounded-lg bg-brand-cream/45 border border-brand-sand/60 hover:bg-brand-cream flex flex-col items-center gap-1 text-center transition-colors"
+                  >
+                    <span className="text-xl leading-none">{food.icon}</span>
+                    <span className="text-xs font-bold text-brand-olive truncate w-full">{food.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {nextFood && (
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setShowNewFoodAnyway(true)}
+                className="text-xs font-bold text-brand-sage hover:underline"
+              >
+                להציג בכל זאת המלצה למזון חדש
+              </button>
+            </div>
+          )}
         </div>
       ) : nextFood ? (
         <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3 relative overflow-hidden">

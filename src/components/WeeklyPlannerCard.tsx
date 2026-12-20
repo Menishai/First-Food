@@ -169,6 +169,15 @@ export const WeeklyPlannerCard: React.FC<WeeklyPlannerCardProps> = ({ onSelectFo
               <span className="text-xs font-bold text-brand-olive/70">{day.shortDate}</span>
             </div>
 
+            {day.dayIndex === 0 && plan.newFoodsLoggedToday.length > 0 && (
+              <div className="text-xs font-bold text-brand-sage bg-brand-on-primary-container/70 border border-brand-sage/25 rounded-lg px-3 py-2 leading-snug">
+                ✓ היום כבר תועד מזון חדש ({plan.newFoodsLoggedToday.map(f => f.name).join(', ')})
+                {plan.newAllergensLoggedToday.length > 0
+                  ? ' — להמשך היום ומחר מתמקדים במזונות מוכרים לשמירה על מעקב אלרגן נקי.'
+                  : ' — להמשך היום מומלץ להציע מזונות מוכרים שכבר הושלמו.'}
+              </div>
+            )}
+
             {day.slots.length > 0 ? (
               <div className="flex flex-col gap-1.5">
                 {day.slots.map(slot => (

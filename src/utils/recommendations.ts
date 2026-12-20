@@ -1,5 +1,6 @@
 import type { AllergyRisk, Category, FoodItem } from '../types';
 import { daysBetween } from './babyUtils';
+import { countEatenExposures, REQUIRED_EXPOSURES } from './security';
 
 /** Minimum days between introducing two different new allergens. */
 export const NEW_ALLERGEN_SPACING_DAYS = 3;
@@ -29,6 +30,49 @@ export const getFirstAttemptDate = (food: FoodItem): string | null => {
 /** True when the food already has an attempt recorded for `today`. */
 export const wasLoggedToday = (food: FoodItem, today: string): boolean =>
   food.attempts.some(a => a.date === today);
+
+/**
+ * True when a food was NOT yet completed before `today` (neither marked `introducedPrior`
+ * nor having reached 3 eaten exposures strictly prior to `today`).
+ */
+export const wasNewBeforeToday = (food: FoodItem, today: string): boolean => {
+  if (food.introducedPrior === true) return false;
+  const priorEaten = countEatenExposures(food.attempts.filter(a => a.date < today));
+  return priorEaten < REQUIRED_EXPOSURES;
+};
+
+/**
+ * Non-aromatic foods that were still new (not yet completed before today) and already
+ * have at least one attempt logged on `today`. Shared across HomeView, WeeklyPlanner,
+ * MealLogModal, and FoodModal so every screen respects the same "one new food per day" rule.
+ */
+export const getNewFoodsLoggedToday = (foods: FoodItem[], today: string): FoodItem[] =>
+  foods.filter(f => !f.isAromaticOnly && wasLoggedToday(f, today) && wasNewBeforeToday(f, today));
+
+/** Subset of `getNewFoodsLoggedToday` that are allergens. */
+export const getNewAllergensLoggedToday = (foods: FoodItem[], today: string): FoodItem[] =>
+  getNewFoodsLoggedToday(foods, today).filter(f => f.isAllergen);
+
+/**
+ * Familiar (already completed) safe foods not yet logged today, suggested on Home
+ * when the baby has already tried a new food today.
+ */
+export const getFamiliarSuggestionsForToday = (foods: FoodItem[], today: string, limit = 3): FoodItem[] =>
+  foods
+    .filter(
+      f =>
+        !f.isAromaticOnly &&
+        f.status === 'הושלם' &&
+        !wasLoggedToday(f, today) &&
+        !f.attempts.some(a => a.reaction === 'תגובה אלרגית')
+    )
+    .sort((a, b) => {
+      // Prefer foods not eaten very recently so the baby gets gentle variety
+      const aLast = a.attempts[0]?.date ?? '0000-00-00';
+      const bLast = b.attempts[0]?.date ?? '0000-00-00';
+      return aLast.localeCompare(bLast);
+    })
+    .slice(0, limit);
 
 const allergenGroupKey = (food: FoodItem): string => food.allergenGroup ?? food.id;
 

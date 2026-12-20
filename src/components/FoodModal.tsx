@@ -538,6 +538,7 @@ export const FoodModal: React.FC<FoodModalProps> = ({
                   <AttemptForm
                     mode="create"
                     food={food}
+                    allFoods={foods}
                     babySex={activeProfile?.sex}
                     needsAllergenAck={needsAllergenAck}
                     onNeedsAllergenAck={() => setIsAllergenExpanded(true)}

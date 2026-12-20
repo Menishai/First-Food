@@ -10,6 +10,7 @@ import { gendered, reactionLabel } from '../utils/gender';
 import { getDefaultPreparationForFood } from '../utils/insights';
 import { matchesFoodSearch } from '../utils/foodSearch';
 import { maybeStartAllergenWatch } from '../utils/allergenWatch';
+import { getNewFoodsLoggedToday } from '../utils/recommendations';
 import {
   getMealPickBlockReason,
   isFoodNewForMeal,
@@ -45,6 +46,7 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
   const [amount, setAmount] = useState<Amount>('חצי מנה');
   const [reaction, setReaction] = useState<Exclude<Reaction, 'תגובה אלרגית'> | null>(null);
   const [notes, setNotes] = useState('');
+  const [confirmExtraNewFoodToday, setConfirmExtraNewFoodToday] = useState(false);
 
   const foodById = useMemo(() => new Map(foods.map(f => [f.id, f])), [foods]);
   const selectedFoods = useMemo(
@@ -58,6 +60,12 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
     () => foods.filter(f => !f.isAromaticOnly && f.status === 'הושלם').length,
     [foods]
   );
+  const newFoodsLoggedOnDate = useMemo(() => getNewFoodsLoggedToday(foods, date), [foods, date]);
+  const selectedOtherNewFoods = useMemo(
+    () => selectedFoods.filter(f => isFoodNewForMeal(f) && !newFoodsLoggedOnDate.some(n => n.id === f.id)),
+    [selectedFoods, newFoodsLoggedOnDate]
+  );
+  const needsSameDayNewConfirm = newFoodsLoggedOnDate.length > 0 && selectedOtherNewFoods.length > 0;
 
   // Sort completed foods first (safe to combine freely), then in-progress/untried, then reactive.
   const filteredFoods = useMemo(() => {
@@ -113,6 +121,7 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
 
   const handleDateChange = (nextDate: string) => {
     setDate(nextDate);
+    setConfirmExtraNewFoodToday(false);
     if (nextDate === today) {
       setTime(prev => prev || getLocalTimeString());
     } else {
@@ -123,6 +132,7 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validation.valid || !reaction) return;
+    if (needsSameDayNewConfirm && !confirmExtraNewFoodToday) return;
 
     const cleanNote = notes.trim();
     const mealSummary = `ארוחה משולבת (${selectedFoods.map(f => f.name).join(', ')})`;
@@ -450,10 +460,30 @@ export const MealLogModal: React.FC<MealLogModalProps> = ({ onClose, onOpenFood 
             </p>
           )}
 
+          {/* Soft warning when another new food was already logged on the same date */}
+          {needsSameDayNewConfirm && (
+            <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex flex-col gap-2 text-xs text-amber-950">
+              <p className="font-bold leading-relaxed">
+                בתאריך זה כבר תועד מזון חדש ({newFoodsLoggedOnDate.map(f => f.name).join(', ')}). כדי שיהיה ברור מה גרם לתגובה אם תופיע, מומלץ לחכות למחר לפני שילוב {selectedOtherNewFoods.map(f => f.name).join(', ')}.
+              </p>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmExtraNewFoodToday}
+                  onChange={e => setConfirmExtraNewFoodToday(e.target.checked)}
+                  className="mt-0.5 w-5 h-5 accent-amber-700 shrink-0"
+                />
+                <span className="font-bold leading-snug">
+                  הבנתי — אני מעוניין/ת לשלב מזון חדש נוסף היום בכל זאת
+                </span>
+              </label>
+            </div>
+          )}
+
           {/* Submit */}
           <button
             type="submit"
-            disabled={!validation.valid || !reaction}
+            disabled={!validation.valid || !reaction || (needsSameDayNewConfirm && !confirmExtraNewFoodToday)}
             className="w-full min-h-[46px] py-3 bg-brand-sage text-white rounded-xl font-bold text-sm shadow-soft hover:bg-brand-sage/95 active:scale-[0.98] transition-all disabled:opacity-45 disabled:cursor-not-allowed"
           >
             {selectedFoods.length >= MIN_MEAL_FOODS

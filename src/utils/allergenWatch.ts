@@ -8,6 +8,7 @@
  */
 import type { FoodItem, Reaction } from '../types';
 import { getLocalDateString, parseLocalDate } from './babyUtils';
+import { isNativeApp } from '../native/platform';
 import { cancelNativeAllergenWatch, scheduleNativeAllergenWatch } from '../native/notifications';
 
 export const ALLERGEN_WATCH_STORAGE_KEY = 'teimaliAllergenWatchesV1';
@@ -25,6 +26,8 @@ export interface AllergenWatchEntry {
   startedAt: number;
   checkAt: number;
   notificationId: number;
+  /** On native apps: true if OS notification was scheduled, false if permission denied / unavailable. */
+  nativeNotificationScheduled?: boolean;
 }
 
 /** Deterministic positive 32-bit notification id in [2000, 999999] (avoids DAILY_REMINDER_ID = 1001). */
@@ -202,7 +205,15 @@ export const maybeStartAllergenWatch = (input: StartWatchInput): AllergenWatchEn
 
   const next = [...existing.filter(w => !(w.profileId === input.profileId && w.foodId === input.food.id)), entry];
   saveAllergenWatches(next);
-  void scheduleNativeAllergenWatch(notificationId, checkAt, input.food.name, input.babyName);
+  if (isNativeApp()) {
+    void scheduleNativeAllergenWatch(notificationId, checkAt, input.food.name, input.babyName).then(scheduled => {
+      const latest = loadAllergenWatches();
+      if (!latest.some(w => w.id === entry.id)) return;
+      saveAllergenWatches(
+        latest.map(w => (w.id === entry.id ? { ...w, nativeNotificationScheduled: scheduled } : w))
+      );
+    });
+  }
   return entry;
 };
 
