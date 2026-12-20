@@ -281,6 +281,7 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured, onO
           <span className="text-xs font-bold text-brand-olive/75">רקע רפואי (משנה את ההמלצות)</span>
           <HealthBackgroundFields
             gestationalWeeks={activeProfile?.gestationalWeeks}
+            earlyIronPrescribed={activeProfile?.earlyIronPrescribed}
             allergyRisk={activeProfile?.allergyRisk}
             onChange={(update) => updateActiveProfile(update)}
           />

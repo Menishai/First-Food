@@ -271,6 +271,23 @@ export const clearAllergenWatchesForFood = (profileId: string, foodId: string): 
   saveAllergenWatches(existing.filter(w => !(w.profileId === profileId && w.foodId === foodId)));
 };
 
+/**
+ * Cancels scheduled native phone notifications for any currently active allergen watch on
+ * this profile while keeping the in-app Home safety banners intact.
+ */
+export const disablePhoneNotificationsForProfileWatches = (profileId: string): void => {
+  const existing = loadAllergenWatches();
+  let changed = false;
+  const next = existing.map(w => {
+    if (w.profileId !== profileId) return w;
+    void cancelNativeAllergenWatch(w.notificationId);
+    if (w.notificationDisabledByUser && w.nativeNotificationScheduled === false) return w;
+    changed = true;
+    return { ...w, notificationDisabledByUser: true, nativeNotificationScheduled: false };
+  });
+  if (changed) saveAllergenWatches(next);
+};
+
 /** Formats remaining ms as concise Hebrew time (e.g. "שעה ו-42 דקות", "25 דקות"). */
 export const formatRemainingWatchTime = (remainingMs: number): string => {
   const totalMinutes = Math.max(1, Math.ceil(remainingMs / 60_000));

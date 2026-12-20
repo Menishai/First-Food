@@ -18,7 +18,9 @@ import {
   ALLERGEN_WATCH_ID_MAX,
   ALLERGEN_WATCH_ID_MIN,
   ALLERGEN_WATCH_STORAGE_KEY,
+  disablePhoneNotificationsForProfileWatches,
   dismissAllergenWatch,
+  getProfileAllergenWatches,
   makeAllergenWatchNotificationId,
   maybeStartAllergenWatch,
 } from '../utils/allergenWatch';
@@ -257,6 +259,61 @@ describe('Smart Notifications — Phase 1', () => {
       expect(afterUntick.supplementLog?.[TODAY]?.vitaminD).toBeUndefined();
       expect(afterUntick.supplementLog?.[TODAY]?.vitaminDAt).toBe(t1400);
     });
+
+    it('preserves exact ironAt when merging with an older app version that only writes day-level `at`', () => {
+      const t0810 = new Date(2026, 11, 20, 8, 10, 0).getTime();
+      const t1200 = new Date(2026, 11, 20, 12, 0, 0).getTime();
+
+      const modern = toCloudProfile(
+        makeProfile({
+          supplementLog: { [TODAY]: { iron: true, ironAt: t0810, at: t0810 } },
+        })
+      );
+      // Older app version ticks Vitamin D at 12:00 and drops ironAt/vitaminDAt
+      const legacy = toCloudProfile(
+        makeProfile({
+          supplementLog: { [TODAY]: { iron: true, vitaminD: true, at: t1200 } },
+        })
+      );
+
+      const m1 = mergeCloudProfiles(modern, legacy);
+      const m2 = mergeCloudProfiles(legacy, modern);
+      expect(m1.supplementLog?.[TODAY]).toEqual(m2.supplementLog?.[TODAY]);
+      expect(m1.supplementLog?.[TODAY]?.iron).toBe(true);
+      expect(m1.supplementLog?.[TODAY]?.ironAt).toBe(t0810);
+      expect(m1.supplementLog?.[TODAY]?.vitaminD).toBe(true);
+
+      // If legacy genuinely un-ticked iron at 12:00, the un-tick still wins
+      const legacyUntick = toCloudProfile(
+        makeProfile({
+          supplementLog: { [TODAY]: { vitaminD: true, at: t1200 } },
+        })
+      );
+      const afterLegacyUntick = mergeCloudProfiles(modern, legacyUntick);
+      expect(afterLegacyUntick.supplementLog?.[TODAY]?.iron).toBeUndefined();
+      expect(afterLegacyUntick.supplementLog?.[TODAY]?.vitaminD).toBe(true);
+    });
+
+    it('syncs earlyIronPrescribed across parents via cloud profile metadata (LWW)', () => {
+      const mom = toCloudProfile(
+        makeProfile({
+          birthDate: '2026-11-01',
+          gestationalWeeks: 33,
+          earlyIronPrescribed: true,
+          metaUpdatedAt: 2_000,
+        })
+      );
+      const dad = toCloudProfile(
+        makeProfile({
+          birthDate: '2026-11-01',
+          gestationalWeeks: 33,
+          metaUpdatedAt: 1_000,
+        })
+      );
+      expect(mom.earlyIronPrescribed).toBe(true);
+      const merged = fromCloudProfile(mergeCloudProfiles(mom, dad));
+      expect(merged.earlyIronPrescribed).toBe(true);
+    });
   });
 
   describe('3. Two-parent iron overdose safety copy & lock-screen privacy', () => {
@@ -337,17 +394,17 @@ describe('Smart Notifications — Phase 1', () => {
       expect(preemieStatus.iron).toBe(false);
       expect(preemieStatus.note).toContain('טיפת חלב');
 
-      // Preemie (<37w) under 4 months with doctor-prescribed preemieEarlyIron -> includes BOTH iron & vit D
+      // Preemie (<37w) under 4 months with synced earlyIronPrescribed -> includes BOTH iron & vit D
       const preemieWithEarlyIron = makeProfile({
         birthDate: '2026-11-01', // ~7 weeks old
         gestationalWeeks: 33,
+        earlyIronPrescribed: true,
         notificationPrefs: {
           supplements: {
             enabled: true,
             time: '19:00',
             split: true,
             vitaminDTime: '09:00',
-            preemieEarlyIron: true,
           },
         },
       });
@@ -358,11 +415,12 @@ describe('Smart Notifications — Phase 1', () => {
       expect(preemieSched.some(n => n.kind === 'supplement-iron')).toBe(true);
       expect(preemieSched.some(n => n.kind === 'supplement-vitd')).toBe(true);
 
-      // Full-term baby under 4 months ignores preemieEarlyIron
+      // Full-term baby under 4 months ignores earlyIronPrescribed
       const fullTermStatus = getSupplementReminderAgeStatus(
         makeProfile({
           birthDate: '2026-11-01',
-          notificationPrefs: { supplements: { enabled: true, time: '19:00', preemieEarlyIron: true } },
+          earlyIronPrescribed: true,
+          notificationPrefs: { supplements: { enabled: true, time: '19:00' } },
         }),
         NOW_DATE
       );
@@ -589,6 +647,42 @@ describe('Smart Notifications — Phase 1', () => {
         },
         { timeout: 5000 }
       );
+    });
+
+    it('cancels already-running phone notifications while keeping the Home banner when user turns off watch alerts', async () => {
+      vi.spyOn(nativePlatform, 'isNativeApp').mockReturnValue(true);
+      mockLocalNotifications.cancel.mockResolvedValue(undefined);
+
+      const now = Date.now();
+      const runningWatch = {
+        id: 'watch-running-1',
+        profileId: 'p1',
+        foodId: 'f26',
+        foodName: 'ביצה',
+        foodIcon: '🥚',
+        attemptId: 'running-1',
+        startedAt: now - 1_000,
+        checkAt: now + 3_600_000,
+        notificationId: 222_333,
+        nativeNotificationScheduled: true,
+      };
+      localStorage.setItem(ALLERGEN_WATCH_STORAGE_KEY, JSON.stringify([runningWatch]));
+
+      disablePhoneNotificationsForProfileWatches('p1');
+
+      await vi.waitFor(
+        () => {
+          expect(mockLocalNotifications.cancel).toHaveBeenCalledWith({
+            notifications: [{ id: 222_333 }],
+          });
+        },
+        { timeout: 5000 }
+      );
+
+      const remaining = getProfileAllergenWatches('p1', now);
+      expect(remaining).toHaveLength(1);
+      expect(remaining[0].notificationDisabledByUser).toBe(true);
+      expect(remaining[0].nativeNotificationScheduled).toBe(false);
     });
 
     it('uses generic lock-screen copy and teimali_safety channel when scheduling native allergen watch', async () => {

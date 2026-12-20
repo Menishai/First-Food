@@ -533,7 +533,6 @@ export const sanitizeNotificationPrefs = (raw: unknown): NotificationPreferences
         ? { vitaminDTime: s.vitaminDTime }
         : {}),
       ...(typeof s.skipIfLoggedToday === 'boolean' ? { skipIfLoggedToday: s.skipIfLoggedToday } : {}),
-      ...(typeof s.preemieEarlyIron === 'boolean' ? { preemieEarlyIron: s.preemieEarlyIron } : {}),
     };
   }
 
@@ -577,6 +576,7 @@ export const sanitizeImportedProfile = (
     obj.gestationalWeeks >= 22 && obj.gestationalWeeks <= 42
       ? obj.gestationalWeeks
       : undefined;
+  const earlyIronPrescribed = obj.earlyIronPrescribed === true;
   const allergyRisk = sanitizeAllergyRisk(obj.allergyRisk);
   const allergyRiskDoctorApproved = obj.allergyRiskDoctorApproved === true;
   const supplementLog = sanitizeSupplementLog(obj.supplementLog);
@@ -607,6 +607,7 @@ export const sanitizeImportedProfile = (
     ...(avatar ? { avatar } : {}),
     ...(sex ? { sex } : {}),
     ...(gestationalWeeks ? { gestationalWeeks } : {}),
+    ...(earlyIronPrescribed ? { earlyIronPrescribed } : {}),
     ...(allergyRisk ? { allergyRisk } : {}),
     ...(allergyRiskDoctorApproved ? { allergyRiskDoctorApproved } : {}),
     ...(supplementLog ? { supplementLog } : {}),

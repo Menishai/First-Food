@@ -300,7 +300,7 @@ const Dashboard = () => {
     name: string,
     birthDate?: string,
     sex?: 'boy' | 'girl',
-    health?: { gestationalWeeks?: number; allergyRisk?: AllergyRisk },
+    health?: { gestationalWeeks?: number; earlyIronPrescribed?: boolean; allergyRisk?: AllergyRisk },
     alreadyEatenFoodIds?: string[]
   ) => {
     updateActiveProfile({
@@ -308,6 +308,7 @@ const Dashboard = () => {
       ...(birthDate ? { birthDate } : {}),
       ...(sex ? { sex } : {}),
       ...(health?.gestationalWeeks ? { gestationalWeeks: health.gestationalWeeks } : {}),
+      ...(health?.earlyIronPrescribed ? { earlyIronPrescribed: true } : {}),
       ...(health?.allergyRisk ? { allergyRisk: health.allergyRisk } : {}),
     });
     if (alreadyEatenFoodIds && alreadyEatenFoodIds.length > 0) {

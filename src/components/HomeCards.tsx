@@ -92,7 +92,7 @@ export const SupplementsCard: React.FC<{
   const basePlan = getSupplementPlan(profile.birthDate);
   if (!basePlan) return null;
   const isPreemie = Boolean(profile.gestationalWeeks && profile.gestationalWeeks < 37);
-  const preemieEarlyIron = Boolean(isPreemie && profile.notificationPrefs?.supplements?.preemieEarlyIron);
+  const preemieEarlyIron = Boolean(isPreemie && profile.earlyIronPrescribed);
   const plan = {
     vitaminD: basePlan.vitaminD,
     iron: basePlan.iron || preemieEarlyIron,
@@ -134,9 +134,24 @@ export const SupplementsCard: React.FC<{
       {givenItems.length > 0 && (
         <div className="text-xs font-bold text-brand-sage bg-brand-on-primary-container/75 border border-brand-sage/25 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
           <CheckCircle2 size={14} className="shrink-0" />
-          <span>
+          <span className="leading-snug">
             סומן היום:{' '}
-            {givenItems.map(i => (i.clock ? `${i.label} (${i.clock})` : i.label)).join(' · ')}
+            {givenItems.map((i, idx) => (
+              <React.Fragment key={i.key}>
+                {idx > 0 && <span aria-hidden="true"> · </span>}
+                <span dir="rtl" className="inline-block">
+                  <bdi>{i.label}</bdi>
+                  {i.clock && (
+                    <>
+                      {' '}
+                      <span dir="ltr" className="inline-block">
+                        ({i.clock})
+                      </span>
+                    </>
+                  )}
+                </span>
+              </React.Fragment>
+            ))}
           </span>
         </div>
       )}
@@ -155,10 +170,16 @@ export const SupplementsCard: React.FC<{
             }`}
           >
             {item.done && <CheckCircle2 size={16} className="shrink-0" />}
-            <span>{item.label}</span>
+            <bdi>{item.label}</bdi>
             {item.done && (
               <span className="text-xs font-extrabold opacity-85">
-                {item.clock ? `· ${item.clock}` : '— ניתן'}
+                {item.clock ? (
+                  <>
+                    · <span dir="ltr" className="inline-block">{item.clock}</span>
+                  </>
+                ) : (
+                  '— ניתן'
+                )}
               </span>
             )}
           </button>

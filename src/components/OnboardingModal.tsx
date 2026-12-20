@@ -22,7 +22,7 @@ interface OnboardingModalProps {
     name: string,
     birthDate?: string,
     sex?: BabySex,
-    health?: { gestationalWeeks?: number; allergyRisk?: AllergyRisk },
+    health?: { gestationalWeeks?: number; earlyIronPrescribed?: boolean; allergyRisk?: AllergyRisk },
     alreadyEatenFoodIds?: string[]
   ) => void;
   onSkip: () => void;
@@ -37,7 +37,11 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [name, setName] = useState(initialName === 'אריאל' || initialName === 'התינוק/ת' ? '' : initialName);
   const [birthDate, setBirthDate] = useState('');
   const [sex, setSex] = useState<BabySex | undefined>(undefined);
-  const [health, setHealth] = useState<{ gestationalWeeks?: number; allergyRisk?: AllergyRisk }>({});
+  const [health, setHealth] = useState<{
+    gestationalWeeks?: number;
+    earlyIronPrescribed?: boolean;
+    allergyRisk?: AllergyRisk;
+  }>({});
   const [isHealthOpen, setIsHealthOpen] = useState(false);
   const [isAlreadyStartedOpen, setIsAlreadyStartedOpen] = useState<boolean | null>(null);
   const [alreadyEatenIds, setAlreadyEatenIds] = useState<string[]>([]);
@@ -291,6 +295,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     </p>
                     <HealthBackgroundFields
                       gestationalWeeks={health.gestationalWeeks}
+                      earlyIronPrescribed={health.earlyIronPrescribed}
                       allergyRisk={health.allergyRisk}
                       onChange={update => setHealth(prev => ({ ...prev, ...update }))}
                     />

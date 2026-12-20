@@ -55,7 +55,6 @@ export interface ResolvedNotificationPrefs {
     split: boolean;
     vitaminDTime: string;
     skipIfLoggedToday: boolean;
-    preemieEarlyIron: boolean;
   };
   dailyFeeding: {
     enabled: boolean;
@@ -93,7 +92,6 @@ export const resolveNotificationPrefs = (
           ? np.supplements.vitaminDTime
           : '09:00',
       skipIfLoggedToday: np?.supplements?.skipIfLoggedToday ?? true,
-      preemieEarlyIron: Boolean(np?.supplements?.preemieEarlyIron),
     },
     dailyFeeding: np?.dailyFeeding
       ? {
@@ -125,13 +123,11 @@ export interface SupplementReminderAgeStatus {
 }
 
 export const getSupplementReminderAgeStatus = (
-  profile: Pick<Profile, 'birthDate' | 'gestationalWeeks' | 'supplementsHidden' | 'notificationPrefs'>,
-  now: Date = new Date(),
-  preemieEarlyIronOverride?: boolean
+  profile: Pick<Profile, 'birthDate' | 'gestationalWeeks' | 'earlyIronPrescribed' | 'supplementsHidden'>,
+  now: Date = new Date()
 ): SupplementReminderAgeStatus => {
   const isPreemie = Boolean(profile.gestationalWeeks && profile.gestationalWeeks < 37);
-  const preemieEarlyIron =
-    preemieEarlyIronOverride ?? Boolean(profile.notificationPrefs?.supplements?.preemieEarlyIron);
+  const preemieEarlyIron = Boolean(isPreemie && profile.earlyIronPrescribed);
 
   if (profile.supplementsHidden) {
     return {
@@ -196,7 +192,7 @@ export const getSupplementReminderAgeStatus = (
       isPreemie,
       statusCode: 'vitd-only-under-4m',
       note: isPreemie
-        ? 'לפגים — מועד התחלת הברזל והמינון נקבעים אישית ע״י רופא הילדים וטיפת חלב.'
+        ? 'לפגים — מועד התחלת הברזל והמינון נקבעים ע״י רופא הילדים / טיפת חלב. אם הומלץ ברזל מוקדם, סמנו זאת בפרופיל תחת "רקע רפואי".'
         : `ויטמין D בלבד כרגע (גיל ${months} חודשים; ברזל מצטרף אוטומטית בגיל 4 חודשים).`,
     };
   }
@@ -332,15 +328,16 @@ export const buildManagedNotificationSchedule = (
 
     // 1. Supplements stream(s): unified by default, optional split into Iron + Vitamin D.
     if (prefs.supplements.enabled) {
-      const ageStatus = getSupplementReminderAgeStatus(profile, nowDate, prefs.supplements.preemieEarlyIron);
+      const ageStatus = getSupplementReminderAgeStatus(profile, nowDate);
       const needsIron = ageStatus.iron;
       const needsVitD = ageStatus.vitaminD;
+      const preemieEarlyIron = Boolean(ageStatus.isPreemie && profile.earlyIronPrescribed);
       const dayPlanFor = (dayDate: Date) => {
         const p = getSupplementPlan(profile.birthDate, dayDate);
         if (!p) return null;
         return {
           vitaminD: p.vitaminD,
-          iron: p.iron || (ageStatus.isPreemie && prefs.supplements.preemieEarlyIron),
+          iron: p.iron || preemieEarlyIron,
         };
       };
 

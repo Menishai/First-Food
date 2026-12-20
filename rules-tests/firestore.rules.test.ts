@@ -271,6 +271,8 @@ describe('profiles', () => {
     await setDoc(
       doc(alice, 'families', 'fam', 'profiles', 'p1'),
       profile('p1', {
+        gestationalWeeks: 34,
+        earlyIronPrescribed: true,
         allergyRisk: { eczema: true },
         allergyRiskDoctorApproved: true,
         feedingStyle: 'blw',
@@ -292,11 +294,15 @@ describe('profiles', () => {
 
     const snap = await getDoc(doc(alice, 'families', 'fam', 'profiles', 'p1'));
     expect(snap.data()?.allergyRiskDoctorApproved).toBe(true);
+    expect(snap.data()?.earlyIronPrescribed).toBe(true);
     expect(snap.data()?.feedingStyle).toBe('blw');
 
-    // Invalid feedingStyle value must be rejected by Firestore rules
+    // Invalid feedingStyle or non-boolean earlyIronPrescribed must be rejected by Firestore rules
     await denied(
       setDoc(doc(alice, 'families', 'fam', 'profiles', 'p2'), profile('p2', { feedingStyle: 'invalid-style' }))
+    );
+    await denied(
+      setDoc(doc(alice, 'families', 'fam', 'profiles', 'p3'), profile('p3', { earlyIronPrescribed: 'yes' }))
     );
   });
 });

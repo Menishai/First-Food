@@ -23,7 +23,7 @@ import {
   requestNativeNotificationPermission,
   scheduleNativeTestNotification,
 } from '../native/notifications';
-import { loadAllergenWatches } from '../utils/allergenWatch';
+import { disablePhoneNotificationsForProfileWatches, loadAllergenWatches } from '../utils/allergenWatch';
 import {
   getSupplementNotificationCopy,
   getSupplementReminderAgeStatus,
@@ -48,6 +48,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
   useModalA11y(modalRef, onClose);
 
   const initial = resolveNotificationPrefs(activeProfile);
+  const ageStatus = activeProfile ? getSupplementReminderAgeStatus(activeProfile) : null;
   const native = isNativeApp();
 
   const [privateLockScreen, setPrivateLockScreen] = useState(initial.privateLockScreen);
@@ -58,11 +59,6 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
   const [suppSplit, setSuppSplit] = useState(initial.supplements.split);
   const [vitDTime, setVitDTime] = useState(initial.supplements.vitaminDTime);
   const [suppSkipLogged, setSuppSkipLogged] = useState(initial.supplements.skipIfLoggedToday);
-  const [preemieEarlyIron, setPreemieEarlyIron] = useState(initial.supplements.preemieEarlyIron);
-
-  const baseAgeStatus = activeProfile ? getSupplementReminderAgeStatus(activeProfile, new Date(), false) : null;
-  const ageStatus = activeProfile ? getSupplementReminderAgeStatus(activeProfile, new Date(), preemieEarlyIron) : null;
-  const isPreemieUnder4m = Boolean(baseAgeStatus?.isPreemie && baseAgeStatus.statusCode === 'vitd-only-under-4m');
 
   // Category 2: Daily feeding / taste-log reminder
   const [dailyEnabled, setDailyEnabled] = useState(initial.dailyFeeding.enabled);
@@ -172,7 +168,6 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
           split: suppSplit,
           vitaminDTime: vitDTime,
           skipIfLoggedToday: suppSkipLogged,
-          ...(isPreemieUnder4m ? { preemieEarlyIron } : {}),
         },
         dailyFeeding: {
           enabled: dailyEnabled,
@@ -209,6 +204,10 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
       if (anyScheduledReminderEnabled) {
         const granted = await ensurePermission();
         if (!granted) permissionMissing = true;
+      }
+
+      if (!watchEnabled) {
+        disablePhoneNotificationsForProfileWatches(activeProfile.id);
       }
 
       if (native) {
@@ -398,18 +397,6 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
                     </div>
                   )}
                 </div>
-
-                {isPreemieUnder4m && (
-                  <label className="flex items-center gap-2 text-xs font-bold text-amber-950 bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={preemieEarlyIron}
-                      onChange={e => setPreemieEarlyIron(e.target.checked)}
-                      className="w-4 h-4 accent-[#475B4C] shrink-0"
-                    />
-                    <span>פג/ית: לכלול גם ברזל לפי הנחיית הרופא (לפני גיל 4 חודשים)</span>
-                  </label>
-                )}
 
                 {canSplitSupplements && (
                   <label className="flex items-center gap-2 text-xs font-bold text-brand-olive/85 cursor-pointer">

@@ -59,6 +59,7 @@ export interface CloudProfile {
   birthDate?: string;
   sex?: 'boy' | 'girl';
   gestationalWeeks?: number;
+  earlyIronPrescribed?: boolean;
   allergyRisk?: AllergyRisk;
   allergyRiskDoctorApproved?: boolean;
   supplementsHidden?: boolean;
@@ -166,6 +167,7 @@ export const toCloudProfile = (profile: Profile): CloudProfile => {
     birthDate: profile.birthDate,
     sex: profile.sex,
     gestationalWeeks: profile.gestationalWeeks,
+    earlyIronPrescribed: profile.earlyIronPrescribed || undefined,
     allergyRisk: profile.allergyRisk,
     allergyRiskDoctorApproved: profile.allergyRiskDoctorApproved || undefined,
     supplementsHidden: profile.supplementsHidden || undefined,
@@ -241,6 +243,7 @@ export const fromCloudProfile = (
     birthDate: cloud.birthDate,
     sex: cloud.sex,
     gestationalWeeks: cloud.gestationalWeeks,
+    earlyIronPrescribed: cloud.earlyIronPrescribed,
     allergyRisk: cloud.allergyRisk,
     allergyRiskDoctorApproved: cloud.allergyRiskDoctorApproved,
     supplementsHidden: cloud.supplementsHidden,
@@ -310,6 +313,7 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       birthDate: p.birthDate,
       sex: p.sex,
       gestationalWeeks: p.gestationalWeeks,
+      earlyIronPrescribed: p.earlyIronPrescribed,
       allergyRisk: p.allergyRisk,
       allergyRiskDoctorApproved: p.allergyRiskDoctorApproved,
       supplementsHidden: p.supplementsHidden,
@@ -384,6 +388,12 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       legacyAtB: number | undefined,
       hasPerKeyB: boolean
     ): { val?: boolean; keyAt?: number } => {
+      // Mixed-version protection: if one side is an older app (no per-key timestamps) and
+      // didn't actually change this supplement's boolean value, preserve the newer app's exact clock.
+      if (Boolean(valA) === Boolean(valB)) {
+        if (keyAtA !== undefined && !hasPerKeyB) return { val: valA || undefined, keyAt: keyAtA };
+        if (keyAtB !== undefined && !hasPerKeyA) return { val: valB || undefined, keyAt: keyAtB };
+      }
       const effA = keyAtA ?? (hasPerKeyA ? 0 : legacyAtA ?? 0);
       const effB = keyAtB ?? (hasPerKeyB ? 0 : legacyAtB ?? 0);
       if (effA !== effB) {

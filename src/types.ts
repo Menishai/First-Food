@@ -81,8 +81,6 @@ export interface NotificationPreferences {
     vitaminDTime?: string;
     /** Skip today's reminder once already marked in supplementLog (default true). */
     skipIfLoggedToday?: boolean;
-    /** Preemies (< 37w) under 4 months: include iron early when prescribed by pediatrician. */
-    preemieEarlyIron?: boolean;
   };
   /** Daily feeding / taste-log reminder (replaces legacy reminderEnabled/Time/Type). */
   dailyFeeding?: {
@@ -108,6 +106,8 @@ export interface Profile {
   sex?: 'boy' | 'girl';
   /** Week of pregnancy at birth, if born before 37 weeks; feeding stages then follow corrected age. */
   gestationalWeeks?: number;
+  /** Preemies (< 37w): pediatrician prescribed iron before 4 months (synced to cloud so both parents see it). */
+  earlyIronPrescribed?: boolean;
   /** Parent-reported allergy risk factors; any of them means "plan allergens with the doctor". */
   allergyRisk?: AllergyRisk;
   /** Parent confirmed the pediatrician approved introducing allergens despite reported risk factors. */
