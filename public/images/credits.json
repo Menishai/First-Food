@@ -123,6 +123,110 @@
       "date": "2026-12-20",
       "dimensions": "1200x750",
       "safetyReviewed": true
+    },
+    "f1.jpg": {
+      "food": "בטטה",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f12.jpg": {
+      "food": "אגס",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f13.jpg": {
+      "food": "בננה",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f20.jpg": {
+      "food": "הודו (אדום)",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f21.jpg": {
+      "food": "בקר",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f22.jpg": {
+      "food": "עדשים (כתומות)",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f23.jpg": {
+      "food": "חומוס",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f25.jpg": {
+      "food": "חמאת בוטנים",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f27.jpg": {
+      "food": "דג",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f38.jpg": {
+      "food": "תות שדה",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f40.jpg": {
+      "food": "גבינה לבנה",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f41.jpg": {
+      "food": "טופו (סויה)",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "s3.jpg": {
+      "food": "כמון",
+      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
     }
   }
 }

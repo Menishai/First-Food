@@ -21,20 +21,20 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 | f35.jpg | יוגורט טבעי | ✅ Done (Sprint 3 W1) | Replaced chocolate granola + nuts with 1200×750 plain yogurt + mashed banana | Plain white yogurt in a small bowl, bamboo baby spoon, a little mashed banana on the side |
 | f17.jpg | פפאיה | ✅ Done (Sprint 3 W1) | Replaced unripe green fruit on tree with 1200×750 ripe orange mash + strip | Ripe orange papaya, seeds removed, mashed in a bowl and a soft strip beside it |
 | f16.jpg | מנגו | ✅ Done (Sprint 3 W1) | Replaced unripe fruit on tree with 1200×750 ripe golden mash + spear | Ripe mango, peeled, mashed in a bowl and one long soft strip |
-| f1.jpg | בטטה | ⏳ Wave 2 (Top Priority — Home Hero) | Pale tubers looking like nuts, not orange sweet potato | Smooth orange sweet-potato mash in a bowl, half a roasted sweet potato beside it |
-| f12.jpg | אגס | ⏳ Wave 2 | Unripe pears on the tree | Steamed peeled pear purée in a bowl, half a ripe pear beside it |
-| f25.jpg | חמאת בוטנים | ⏳ Wave 2 | Branded "Creamy" jar | Peanut butter thinned with water in a baby bowl; plain unlabelled jar |
-| s3.jpg | כמון | ⏳ Wave 2 | Topaz and Ducros jars | Small ceramic dish of ground cumin, a pinch on a wooden spoon |
-| f22.jpg | עדשים (כתומות) | ⏳ Wave 2 | Mixed brown, green and red lentils | Smooth red-lentil purée in a bowl, a few dry red lentils in a small dish |
-| f20.jpg | הודו (אדום) | ⏳ Wave 2 | Whole roast turkey under heat lamps | Finely minced cooked turkey mixed into vegetable purée |
-| f21.jpg | בקר | ⏳ Wave 2 | Raw meat in supermarket packs | Slow-cooked beef, shredded very fine, mixed with mashed vegetables |
-| f27.jpg | דג | ⏳ Wave 2 | Unclear plate | Flaked, boneless cooked white fish in a baby bowl |
-| f41.jpg | טופו (סויה) | ⏳ Wave 2 | Not recognisable as tofu | Soft tofu, steamed, in small soft cubes and mashed |
-| f38.jpg | תות שדה | ⏳ Wave 2 | 350 × 286 px, blurry | Ripe strawberries, one cut lengthwise into quarters, one mashed |
-| f13.jpg | בננה | ⏳ Wave 2 | Coins on the board | Mashed ripe banana in a bowl, and half a banana split lengthwise into three spears |
-| f15.jpg | אבטיח | ⏳ Wave 2 | Small watermelon on vine | Seedless red watermelon mashed in a bowl with two soft spears |
-| f23.jpg | חומוס | ⏳ Wave 2 | Half green peas | Smooth beige chickpea purée with a few soft peeled chickpeas |
-| f40.jpg | גבינה לבנה | ⏳ Wave 2 | Cottage cheese curds | Smooth velvety Israeli white cheese (gvina levana) in a baby bowl |
+| f1.jpg | בטטה | ✅ Done (Wave 2) | Replaced pale tubers with 1200×750 vibrant orange sweet-potato mash + roasted half | Smooth orange sweet-potato mash in a bowl, half a roasted sweet potato beside it |
+| f12.jpg | אגס | ✅ Done (Wave 2) | Replaced unripe pears on tree with 1200×750 steamed pear purée + peeled cored half | Steamed peeled pear purée in a bowl, half a ripe pear beside it |
+| f25.jpg | חמאת בוטנים | ✅ Done (Wave 2) | Replaced branded "Creamy" jar with 1200×750 watered-down runny PB + unlabelled jar | Peanut butter thinned with water in a baby bowl; plain unlabelled jar |
+| s3.jpg | כמון | ✅ Done (Wave 2) | Replaced Topaz/Ducros jars with 1200×750 ceramic pinch dish + lentil mash | Small ceramic dish of ground cumin, a pinch on a wooden spoon |
+| f22.jpg | עדשים (כתומות) | ✅ Done (Wave 2) | Replaced mixed lentils with 1200×750 smooth orange-red lentil purée | Smooth red-lentil purée in a bowl, a few dry red lentils in a small dish |
+| f20.jpg | הודו (אדום) | ✅ Done (Wave 2) | Replaced roast turkey under heat lamps with 1200×750 finely minced turkey in root purée | Finely minced cooked turkey mixed into vegetable purée |
+| f21.jpg | בקר | ✅ Done (Wave 2) | Replaced raw supermarket packs with 1200×750 tender shredded beef in broth + mash | Slow-cooked beef, shredded very fine, mixed with mashed vegetables |
+| f27.jpg | דג | ✅ Done (Wave 2) | Replaced unclear plate with 1200×750 boneless skinless flaked white fish | Flaked, boneless cooked white fish in a baby bowl |
+| f41.jpg | טופו (סויה) | ✅ Done (Wave 2) | Replaced unrecognisable photo with 1200×750 silky mashed + soft tiny tofu cubes | Soft tofu, steamed, in small soft cubes and mashed |
+| f38.jpg | תות שדה | ✅ Done (Wave 2) | Replaced blurry 350×286 photo with 1200×750 strawberry purée + hull-free lengthwise quarters | Ripe strawberries, cut lengthwise into quarters, plus smooth mash |
+| f13.jpg | בננה | ✅ Done (Wave 2) | Replaced coin slices on board with 1200×750 banana mash + 3 lengthwise finger spears | Mashed ripe banana in a bowl, and half a banana split lengthwise into three spears |
+| f15.jpg | אבטיח | ⏳ Wave 3 (Next) | Small watermelon on vine | Seedless red watermelon mashed in a bowl with two soft spears |
+| f23.jpg | חומוס | ✅ Done (Wave 2) | Replaced green-pea bowl with 1200×750 smooth chickpea purée + fork-flattened chickpeas | Smooth beige chickpea purée with a few soft peeled flattened chickpeas |
+| f40.jpg | גבינה לבנה | ✅ Done (Wave 2) | Replaced cottage cheese curds with 1200×750 smooth velvety gvina levana | Smooth velvety Israeli white cheese (gvina levana) in a baby bowl |
 
 ## New foods (Phase 3 + Sprint 3)
 
@@ -49,9 +49,9 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 | f64.jpg | כבד עוף | ✅ Done (Sprint 3 W1) | Thoroughly cooked smooth chicken liver pâté swirled with sweet potato purée |
 | f65.jpg | כבש | ✅ Done (Sprint 3 W1) | Tender finely shredded lamb in broth beside soft root mash |
 | f66.jpg | גבינה צהובה (דלת מלח) | ✅ Done (Sprint 3 W1) | Finely grated mild low-sodium cheese melting over steamed broccoli and potato mash |
-| f49.jpg | אגוזי לוז | ⏳ Wave 2 | Finely ground hazelnut stirred into porridge; no whole nuts, no chocolate spread |
-| f50.jpg | במבה (בוטנים) | ⏳ Wave 2 | A few Bamba puffs softened into a smooth mash in a baby bowl, two dry puffs beside it, no packaging |
-| f51–f54, f58–f63, f67, s6–s10 | 16 remaining Sprint 3 foods | ⏳ Wave 2 | Uniform studio 1200×750 photos queued for next image-generation quota window (emoji fallback active cleanly) |
+| f49.jpg | אגוזי לוז | ⏳ Wave 3 | Smooth golden steamed apple purée dusted with finely ground hazelnut flour (distinct from beige porridge; zero whole nuts, zero chocolate) |
+| f50.jpg | במבה (בוטנים) | ⏳ Wave 3 | A few Bamba puffs softened into a smooth mash in a baby bowl, two plain unbranded puffs beside it, no packaging |
+| f51–f54, f58–f63, f67, s6–s10 | 16 remaining Sprint 3 foods | ⏳ Wave 3 | Uniform studio 1200×750 photos queued for next image-generation quota window (emoji fallback active cleanly) |
 
 ## Prompt template (for an image model)
 
