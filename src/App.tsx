@@ -83,6 +83,13 @@ const formatDiaryDayHeading = (isoDate: string, todayStr: string, yesterdayStr: 
   return formatLocalDateHe(isoDate);
 };
 
+const getParentGreeting = (hour = new Date().getHours()): string => {
+  if (hour >= 5 && hour < 12) return 'בוקר טוב!';
+  if (hour >= 12 && hour < 17) return 'צהריים טובים!';
+  if (hour >= 17 && hour < 21) return 'ערב טוב!';
+  return 'לילה טוב!';
+};
+
 const Dashboard = () => {
   const {
     foods,
@@ -466,14 +473,14 @@ const Dashboard = () => {
               <span className="text-xs font-extrabold text-brand-sage tracking-wide">טעימלי</span>
             </div>
             <h1 className="text-2xl font-serif font-bold text-brand-sage tracking-tight mt-1 truncate">
-              {activeTab === 'home' && `שלום! ${babyDisplayName}`}
+              {activeTab === 'home' && getParentGreeting()}
               {activeTab === 'foods' && 'ספריית מזונות'}
               {activeTab === 'calendar' && 'היסטוריית טעימות'}
               {activeTab === 'settings' && 'הגדרות ופרופיל'}
             </h1>
             <p className="text-brand-olive/75 text-xs font-bold mt-0.5">
               {activeTab === 'home' &&
-                (babyAgeLabel ? `${babyAgeLabel} • בואו נראה מה מתאים להיום` : 'בואו נראה מה מתאים להיום')}
+                (babyAgeLabel ? `${babyDisplayName} · ${babyAgeLabel}` : babyDisplayName)}
               {activeTab === 'foods' && `מתוך ${foods.length} מזונות במאגר`}
               {activeTab === 'calendar' && `${allUnfilteredAttempts.length} טעימות תועדו בסה"כ`}
               {activeTab === 'settings' && 'ניהול פרופיל, דוחות וגיבוי'}

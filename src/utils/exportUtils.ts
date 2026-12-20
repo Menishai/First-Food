@@ -46,11 +46,21 @@ export const exportBackupJSON = (profiles: Profile[], activeProfileId: string, a
 
 /**
  * Exports all profiles plus attempt photos as a portable uncompressed ZIP archive
- * (`backup.json` + `photos/<id>.jpg`), supporting 100+ high-res photos safely.
+ * (`backup.json` + `photos/<id>.jpg`), enforcing the exact same limits as restore
+ * so every exported file is guaranteed to be restorable.
  */
-export const exportBackupZip = (profiles: Profile[], activeProfileId: string, activeProfileName?: string): Promise<boolean> => {
-  const blob = buildBackupZipBlob(profiles, activeProfileId);
-  return deliverFile(blob, `גיבוי_טעימלי_${sanitizeFilename(activeProfileName || 'פרופיל')}.zip`, 'גיבוי טעימלי');
+export const exportBackupZip = async (
+  profiles: Profile[],
+  activeProfileId: string,
+  activeProfileName?: string
+): Promise<{ delivered: boolean; totalPhotos: number; includedPhotos: number; omittedPhotos: number }> => {
+  const { blob, summary } = buildBackupZipBlob(profiles, activeProfileId);
+  const delivered = await deliverFile(
+    blob,
+    `גיבוי_טעימלי_${sanitizeFilename(activeProfileName || 'פרופיל')}.zip`,
+    'גיבוי טעימלי'
+  );
+  return { delivered, ...summary };
 };
 
 export const exportAllToExcel = async (foods: FoodItem[], activeProfileName?: string): Promise<boolean> => {

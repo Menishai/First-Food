@@ -6,9 +6,22 @@
  *   UI edits never rewrite megabytes of image data).
  * - `photos` store holds attempt photos keyed by `attemptId`.
  * - Migrations (v1 -> v2) and saves happen inside ONE atomic `readwrite` transaction
- *   over both stores, with automatic garbage collection of orphaned photos whenever
- *   an attempt or profile is deleted.
- * - Falls back gracefully to `localStorage` when IndexedDB is unavailable.
+ *   over both stores.
+ *
+ * Safety invariants (preventing cross-tab upgrade data loss):
+ * 1. `loadStoredProfilesDetailed()` strictly separates `'empty'` (fresh DB) from
+ *    `'blocked'` (another tab holds an older DB version open), `'unavailable'`
+ *    (IndexedDB missing/disabled), and `'error'` (unexpected open/read failure).
+ * 2. When an upgrade is blocked (`onblocked`), we DO NOT fail into an empty default
+ *    profile — we notify the UI and wait for the other tab to close so the upgrade
+ *    completes cleanly with zero data loss.
+ * 3. Every opened DB attaches `onversionchange` -> closes cleanly and notifies UI
+ *    so future upgrades (v3+) are never blocked by this version.
+ * 4. Once IndexedDB load fails, blocks, or hits `versionchange`, writes to IndexedDB
+ *    are hard-refused in this layer (defense-in-depth).
+ * 5. Photo GC ONLY deletes keys that were previously confirmed present in this
+ *    session (`knownPhotoIds`) and are now absent — an unhydrated/empty profile can
+ *    never wipe pre-existing photos.
  */
 
 export const LEGACY_PROFILES_KEY = 'babyFirstTastesProfiles';
@@ -19,15 +32,81 @@ const STORE = 'kv';
 const PHOTOS_STORE = 'photos';
 const PROFILES_KEY = 'profiles';
 
+export type LoadProfilesStatus = 'ok' | 'empty' | 'unavailable' | 'error';
+
+export interface LoadProfilesResult {
+  status: LoadProfilesStatus;
+  profiles?: unknown[];
+  error?: unknown;
+}
+
+export interface LoadProfilesOptions {
+  /** Fired if opening/upgrading IndexedDB is blocked by another open tab. */
+  onBlocked?: () => void;
+  /** Fired if another tab upgrades the DB while this tab is open. */
+  onVersionChange?: () => void;
+}
+
+type IdbLifecycleState = 'idle' | 'opening' | 'ready' | 'blocked' | 'unavailable' | 'error' | 'versionchange';
+
 let dbPromise: Promise<IDBDatabase> | null = null;
 let openDbInstance: IDBDatabase | null = null;
+let idbState: IdbLifecycleState = 'idle';
+
 /** Session cache of already-persisted photos so unchanged blobs are skipped when writing. */
 const writtenPhotosCache = new Map<string, string>();
+/**
+ * Photo IDs confirmed to belong to the loaded/saved dataset in this session.
+ * Photo GC may ONLY delete a key that is in `knownPhotoIds` and now missing from `profiles`.
+ */
+const knownPhotoIds = new Set<string>();
 
-/** Quick capability check used to choose photo compression tier (800px in IDB vs 320px in localStorage). */
-export const isIndexedDbAvailable = (): boolean => typeof indexedDB !== 'undefined';
+const blockedListeners = new Set<() => void>();
+const versionChangeListeners = new Set<() => void>();
 
-/** Closes and resets the cached DB handle (useful for unit tests that recreate fake-indexeddb). */
+const notifyBlocked = () => {
+  for (const fn of blockedListeners) {
+    try {
+      fn();
+    } catch {
+      // Ignore listener error
+    }
+  }
+};
+
+const notifyVersionChange = () => {
+  for (const fn of versionChangeListeners) {
+    try {
+      fn();
+    } catch {
+      // Ignore listener error
+    }
+  }
+};
+
+export const subscribeIdbEvents = (handlers: LoadProfilesOptions): (() => void) => {
+  if (handlers.onBlocked) blockedListeners.add(handlers.onBlocked);
+  if (handlers.onVersionChange) versionChangeListeners.add(handlers.onVersionChange);
+  return () => {
+    if (handlers.onBlocked) blockedListeners.delete(handlers.onBlocked);
+    if (handlers.onVersionChange) versionChangeListeners.delete(handlers.onVersionChange);
+  };
+};
+
+/**
+ * Returns true only when IndexedDB exists AND has not failed, blocked, or been
+ * superseded by a newer schema version in another tab.
+ */
+export const isIndexedDbAvailable = (): boolean =>
+  typeof indexedDB !== 'undefined' &&
+  idbState !== 'unavailable' &&
+  idbState !== 'blocked' &&
+  idbState !== 'error' &&
+  idbState !== 'versionchange';
+
+export const getIdbLifecycleState = (): IdbLifecycleState => idbState;
+
+/** Closes and resets the cached DB handle & lifecycle state (for unit tests). */
 export const resetStorageForTests = (): void => {
   if (openDbInstance) {
     try {
@@ -38,30 +117,80 @@ export const resetStorageForTests = (): void => {
     openDbInstance = null;
   }
   dbPromise = null;
+  idbState = 'idle';
   writtenPhotosCache.clear();
+  knownPhotoIds.clear();
+  blockedListeners.clear();
+  versionChangeListeners.clear();
 };
 
-const openDb = (): Promise<IDBDatabase> => {
+const isIdbUnavailableError = (err: unknown): boolean => {
+  if (!err || typeof err !== 'object') return false;
+  const name = 'name' in err ? String((err as { name: unknown }).name) : '';
+  return name === 'SecurityError' || name === 'InvalidStateError' || name === 'NotSupportedError';
+};
+
+const openDb = (options?: LoadProfilesOptions): Promise<IDBDatabase> => {
   if (dbPromise) return dbPromise;
+  idbState = 'opening';
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    if (!isIndexedDbAvailable()) {
+    if (typeof indexedDB === 'undefined') {
+      idbState = 'unavailable';
       reject(new Error('IndexedDB is not available'));
       return;
     }
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    let request: IDBOpenDBRequest;
+    try {
+      request = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      idbState = isIdbUnavailableError(err) ? 'unavailable' : 'error';
+      reject(err);
+      return;
+    }
+
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
       if (!db.objectStoreNames.contains(PHOTOS_STORE)) db.createObjectStore(PHOTOS_STORE);
     };
-    request.onsuccess = () => {
-      openDbInstance = request.result;
-      resolve(request.result);
+
+    // CRITICAL: Do NOT reject on `onblocked`! Notify the UI so it can ask the parent
+    // to close the older tab; the moment the old tab closes, `onsuccess` fires and
+    // upgrades cleanly with zero data loss.
+    request.onblocked = () => {
+      idbState = 'blocked';
+      options?.onBlocked?.();
+      notifyBlocked();
     };
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
-    request.onblocked = () => reject(new Error('IndexedDB open blocked'));
+
+    request.onsuccess = () => {
+      const db = request.result;
+      openDbInstance = db;
+      idbState = 'ready';
+      // Release this connection immediately if a newer tab requests an upgrade (v3+).
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {
+          // Ignore
+        }
+        openDbInstance = null;
+        dbPromise = null;
+        idbState = 'versionchange';
+        options?.onVersionChange?.();
+        notifyVersionChange();
+      };
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      const err = request.error ?? new Error('IndexedDB open failed');
+      idbState = isIdbUnavailableError(err) ? 'unavailable' : 'error';
+      reject(err);
+    };
   }).catch((err) => {
-    dbPromise = null; // allow a later retry
+    dbPromise = null; // allow an explicit retry
     throw err;
   });
   return dbPromise;
@@ -127,8 +256,13 @@ const attachAttemptPhotos = (profiles: unknown[], photoMap: ReadonlyMap<string, 
   });
 };
 
-/** Atomically writes lean profiles + desired photos and deletes orphaned photos in ONE IDB transaction. */
+/** Atomically writes lean profiles + desired photos and safely GCs known deleted photos in ONE IDB transaction. */
 const atomicSaveToIdb = async (profiles: unknown[]): Promise<void> => {
+  // Defense-in-depth: never open or queue writes against IndexedDB after a blocked/failed load or version change.
+  if (idbState === 'blocked' || idbState === 'error' || idbState === 'unavailable' || idbState === 'versionchange') {
+    throw new Error(`Refusing IndexedDB write in state: ${idbState}`);
+  }
+
   const db = await openDb();
   const { leanProfiles, photos } = extractAttemptPhotos(profiles);
 
@@ -141,11 +275,13 @@ const atomicSaveToIdb = async (profiles: unknown[]): Promise<void> => {
     keysReq.onsuccess = () => {
       const existingKeys = new Set(keysReq.result.map(k => String(k)));
 
-      // Garbage-collect photos whose attempts or profiles were deleted.
+      // Safe GC: ONLY delete keys that were confirmed in our session's loaded/saved state
+      // and have now been intentionally removed. Never wipe pre-existing unknown photos.
       for (const existingKey of existingKeys) {
-        if (!photos.has(existingKey)) {
+        if (!photos.has(existingKey) && knownPhotoIds.has(existingKey)) {
           photoStore.delete(existingKey);
           writtenPhotosCache.delete(existingKey);
+          knownPhotoIds.delete(existingKey);
         }
       }
 
@@ -155,6 +291,7 @@ const atomicSaveToIdb = async (profiles: unknown[]): Promise<void> => {
           photoStore.put(dataUrl, id);
           writtenPhotosCache.set(id, dataUrl);
         }
+        knownPhotoIds.add(id);
       }
 
       kvStore.put(leanProfiles, PROFILES_KEY);
@@ -170,6 +307,9 @@ const atomicSaveToIdb = async (profiles: unknown[]): Promise<void> => {
 /** Reads all persisted attempt photos from the dedicated `photos` store. */
 export const loadPhotoMap = async (): Promise<Map<string, string>> => {
   const map = new Map<string, string>();
+  if (idbState === 'blocked' || idbState === 'error' || idbState === 'unavailable' || idbState === 'versionchange') {
+    return map;
+  }
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
@@ -182,6 +322,7 @@ export const loadPhotoMap = async (): Promise<Map<string, string>> => {
         if (typeof cursor.key === 'string' && typeof cursor.value === 'string') {
           map.set(cursor.key, cursor.value);
           writtenPhotosCache.set(cursor.key, cursor.value);
+          knownPhotoIds.add(cursor.key);
         }
         cursor.continue();
       };
@@ -196,61 +337,131 @@ export const loadPhotoMap = async (): Promise<Map<string, string>> => {
 };
 
 /**
- * Loads profiles from IndexedDB and reattaches attempt photos from the `photos` store.
- * If legacy v1 inline photos are still present in `kv`, migrates them atomically in
- * a single transaction into the `photos` store.
+ * Loads profiles from IndexedDB and explicitly distinguishes between:
+ * - `'ok'`: loaded stored profiles (reattaching photos & migrating v1 inline photos)
+ * - `'empty'`: IndexedDB opened cleanly and has no stored profiles yet
+ * - `'unavailable'`: IndexedDB is not supported/permitted in this browser mode
+ * - `'error'`: unexpected IndexedDB failure (caller MUST NOT overwrite with an empty profile!)
  */
-export const loadStoredProfiles = async (): Promise<unknown[] | undefined> => {
-  const db = await openDb();
-  const { rawProfiles, photoMap } = await new Promise<{
-    rawProfiles: unknown;
-    photoMap: Map<string, string>;
-  }>((resolve, reject) => {
-    const tx = db.transaction([STORE, PHOTOS_STORE], 'readonly');
-    const kvReq = tx.objectStore(STORE).get(PROFILES_KEY);
-    const photoMap = new Map<string, string>();
-    const cursorReq = tx.objectStore(PHOTOS_STORE).openCursor();
-
-    cursorReq.onsuccess = () => {
-      const cursor = cursorReq.result;
-      if (!cursor) return;
-      if (typeof cursor.key === 'string' && typeof cursor.value === 'string') {
-        photoMap.set(cursor.key, cursor.value);
-        writtenPhotosCache.set(cursor.key, cursor.value);
-      }
-      cursor.continue();
-    };
-
-    tx.oncomplete = () => resolve({ rawProfiles: kvReq.result, photoMap });
-    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB load failed'));
-  });
-
-  if (!Array.isArray(rawProfiles)) return undefined;
-
-  const hydrated = attachAttemptPhotos(rawProfiles, photoMap);
-
-  // One-time atomic v1 -> v2 migration if any inline photos were still stored inside `kv`.
-  const { hadInlinePhotos } = extractAttemptPhotos(rawProfiles);
-  if (hadInlinePhotos) {
-    try {
-      await atomicSaveToIdb(hydrated);
-    } catch (err) {
-      console.warn('v1->v2 photo migration deferred:', err);
-    }
+export const loadStoredProfilesDetailed = async (
+  options?: LoadProfilesOptions
+): Promise<LoadProfilesResult> => {
+  if (typeof indexedDB === 'undefined') {
+    idbState = 'unavailable';
+    return { status: 'unavailable' };
   }
 
-  return hydrated;
+  let db: IDBDatabase;
+  try {
+    db = await openDb(options);
+  } catch (error) {
+    return {
+      status: idbState === 'unavailable' ? 'unavailable' : 'error',
+      error,
+    };
+  }
+
+  try {
+    const { rawProfiles, photoMap } = await new Promise<{
+      rawProfiles: unknown;
+      photoMap: Map<string, string>;
+    }>((resolve, reject) => {
+      const tx = db.transaction([STORE, PHOTOS_STORE], 'readonly');
+      const kvReq = tx.objectStore(STORE).get(PROFILES_KEY);
+      const photoMap = new Map<string, string>();
+      const cursorReq = tx.objectStore(PHOTOS_STORE).openCursor();
+
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) return;
+        if (typeof cursor.key === 'string' && typeof cursor.value === 'string') {
+          photoMap.set(cursor.key, cursor.value);
+          writtenPhotosCache.set(cursor.key, cursor.value);
+          knownPhotoIds.add(cursor.key);
+        }
+        cursor.continue();
+      };
+
+      tx.oncomplete = () => resolve({ rawProfiles: kvReq.result, photoMap });
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB load failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB load aborted'));
+    });
+
+    if (!Array.isArray(rawProfiles)) {
+      return { status: 'empty' };
+    }
+
+    const hydrated = attachAttemptPhotos(rawProfiles, photoMap);
+
+    // One-time atomic v1 -> v2 migration if any inline photos were still stored inside `kv`.
+    const { hadInlinePhotos, photos: inlinePhotos } = extractAttemptPhotos(rawProfiles);
+    for (const id of inlinePhotos.keys()) knownPhotoIds.add(id);
+    if (hadInlinePhotos) {
+      try {
+        await atomicSaveToIdb(hydrated);
+      } catch (err) {
+        console.warn('v1->v2 photo migration deferred:', err);
+      }
+    }
+
+    return { status: 'ok', profiles: hydrated };
+  } catch (error) {
+    idbState = 'error';
+    return { status: 'error', error };
+  }
+};
+
+/**
+ * Convenience wrapper used by tests: returns profiles on `'ok'`, `undefined` on `'empty'`,
+ * and throws on `'unavailable'` / `'error'`.
+ */
+export const loadStoredProfiles = async (): Promise<unknown[] | undefined> => {
+  const result = await loadStoredProfilesDetailed();
+  if (result.status === 'ok') return result.profiles;
+  if (result.status === 'empty') return undefined;
+  throw result.error ?? new Error(`IndexedDB load failed (${result.status})`);
 };
 
 export type SaveResult = 'indexeddb' | 'localstorage' | 'localstorage-lean';
 
+export interface SaveOptions {
+  /** Set to `'localstorage'` when the session intentionally booted without IndexedDB. */
+  mode?: 'indexeddb' | 'localstorage';
+}
+
+const saveToLocalStorage = (profiles: unknown[]): 'localstorage' | 'localstorage-lean' => {
+  try {
+    localStorage.setItem(LEGACY_PROFILES_KEY, JSON.stringify(profiles));
+    return 'localstorage';
+  } catch {
+    // Last-resort fallback without inline photos so text logs are never lost.
+    const { leanProfiles } = extractAttemptPhotos(profiles);
+    localStorage.setItem(LEGACY_PROFILES_KEY, JSON.stringify(leanProfiles));
+    return 'localstorage-lean';
+  }
+};
+
 /**
  * Saves profiles to IndexedDB (with photos isolated in the `photos` store).
  * Once that succeeds, removes the old localStorage copy to free its quota.
- * Falls back to localStorage if IndexedDB is unavailable (dropping inline photos
- * only if full localStorage save exceeds quota).
+ *
+ * Refuses to write to IndexedDB if IndexedDB is blocked, errored, or superseded
+ * by a version change — protecting existing data from accidental overwrite.
  */
-export const saveProfiles = async (profiles: unknown[]): Promise<SaveResult> => {
+export const saveProfiles = async (profiles: unknown[], options?: SaveOptions): Promise<SaveResult> => {
+  if (options?.mode === 'localstorage') {
+    return saveToLocalStorage(profiles);
+  }
+
+  // Never silently fall back to localStorage or queue IDB writes after a blocked/versionchange event.
+  if (idbState === 'blocked' || idbState === 'versionchange') {
+    throw new Error(`Refusing save while IndexedDB is in state: ${idbState}`);
+  }
+
+  if (idbState === 'unavailable' || typeof indexedDB === 'undefined') {
+    return saveToLocalStorage(profiles);
+  }
+
   try {
     await atomicSaveToIdb(profiles);
     try {
@@ -259,16 +470,11 @@ export const saveProfiles = async (profiles: unknown[]): Promise<SaveResult> => 
       // Nothing to clean up
     }
     return 'indexeddb';
-  } catch {
-    try {
-      localStorage.setItem(LEGACY_PROFILES_KEY, JSON.stringify(profiles));
-      return 'localstorage';
-    } catch {
-      // Last-resort fallback without inline photos so text logs are never lost.
-      const { leanProfiles } = extractAttemptPhotos(profiles);
-      localStorage.setItem(LEGACY_PROFILES_KEY, JSON.stringify(leanProfiles));
-      return 'localstorage-lean';
+  } catch (err) {
+    if (getIdbLifecycleState() === 'unavailable') {
+      return saveToLocalStorage(profiles);
     }
+    throw err;
   }
 };
 

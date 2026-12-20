@@ -48,11 +48,11 @@ export const DataPanel: React.FC<DataPanelProps> = ({ cloudConfigured }) => {
     try {
       const buffer = await file.arrayBuffer();
       const bytes = new Uint8Array(buffer);
-      const success = importBackupBytes(bytes);
-      if (success) {
+      const result = importBackupBytes(bytes);
+      if (result.ok) {
         showToast('הגיבוי שוחזר בהצלחה כולל כל התמונות!', { type: 'success' });
       } else {
-        showToast('שגיאה בשחזור הגיבוי. אנא ודאו שמדובר בקובץ גיבוי תקין (.zip או .json) של טעימלי.', {
+        showToast(result.error || 'שגיאה בשחזור הגיבוי. אנא ודאו שמדובר בקובץ תקין של טעימלי.', {
           type: 'error',
         });
       }
@@ -128,7 +128,14 @@ export const DataPanel: React.FC<DataPanelProps> = ({ cloudConfigured }) => {
           <button
             type="button"
             onClick={async () => {
-              if (await exportBackupZip(profiles, activeProfileId, activeProfile?.name)) {
+              const res = await exportBackupZip(profiles, activeProfileId, activeProfile?.name);
+              if (!res.delivered) return;
+              if (res.omittedPhotos > 0) {
+                showToast(
+                  `הגיבוי נשמר עם ${res.includedPhotos} התמונות האחרונות (${res.omittedPhotos} תמונות ישנות או גדולות מדי הושמטו כדי להישאר במגבלת 120MB).`,
+                  { type: 'warning', duration: 6500 }
+                );
+              } else {
                 showToast(isNativeApp() ? 'קובץ הגיבוי (ZIP) מוכן לשיתוף.' : 'גיבוי מלא (ZIP) נשמר בהצלחה!', {
                   type: 'success',
                 });

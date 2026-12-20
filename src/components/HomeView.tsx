@@ -147,16 +147,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="flex flex-col gap-3.5 duration-400">
-      {/* 1. Compact Unified Progress & Stage Summary Strip */}
-      <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
+      {/* 1. Compact Unified Progress & Stage Summary Strip (clean & uncramped even at 360px) */}
+      <div className="bg-white rounded-xl p-3.5 sm:p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => {
               setProgressListCategory(null);
               setProgressListType('הושלם');
             }}
-            className="text-right group flex items-center gap-2.5"
+            className="text-right group flex items-center gap-2.5 min-w-0"
           >
             <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
               <svg className="w-full h-full transform -rotate-90" viewBox="0 0 44 44">
@@ -175,13 +175,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </svg>
               <span className="absolute text-xs font-extrabold text-brand-sage">{completedPct}%</span>
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="font-serif font-bold text-base text-brand-olive leading-tight flex items-center gap-1">
                 מסע הטעימות
-                <ChevronLeft size={14} className="text-brand-sage" />
+                <ChevronLeft size={14} className="text-brand-sage shrink-0" />
               </h3>
-              <p className="text-xs font-semibold text-brand-olive/70">
-                {progress.tried} נוסו · {completedCount} הוכנסו לתפריט (מתוך {progress.total})
+              <p className="text-xs font-semibold text-brand-olive/75 mt-0.5">
+                {progress.tried} נוסו · {completedCount}/{progress.total} הוכנסו
               </p>
             </div>
           </button>
@@ -192,23 +192,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
             onClick={() => setIsTimelineModalOpen(true)}
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-brand-cream border border-brand-sand text-brand-sage text-xs font-bold hover:bg-brand-sand/50 transition-colors shrink-0"
           >
-            <Milestone size={13} />
+            <Milestone size={13} className="shrink-0" />
             <span>{currentMilestone ? currentMilestone.label : 'ציר התפתחות'}</span>
           </button>
         </div>
 
         {/* 3 Compact Stat Chips */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => {
               setProgressListCategory(null);
               setProgressListType('בתהליך');
             }}
-            className="bg-brand-cream/50 border border-brand-sand/60 rounded-lg py-2 px-2.5 flex items-center justify-between text-xs hover:bg-brand-cream transition-colors"
+            className="bg-brand-cream/50 border border-brand-sand/60 rounded-lg py-2 px-2 flex items-center justify-between gap-1 text-xs hover:bg-brand-cream transition-colors"
           >
-            <span className="text-xs font-bold text-brand-olive/70">בתהליך</span>
-            <span className="font-serif font-bold text-brand-sage">{inProgressCount}</span>
+            <span className="text-xs font-bold text-brand-olive/75 truncate">בתהליך</span>
+            <span className="font-serif font-bold text-brand-sage shrink-0">{inProgressCount}</span>
           </button>
 
           <button
@@ -217,10 +217,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               setProgressListCategory(null);
               setProgressListType('הושלם');
             }}
-            className="bg-brand-cream/50 border border-brand-sand/60 rounded-lg py-2 px-2.5 flex items-center justify-between text-xs hover:bg-brand-cream transition-colors"
+            className="bg-brand-cream/50 border border-brand-sand/60 rounded-lg py-2 px-2 flex items-center justify-between gap-1 text-xs hover:bg-brand-cream transition-colors"
           >
-            <span className="text-xs font-bold text-brand-olive/70">הושלמו</span>
-            <span className="font-serif font-bold text-brand-sage">{completedCount}</span>
+            <span className="text-xs font-bold text-brand-olive/75 truncate">הושלמו</span>
+            <span className="font-serif font-bold text-brand-sage shrink-0">{completedCount}</span>
           </button>
 
           <button
@@ -229,16 +229,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
               setProgressListCategory(null);
               setProgressListType('רגישות/תגובה');
             }}
-            className={`border rounded-lg py-2 px-2.5 flex items-center justify-between text-xs transition-colors ${
+            className={`border rounded-lg py-2 px-2 flex items-center justify-between gap-1 text-xs transition-colors ${
               sensitiveCount > 0
                 ? 'bg-red-50 border-red-200 hover:bg-red-100/70'
                 : 'bg-brand-cream/50 border-brand-sand/60 hover:bg-brand-cream'
             }`}
           >
-            <span className={`text-xs font-bold ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/70'}`}>
+            <span className={`text-xs font-bold truncate ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/75'}`}>
               רגישויות
             </span>
-            <span className={`font-serif font-bold ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/70'}`}>
+            <span className={`font-serif font-bold shrink-0 ${sensitiveCount > 0 ? 'text-red-700' : 'text-brand-olive/75'}`}>
               {sensitiveCount}
             </span>
           </button>

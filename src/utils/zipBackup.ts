@@ -5,10 +5,12 @@
  *   backup.json             — lean profiles JSON (attempt `photo` omitted, referenced by attempt id)
  *   photos/<attemptId>.jpg  — binary JPEG/PNG/WebP images (uncompressed STORE entries)
  *
- * Security invariants enforced on import:
- * - Only uncompressed STORE entries (compression method === 0) are accepted (blocks zip bombs).
+ * Invariants enforced identically on BOTH export and import:
+ * - Only uncompressed STORE entries (compression method === 0) are written/accepted (blocks zip bombs).
  * - Strict path allowlist: only `backup.json` and `photos/<safeId>.(jpg|jpeg|png|webp)` (blocks zip-slip).
- * - Per-entry size caps (8 MB for JSON, 350 KB per photo), entry count cap (1,000), and total archive cap (45 MB).
+ * - Shared caps: 8 MB for backup.json, 400 KB per binary photo, 1,500 entries, 120 MB total archive.
+ *   Export enforces these exact caps (prioritizing newest photos) so an exported ZIP is NEVER
+ *   silently rejected on restore, and warns the caller if any oldest photos had to be omitted.
  * - Every entry's IEEE 802.3 CRC-32 checksum is verified before decoding.
  * - Restored profiles pass through `parseAndSanitizeBackup` and every photo through `isSafeImageDataUrl`.
  */
@@ -20,10 +22,51 @@ const ZIP_CENTRAL_HEADER_SIG = 0x02014b50;
 const ZIP_EOCD_SIG = 0x06054b50;
 const ZIP_METHOD_STORE = 0;
 
-export const MAX_ZIP_ARCHIVE_BYTES = 45 * 1024 * 1024; // 45 MB total cap
+export const MAX_ZIP_ARCHIVE_BYTES = 120 * 1024 * 1024; // 120 MB total cap (~800-1,000 photos at 800px)
 export const MAX_ZIP_JSON_BYTES = 8 * 1024 * 1024; // 8 MB backup.json cap
-export const MAX_ZIP_PHOTO_BYTES = 350 * 1024; // 350 KB per binary photo (~465 KB base64)
-export const MAX_ZIP_ENTRIES = 1000;
+export const MAX_ZIP_PHOTO_BYTES = 400 * 1024; // 400 KB per binary photo
+export const MAX_ZIP_ENTRIES = 1500; // backup.json + up to 1,499 photos
+
+export interface ZipBackupLimits {
+  maxArchiveBytes: number;
+  maxJsonBytes: number;
+  maxPhotoBytes: number;
+  maxEntries: number;
+}
+
+export const DEFAULT_ZIP_LIMITS: ZipBackupLimits = {
+  maxArchiveBytes: MAX_ZIP_ARCHIVE_BYTES,
+  maxJsonBytes: MAX_ZIP_JSON_BYTES,
+  maxPhotoBytes: MAX_ZIP_PHOTO_BYTES,
+  maxEntries: MAX_ZIP_ENTRIES,
+};
+
+export type BackupParseErrorCode =
+  | 'invalid-zip'
+  | 'archive-too-large'
+  | 'too-many-entries'
+  | 'compressed-entry'
+  | 'invalid-path'
+  | 'photo-too-large'
+  | 'json-too-large'
+  | 'crc-mismatch'
+  | 'invalid-data';
+
+export interface ParseBackupResult {
+  ok: boolean;
+  profiles?: Profile[];
+  activeProfileId?: string;
+  code?: BackupParseErrorCode;
+  message?: string;
+}
+
+export interface BuildBackupZipResult {
+  bytes: Uint8Array;
+  totalPhotos: number;
+  includedPhotos: number;
+  omittedPhotos: number;
+  omittedReason?: 'archive-too-large' | 'too-many-entries' | 'photo-too-large';
+}
 
 const ALLOWED_PHOTO_PATH_REGEX = /^photos\/([A-Za-z0-9_-]{1,80})\.(jpg|jpeg|png|webp)$/;
 const DATA_URL_PHOTO_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
@@ -168,15 +211,30 @@ const safePhotoFileId = (attemptId: string): string => {
   return cleaned || 'photo';
 };
 
+/** Exact ZIP overhead (local header + central header) for one entry path. */
+const zipEntryOverhead = (pathByteLen: number): number => 30 + pathByteLen + 46 + pathByteLen;
+
 /**
- * Packs all profiles and their attempt photos into a portable uncompressed ZIP archive.
- * Attempt photos are written as separate binary files (`photos/<id>.jpg`) so backups
- * with 100+ crisp 800px photos never hit JSON size limits.
+ * Packs profiles and their attempt photos into a portable uncompressed ZIP archive,
+ * strictly enforcing `limits` (matching restore limits) so an exported archive is
+ * always restorable. If limits are reached, newest photos are prioritized and
+ * `omittedPhotos` reports how many oldest/oversized photos were skipped.
  */
-export const buildBackupZipBytes = (profiles: Profile[], activeProfileId: string): Uint8Array => {
-  const entries: ZipEntryInput[] = [];
+export const buildBackupZipResult = (
+  profiles: Profile[],
+  activeProfileId: string,
+  limits: ZipBackupLimits = DEFAULT_ZIP_LIMITS
+): BuildBackupZipResult => {
+  const encoder = new TextEncoder();
   const usedPaths = new Set<string>();
   const photoRefs: Record<string, string> = {};
+
+  interface PhotoCandidate {
+    attemptId: string;
+    sortKey: string;
+    photo: string;
+  }
+  const candidates: PhotoCandidate[] = [];
 
   const leanProfiles = profiles.map(profile => ({
     ...profile,
@@ -184,69 +242,151 @@ export const buildBackupZipBytes = (profiles: Profile[], activeProfileId: string
       ...food,
       attempts: food.attempts.map(attempt => {
         if (!attempt.photo) return attempt;
-        const match = DATA_URL_PHOTO_REGEX.exec(attempt.photo);
-        if (!match) {
-          const { photo: _bad, ...rest } = attempt;
-          return rest;
-        }
-        const ext = extFromMimeSubtype(match[1]);
-        const baseId = safePhotoFileId(attempt.id);
-        let path = `photos/${baseId}.${ext}`;
-        let suffix = 1;
-        while (usedPaths.has(path)) {
-          path = `photos/${baseId.slice(0, 70)}_${suffix++}.${ext}`;
-        }
-        try {
-          const bin = base64ToBytes(match[2]);
-          if (bin.length <= MAX_ZIP_PHOTO_BYTES) {
-            usedPaths.add(path);
-            photoRefs[attempt.id] = path;
-            entries.push({ path, data: bin });
-          }
-        } catch {
-          // Drop malformed base64 photo
-        }
+        candidates.push({
+          attemptId: attempt.id,
+          sortKey: `${attempt.date}T${attempt.time ?? '00:00'}`,
+          photo: attempt.photo,
+        });
         const { photo: _extracted, ...rest } = attempt;
         return rest;
       }),
     })),
   }));
 
-  const backupJson = JSON.stringify(
-    {
-      app: 'טעימלי (TeimaLI)',
-      version: '2.1',
-      format: 'teimali-zip-v1',
-      activeProfileId,
-      exportedAt: new Date().toISOString(),
-      photoRefs,
-      profiles: leanProfiles,
-    },
-    null,
-    2
-  );
+  // Prioritize newest attempts if archive hits the entry or byte cap.
+  candidates.sort((a, b) => b.sortKey.localeCompare(a.sortKey) || a.attemptId.localeCompare(b.attemptId));
 
-  entries.unshift({
-    path: 'backup.json',
-    data: new TextEncoder().encode(backupJson),
-  });
+  // Measure base backup.json without photoRefs first so we know exact remaining byte budget.
+  const basePayload = {
+    app: 'טעימלי (TeimaLI)',
+    version: '2.1',
+    format: 'teimali-zip-v1',
+    activeProfileId,
+    exportedAt: new Date().toISOString(),
+    photoRefs,
+    profiles: leanProfiles,
+  };
+  const baseJsonBytes = encoder.encode(JSON.stringify(basePayload, null, 2)).length;
+  const jsonOverhead = zipEntryOverhead(encoder.encode('backup.json').length) + 22; // + EOCD
 
-  return buildStoredZip(entries);
+  let estimatedArchiveBytes = baseJsonBytes + jsonOverhead;
+  const photoEntries: ZipEntryInput[] = [];
+  let omittedPhotos = 0;
+  let omittedReason: BuildBackupZipResult['omittedReason'];
+
+  for (const candidate of candidates) {
+    // Entry limit check (1 slot reserved for backup.json)
+    if (1 + photoEntries.length >= limits.maxEntries) {
+      omittedPhotos++;
+      omittedReason ??= 'too-many-entries';
+      continue;
+    }
+
+    const match = DATA_URL_PHOTO_REGEX.exec(candidate.photo);
+    if (!match) {
+      omittedPhotos++;
+      continue;
+    }
+
+    let bin: Uint8Array;
+    try {
+      bin = base64ToBytes(match[2]);
+    } catch {
+      omittedPhotos++;
+      continue;
+    }
+
+    if (bin.length > limits.maxPhotoBytes) {
+      omittedPhotos++;
+      omittedReason ??= 'photo-too-large';
+      continue;
+    }
+
+    const ext = extFromMimeSubtype(match[1]);
+    const baseId = safePhotoFileId(candidate.attemptId);
+    let path = `photos/${baseId}.${ext}`;
+    let suffix = 1;
+    while (usedPaths.has(path)) {
+      path = `photos/${baseId.slice(0, 70)}_${suffix++}.${ext}`;
+    }
+
+    const pathLen = encoder.encode(path).length;
+    // Account for photo binary + ZIP headers + its entry line inside backup.json `photoRefs` (~120 bytes safety margin)
+    const refJsonCost = encoder.encode(candidate.attemptId).length + pathLen + 16;
+    const nextArchiveBytes = estimatedArchiveBytes + zipEntryOverhead(pathLen) + bin.length + refJsonCost;
+
+    if (nextArchiveBytes > limits.maxArchiveBytes) {
+      omittedPhotos++;
+      omittedReason ??= 'archive-too-large';
+      continue;
+    }
+
+    usedPaths.add(path);
+    photoRefs[candidate.attemptId] = path;
+    photoEntries.push({ path, data: bin });
+    estimatedArchiveBytes = nextArchiveBytes;
+  }
+
+  const finalJsonBytes = encoder.encode(JSON.stringify(basePayload, null, 2));
+  const allEntries: ZipEntryInput[] = [{ path: 'backup.json', data: finalJsonBytes }, ...photoEntries];
+  const bytes = buildStoredZip(allEntries);
+
+  return {
+    bytes,
+    totalPhotos: candidates.length,
+    includedPhotos: photoEntries.length,
+    omittedPhotos,
+    ...(omittedReason ? { omittedReason } : {}),
+  };
 };
 
-export const buildBackupZipBlob = (profiles: Profile[], activeProfileId: string): Blob => {
-  const bytes = buildBackupZipBytes(profiles, activeProfileId);
-  return new Blob([bytes.buffer as ArrayBuffer], { type: 'application/zip' });
+export const buildBackupZipBytes = (
+  profiles: Profile[],
+  activeProfileId: string,
+  limits: ZipBackupLimits = DEFAULT_ZIP_LIMITS
+): Uint8Array => buildBackupZipResult(profiles, activeProfileId, limits).bytes;
+
+export const buildBackupZipBlob = (
+  profiles: Profile[],
+  activeProfileId: string,
+  limits: ZipBackupLimits = DEFAULT_ZIP_LIMITS
+): { blob: Blob; summary: Omit<BuildBackupZipResult, 'bytes'> } => {
+  const { bytes, ...summary } = buildBackupZipResult(profiles, activeProfileId, limits);
+  return {
+    blob: new Blob([bytes.buffer as ArrayBuffer], { type: 'application/zip' }),
+    summary,
+  };
 };
+
+interface ValidatedZipResult {
+  ok: boolean;
+  backupJsonText?: string;
+  photosByPath?: Map<string, string>;
+  photosById?: Map<string, string>;
+  code?: BackupParseErrorCode;
+  message?: string;
+}
+
+const formatMb = (bytes: number): string => `${Math.max(1, Math.round(bytes / (1024 * 1024)))}MB`;
 
 /**
- * Parses and validates an uncompressed backup ZIP archive.
- * Returns null if any security check fails (compression, bad path, CRC mismatch, size cap).
+ * Parses and validates an uncompressed backup ZIP archive, returning a structured
+ * error code and clear Hebrew explanation when any limit or security check fails.
  */
-export const readValidatedBackupZip = (
-  bytes: Uint8Array
-): { backupJsonText: string; photosByPath: Map<string, string>; photosById: Map<string, string> } | null => {
-  if (bytes.length < 22 || bytes.length > MAX_ZIP_ARCHIVE_BYTES) return null;
+export const readValidatedBackupZipDetailed = (
+  bytes: Uint8Array,
+  limits: ZipBackupLimits = DEFAULT_ZIP_LIMITS
+): ValidatedZipResult => {
+  if (bytes.length < 22) {
+    return { ok: false, code: 'invalid-zip', message: 'קובץ ה-ZIP קטוע או אינו תקין.' };
+  }
+  if (bytes.length > limits.maxArchiveBytes) {
+    return {
+      ok: false,
+      code: 'archive-too-large',
+      message: `קובץ הגיבוי גדול מדי (מעל ${formatMb(limits.maxArchiveBytes)}).`,
+    };
+  }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -260,14 +400,27 @@ export const readValidatedBackupZip = (
       break;
     }
   }
-  if (eocdOffset < 0) return null;
+  if (eocdOffset < 0) {
+    return { ok: false, code: 'invalid-zip', message: 'קובץ ה-ZIP אינו תקין.' };
+  }
 
   const entryCount = view.getUint16(eocdOffset + 10, true);
   const centralSize = view.getUint32(eocdOffset + 12, true);
   const centralOffset = view.getUint32(eocdOffset + 16, true);
 
-  if (entryCount === 0 || entryCount > MAX_ZIP_ENTRIES) return null;
-  if (centralOffset + centralSize > eocdOffset) return null;
+  if (entryCount === 0) {
+    return { ok: false, code: 'invalid-zip', message: 'קובץ הגיבוי ריק.' };
+  }
+  if (entryCount > limits.maxEntries) {
+    return {
+      ok: false,
+      code: 'too-many-entries',
+      message: `קובץ הגיבוי מכיל יותר מדי קבצים (מעל ${limits.maxEntries}).`,
+    };
+  }
+  if (centralOffset + centralSize > eocdOffset) {
+    return { ok: false, code: 'invalid-zip', message: 'מבנה קובץ ה-ZIP אינו תקין.' };
+  }
 
   let backupJsonText: string | null = null;
   const photosByPath = new Map<string, string>();
@@ -276,8 +429,12 @@ export const readValidatedBackupZip = (
   let cursor = centralOffset;
 
   for (let i = 0; i < entryCount; i++) {
-    if (cursor + 46 > centralOffset + centralSize) return null;
-    if (view.getUint32(cursor, true) !== ZIP_CENTRAL_HEADER_SIG) return null;
+    if (cursor + 46 > centralOffset + centralSize) {
+      return { ok: false, code: 'invalid-zip', message: 'מבנה קובץ ה-ZIP קטוע.' };
+    }
+    if (view.getUint32(cursor, true) !== ZIP_CENTRAL_HEADER_SIG) {
+      return { ok: false, code: 'invalid-zip', message: 'כותרת קובץ ה-ZIP אינה תקינה.' };
+    }
 
     const method = view.getUint16(cursor + 10, true);
     const expectedCrc = view.getUint32(cursor + 16, true);
@@ -289,71 +446,142 @@ export const readValidatedBackupZip = (
     const localHeaderOffset = view.getUint32(cursor + 42, true);
 
     // Security: strictly reject compressed entries (blocks zip bombs) and size mismatches.
-    if (method !== ZIP_METHOD_STORE || compressedSize !== uncompressedSize) return null;
-    if (cursor + 46 + nameLen + extraLen + commentLen > centralOffset + centralSize) return null;
+    if (method !== ZIP_METHOD_STORE || compressedSize !== uncompressedSize) {
+      return {
+        ok: false,
+        code: 'compressed-entry',
+        message: 'קובץ ה-ZIP מכיל קבצים דחוסים או שלא נוצר ישירות מתוך טעימלי.',
+      };
+    }
+    if (cursor + 46 + nameLen + extraLen + commentLen > centralOffset + centralSize) {
+      return { ok: false, code: 'invalid-zip', message: 'מבנה קובץ ה-ZIP אינו תקין.' };
+    }
 
     let path: string;
     try {
       path = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
     } catch {
-      return null;
+      return { ok: false, code: 'invalid-path', message: 'שם קובץ לא תקין בתוך ארכיון ה-ZIP.' };
     }
     cursor += 46 + nameLen + extraLen + commentLen;
 
     // Security: strict allowlist of allowed file paths (blocks zip-slip and unexpected files).
     const isJson = path === 'backup.json';
     const photoMatch = ALLOWED_PHOTO_PATH_REGEX.exec(path);
-    if (!isJson && !photoMatch) return null;
+    if (!isJson && !photoMatch) {
+      return {
+        ok: false,
+        code: 'invalid-path',
+        message: 'נמצא קובץ או נתיב לא מורשה בתוך ארכיון ה-ZIP.',
+      };
+    }
 
-    const maxAllowed = isJson ? MAX_ZIP_JSON_BYTES : MAX_ZIP_PHOTO_BYTES;
-    if (uncompressedSize > maxAllowed) return null;
+    if (isJson && uncompressedSize > limits.maxJsonBytes) {
+      return {
+        ok: false,
+        code: 'json-too-large',
+        message: 'קובץ הנתונים בתוך הגיבוי גדול מדי.',
+      };
+    }
+    if (!isJson && uncompressedSize > limits.maxPhotoBytes) {
+      return {
+        ok: false,
+        code: 'photo-too-large',
+        message: 'אחת התמונות בתוך הגיבוי חורגת מהגודל המותר.',
+      };
+    }
+
     totalDecodedBytes += uncompressedSize;
-    if (totalDecodedBytes > MAX_ZIP_ARCHIVE_BYTES) return null;
+    if (totalDecodedBytes > limits.maxArchiveBytes) {
+      return {
+        ok: false,
+        code: 'archive-too-large',
+        message: `תוכן הגיבוי חורג ממגבלת הגודל (${formatMb(limits.maxArchiveBytes)}).`,
+      };
+    }
 
     // Verify matching Local File Header
-    if (localHeaderOffset + 30 > centralOffset) return null;
-    if (view.getUint32(localHeaderOffset, true) !== ZIP_LOCAL_HEADER_SIG) return null;
+    if (localHeaderOffset + 30 > centralOffset) {
+      return { ok: false, code: 'invalid-zip', message: 'מבנה קובץ ה-ZIP אינו תקין.' };
+    }
+    if (view.getUint32(localHeaderOffset, true) !== ZIP_LOCAL_HEADER_SIG) {
+      return { ok: false, code: 'invalid-zip', message: 'מבנה קובץ ה-ZIP אינו תקין.' };
+    }
     const localMethod = view.getUint16(localHeaderOffset + 8, true);
     const localNameLen = view.getUint16(localHeaderOffset + 26, true);
     const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
-    if (localMethod !== ZIP_METHOD_STORE) return null;
+    if (localMethod !== ZIP_METHOD_STORE) {
+      return {
+        ok: false,
+        code: 'compressed-entry',
+        message: 'קובץ ה-ZIP מכיל קבצים דחוסים או שלא נוצר ישירות מתוך טעימלי.',
+      };
+    }
 
     const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
     const dataEnd = dataStart + uncompressedSize;
-    if (dataEnd > centralOffset) return null;
+    if (dataEnd > centralOffset) {
+      return { ok: false, code: 'invalid-zip', message: 'מבנה קובץ ה-ZIP קטוע.' };
+    }
 
     const entryData = bytes.subarray(dataStart, dataEnd);
-    if (crc32(entryData) !== expectedCrc) return null;
+    if (crc32(entryData) !== expectedCrc) {
+      return {
+        ok: false,
+        code: 'crc-mismatch',
+        message: 'קובץ הגיבוי פגום (אימות תקינות CRC נכשל).',
+      };
+    }
 
     if (isJson) {
-      if (backupJsonText !== null) return null; // duplicate backup.json
+      if (backupJsonText !== null) {
+        return { ok: false, code: 'invalid-zip', message: 'קובץ הגיבוי מכיל נתונים כפולים.' };
+      }
       try {
         backupJsonText = decoder.decode(entryData);
       } catch {
-        return null;
+        return { ok: false, code: 'invalid-data', message: 'קובץ הנתונים בתוך הגיבוי פגום.' };
       }
     } else if (photoMatch) {
       const id = photoMatch[1];
       const ext = photoMatch[2];
       const dataUrl = `data:${mimeFromExt(ext)};base64,${bytesToBase64(entryData)}`;
-      if (!isSafeImageDataUrl(dataUrl)) return null;
+      if (!isSafeImageDataUrl(dataUrl)) {
+        return { ok: false, code: 'invalid-data', message: 'תמונה בתוך קובץ הגיבוי אינה תקינה.' };
+      }
       photosByPath.set(path, dataUrl);
       photosById.set(id, dataUrl);
     }
   }
 
-  if (!backupJsonText) return null;
-  return { backupJsonText, photosByPath, photosById };
+  if (!backupJsonText) {
+    return { ok: false, code: 'invalid-data', message: 'קובץ הגיבוי אינו מכיל נתוני טעימלי (backup.json חסר).' };
+  }
+  return { ok: true, backupJsonText, photosByPath, photosById };
+};
+
+export const readValidatedBackupZip = (
+  bytes: Uint8Array,
+  limits: ZipBackupLimits = DEFAULT_ZIP_LIMITS
+): { backupJsonText: string; photosByPath: Map<string, string>; photosById: Map<string, string> } | null => {
+  const res = readValidatedBackupZipDetailed(bytes, limits);
+  if (!res.ok || !res.backupJsonText || !res.photosByPath || !res.photosById) return null;
+  return {
+    backupJsonText: res.backupJsonText,
+    photosByPath: res.photosByPath,
+    photosById: res.photosById,
+  };
 };
 
 /**
  * Parses and sanitizes EITHER a TeimaLI ZIP backup archive (`PK\x03\x04`) OR a legacy
- * UTF-8 JSON backup file, returning fully sanitized profiles with reattached photos.
+ * UTF-8 JSON backup file, returning either sanitized profiles or an explicit Hebrew error.
  */
-export const parseBackupBytes = (
+export const parseBackupBytesDetailed = (
   bytes: Uint8Array,
-  initialFoods: FoodItem[]
-): { profiles: Profile[]; activeProfileId: string } | null => {
+  initialFoods: FoodItem[],
+  limits: ZipBackupLimits = DEFAULT_ZIP_LIMITS
+): ParseBackupResult => {
   const isZip =
     bytes.length >= 4 &&
     bytes[0] === 0x50 &&
@@ -362,19 +590,46 @@ export const parseBackupBytes = (
     bytes[3] === 0x04;
 
   if (!isZip) {
+    if (bytes.length > limits.maxJsonBytes) {
+      return {
+        ok: false,
+        code: 'json-too-large',
+        message: 'קובץ ה-JSON גדול מדי (מעל 8MB). השתמשו בגיבוי ZIP לתמונות רבות.',
+      };
+    }
     try {
       const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      return parseAndSanitizeBackup(text, initialFoods);
+      const parsed = parseAndSanitizeBackup(text, initialFoods);
+      if (!parsed) {
+        return {
+          ok: false,
+          code: 'invalid-data',
+          message: 'קובץ הגיבוי אינו בפורמט תקין של טעימלי.',
+        };
+      }
+      return { ok: true, ...parsed };
     } catch {
-      return null;
+      return {
+        ok: false,
+        code: 'invalid-data',
+        message: 'לא ניתן לפענח את קובץ הגיבוי. ודאו שזהו קובץ .zip או .json תקין של טעימלי.',
+      };
     }
   }
 
-  const zip = readValidatedBackupZip(bytes);
-  if (!zip) return null;
+  const zip = readValidatedBackupZipDetailed(bytes, limits);
+  if (!zip.ok || !zip.backupJsonText || !zip.photosByPath || !zip.photosById) {
+    return { ok: false, code: zip.code ?? 'invalid-zip', message: zip.message ?? 'קובץ ה-ZIP אינו תקין.' };
+  }
 
   const base = parseAndSanitizeBackup(zip.backupJsonText, initialFoods);
-  if (!base) return null;
+  if (!base) {
+    return {
+      ok: false,
+      code: 'invalid-data',
+      message: 'נתוני הפרופילים בתוך הגיבוי אינם תקינים.',
+    };
+  }
 
   // Read optional `photoRefs` map from backup.json to match attempt ids to `photos/<id>.jpg`.
   let photoRefs: Record<string, string> = {};
@@ -404,5 +659,16 @@ export const parseBackupBytes = (
     })),
   }));
 
-  return { profiles: hydratedProfiles, activeProfileId: base.activeProfileId };
+  return { ok: true, profiles: hydratedProfiles, activeProfileId: base.activeProfileId };
+};
+
+export const parseBackupBytes = (
+  bytes: Uint8Array,
+  initialFoods: FoodItem[],
+  limits: ZipBackupLimits = DEFAULT_ZIP_LIMITS
+): { profiles: Profile[]; activeProfileId: string } | null => {
+  const res = parseBackupBytesDetailed(bytes, initialFoods, limits);
+  return res.ok && res.profiles && res.activeProfileId
+    ? { profiles: res.profiles, activeProfileId: res.activeProfileId }
+    : null;
 };

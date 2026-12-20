@@ -8,8 +8,14 @@ import {
   sanitizeImportedProfile,
 } from './utils/security';
 import { getLocalDateString, getLocalTimeString } from './utils/babyUtils';
-import { LEGACY_PROFILES_KEY, loadStoredProfiles, requestPersistentStorage, saveProfiles } from './utils/storage';
-import { parseBackupBytes } from './utils/zipBackup';
+import {
+  LEGACY_PROFILES_KEY,
+  loadStoredProfilesDetailed,
+  requestPersistentStorage,
+  saveProfiles,
+  subscribeIdbEvents,
+} from './utils/storage';
+import { parseBackupBytesDetailed } from './utils/zipBackup';
 import { addPendingProfileDelete, isCloudLinked } from './cloud/localState';
 
 /** Profile fields that sync between devices; changing one stamps metaUpdatedAt. */
@@ -50,7 +56,7 @@ interface FoodContextType {
   markFoodsIntroducedPrior: (foodIds: string[]) => void;
   acknowledgeAllergen: (foodId: string) => void;
   importBackupData: (jsonData: string) => boolean;
-  importBackupBytes: (bytes: Uint8Array) => boolean;
+  importBackupBytes: (bytes: Uint8Array) => { ok: boolean; error?: string };
   storageError: string | null;
   clearStorageError: () => void;
   /** For cloud sync only: replace the whole profile list (already merged and sanitised). */
@@ -134,16 +140,42 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [resolvedProfileId, activeProfileId]);
 
-  // Load profiles from IndexedDB once. Nothing is rendered or saved until this
-  // finishes, so the default profile can never overwrite stored data.
-  const [hydrated, setHydrated] = useState(false);
+  // Strictly separate "loading", "ready", and failure/blocked states so a failed or
+  // blocked IndexedDB open can NEVER hydrate an empty profile and overwrite real data.
+  const [storageState, setStorageState] = useState<
+    'loading' | 'ready-idb' | 'ready-localstorage' | 'blocked' | 'versionchange' | 'error'
+  >('loading');
+  const [retryCounter, setRetryCounter] = useState(0);
+
+  const hydrated = storageState === 'ready-idb' || storageState === 'ready-localstorage';
 
   useEffect(() => {
     let cancelled = false;
+    setStorageState('loading');
+
+    const unsubscribe = subscribeIdbEvents({
+      onBlocked: () => {
+        if (!cancelled) setStorageState('blocked');
+      },
+      onVersionChange: () => {
+        if (!cancelled) setStorageState('versionchange');
+      },
+    });
+
     (async () => {
-      try {
-        const fromDb = sanitizeProfileList(await loadStoredProfiles());
-        if (!cancelled && fromDb.length > 0) {
+      const result = await loadStoredProfilesDetailed({
+        onBlocked: () => {
+          if (!cancelled) setStorageState('blocked');
+        },
+        onVersionChange: () => {
+          if (!cancelled) setStorageState('versionchange');
+        },
+      });
+      if (cancelled) return;
+
+      if (result.status === 'ok') {
+        const fromDb = sanitizeProfileList(result.profiles);
+        if (fromDb.length > 0) {
           let storedId: string | null = null;
           try {
             storedId = localStorage.getItem(ACTIVE_PROFILE_KEY);
@@ -153,38 +185,61 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setProfiles(fromDb);
           setActiveProfileId(storedId && fromDb.some(p => p.id === storedId) ? storedId : fromDb[0].id);
         }
-      } catch (err) {
-        console.warn('IndexedDB unavailable; using localStorage instead.', err);
-      }
-      if (!cancelled) {
-        setHydrated(true);
+        setStorageState('ready-idb');
         void requestPersistentStorage();
+        return;
       }
+
+      if (result.status === 'empty') {
+        setStorageState('ready-idb');
+        void requestPersistentStorage();
+        return;
+      }
+
+      if (result.status === 'unavailable') {
+        console.warn('IndexedDB unavailable; using localStorage instead.', result.error);
+        setStorageState('ready-localstorage');
+        return;
+      }
+
+      // Unexpected IndexedDB error: NEVER overwrite with an empty default profile!
+      console.error('IndexedDB load failed; refusing to overwrite existing data.', result.error);
+      setStorageState('error');
     })();
+
     return () => {
       cancelled = true;
+      unsubscribe();
     };
-  }, []);
+  }, [retryCounter]);
 
   useEffect(() => {
     if (!hydrated) return;
     let cancelled = false;
-    saveProfiles(profiles)
-      .then(() => {
-        if (!cancelled) setStorageError(null);
+    const mode = storageState === 'ready-localstorage' ? 'localstorage' : 'indexeddb';
+    saveProfiles(profiles, { mode })
+      .then((result) => {
+        if (cancelled) return;
+        if (result === 'localstorage-lean') {
+          setStorageError(
+            'אחסון IndexedDB אינו זמין ושטח הזיכרון המקומי מלא — הטעימות נשמרו, אך התמונות לא נשמרו. מומלץ לייצא גיבוי ZIP.'
+          );
+        } else {
+          setStorageError(null);
+        }
       })
       .catch((err) => {
         console.error('Failed to persist profiles:', err);
         if (!cancelled) {
           setStorageError(
-            'שטח האחסון במכשיר מלא — חלק מהשינויים (במיוחד תמונות) לא נשמרו. מומלץ לייצא גיבוי ZIP ולמחוק תמונות מיותרות.'
+            'שטח האחסון במכשיר מלא או חסום — חלק מהשינויים לא נשמרו. מומלץ לייצא גיבוי ZIP ולרענן את העמוד.'
           );
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [profiles, hydrated]);
+  }, [profiles, hydrated, storageState]);
 
   useEffect(() => {
     try {
@@ -410,12 +465,14 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   }, []);
 
-  const importBackupBytes = useCallback((bytes: Uint8Array): boolean => {
-    const sanitized = parseBackupBytes(bytes, initialFoods);
-    if (!sanitized) return false;
-    setProfiles(sanitized.profiles);
-    setActiveProfileId(sanitized.activeProfileId);
-    return true;
+  const importBackupBytes = useCallback((bytes: Uint8Array): { ok: boolean; error?: string } => {
+    const res = parseBackupBytesDetailed(bytes, initialFoods);
+    if (!res.ok || !res.profiles || !res.activeProfileId) {
+      return { ok: false, error: res.message };
+    }
+    setProfiles(res.profiles);
+    setActiveProfileId(res.activeProfileId);
+    return { ok: true };
   }, []);
 
   const replaceProfiles = useCallback((updater: (prev: Profile[]) => Profile[]) => {
@@ -452,7 +509,52 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
         replaceProfiles,
       }}
     >
-      {hydrated ? children : <div className="min-h-screen bg-brand-cream" aria-busy="true" />}
+      {hydrated ? (
+        children
+      ) : storageState === 'loading' ? (
+        <div className="min-h-screen bg-brand-cream" aria-busy="true" />
+      ) : (
+        <div
+          className="min-h-screen bg-brand-cream flex items-center justify-center p-5 text-right"
+          dir="rtl"
+          role="alert"
+        >
+          <div className="bg-white w-full max-w-md rounded-2xl border border-brand-sand shadow-xl p-6 flex flex-col gap-3">
+            <h1 className="font-serif text-lg font-bold text-brand-sage">
+              {storageState === 'blocked'
+                ? 'טעימלי פתוחה בלשונית אחרת'
+                : storageState === 'versionchange'
+                  ? 'גרסה חדשה של טעימלי זמינה'
+                  : 'לא הצלחנו לטעון את הנתונים מהמכשיר'}
+            </h1>
+            <p className="text-sm font-semibold text-brand-olive/80 leading-relaxed">
+              {storageState === 'blocked'
+                ? 'כדי לשמור על כל הטעימות והתמונות בזמן עדכון האפליקציה, סגרו את הלשונית השנייה של טעימלי (המסך ייפתח אוטומטית) או רעננו את העמוד.'
+                : storageState === 'versionchange'
+                  ? 'לשונית אחרת עדכנה את מסד הנתונים של טעימלי. רעננו את העמוד כדי להמשיך בבטחה.'
+                  : 'כדי לא לדרוס נתונים קיימים במכשיר, השמירה הושהתה. נסו לטעון שוב או לרענן את העמוד.'}
+            </p>
+            <div className="flex gap-2 pt-1">
+              {storageState === 'error' && (
+                <button
+                  type="button"
+                  onClick={() => setRetryCounter(c => c + 1)}
+                  className="flex-1 py-3 px-4 rounded-xl bg-brand-sage text-white text-sm font-bold shadow-soft"
+                >
+                  נסו שוב
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="flex-1 py-3 px-4 rounded-xl bg-brand-cream border border-brand-sand text-brand-sage text-sm font-bold shadow-soft"
+              >
+                רענון העמוד
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </FoodContext.Provider>
   );
 };

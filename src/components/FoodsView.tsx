@@ -107,9 +107,19 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   }
 
   const normalizedQuery = searchQuery.trim();
+  const hasFacetFilter =
+    selectedStage !== 'all' || selectedCategory !== 'הכל' || selectedStatus !== 'all';
+
   if (normalizedQuery) {
     filteredFoods = filteredFoods.filter(f => matchesFoodSearch(f, normalizedQuery));
   }
+
+  // Count matches across all foods when a search runs inside a narrowed facet filter.
+  const totalSearchMatches = normalizedQuery
+    ? foods.filter(f => matchesFoodSearch(f, normalizedQuery)).length
+    : 0;
+  const matchesOutsideFilter =
+    normalizedQuery && hasFacetFilter ? Math.max(0, totalSearchMatches - filteredFoods.length) : 0;
 
   const activePanelFilterCount =
     (selectedStage !== 'all' ? 1 : 0) +
@@ -118,6 +128,12 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
     (sortOrder !== 'recommended' ? 1 : 0);
 
   const hasActiveFilters = activePanelFilterCount > 0 || normalizedQuery.length > 0;
+
+  const clearFacetFiltersKeepSearch = () => {
+    setSelectedCategory('הכל');
+    setSelectedStage('all');
+    setSelectedStatus('all');
+  };
 
   const resetFilters = () => {
     setSelectedCategory('הכל');
@@ -471,6 +487,18 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
         </AnimatePresence>
       </div>
 
+      {/* Out-of-filter search hint when results exist in other stages/categories */}
+      {filteredFoods.length > 0 && matchesOutsideFilter > 0 && (
+        <button
+          type="button"
+          onClick={clearFacetFiltersKeepSearch}
+          className="w-full px-3 py-2 rounded-xl bg-brand-cream/80 border border-brand-sage/30 text-xs font-bold text-brand-sage flex items-center justify-between hover:bg-brand-cream transition-colors"
+        >
+          <span>נמצאו עוד {matchesOutsideFilter} תוצאות ל-"{normalizedQuery}" מחוץ לסינון הנוכחי</span>
+          <span className="underline shrink-0 mr-2">הצג הכול</span>
+        </button>
+      )}
+
       {/* Foods Collection — ALWAYS 2 columns on mobile (crisp at 360px+) */}
       <div className="flex-1">
         {filteredFoods.length > 0 ? (
@@ -493,26 +521,49 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
               <Search size={22} strokeWidth={2} className="text-brand-olive/70" />
             </div>
             <h2 className="text-base font-serif font-bold text-brand-olive">
-              {hasActiveFilters ? 'אין מזונות התואמים לסינון הנוכחי' : 'לא מצאתם את המאכל?'}
+              {matchesOutsideFilter > 0
+                ? `${matchesOutsideFilter} תוצאות מחוץ לסינון`
+                : hasActiveFilters
+                  ? 'אין מזונות התואמים לסינון הנוכחי'
+                  : 'לא מצאתם את המאכל?'}
             </h2>
             <p className="text-xs text-brand-olive/75 mt-1 mb-4">
-              {hasActiveFilters ? 'אפשר לאפס סינון או להוסיף מאכל מותאם אישית' : 'תוכלו להוסיף אותו ידנית'}
+              {matchesOutsideFilter > 0
+                ? `נמצאו ${matchesOutsideFilter} מזונות התואמים ל-"${normalizedQuery}" בקטגוריות או שלבים אחרים`
+                : hasActiveFilters
+                  ? 'אפשר לאפס סינון או להוסיף מאכל מותאם אישית'
+                  : 'תוכלו להוסיף אותו ידנית'}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
-              {hasActiveFilters && (
+              {matchesOutsideFilter > 0 ? (
                 <button
                   type="button"
-                  onClick={resetFilters}
-                  className="flex items-center gap-1.5 bg-white border border-brand-sand text-brand-olive px-4 py-2 rounded-lg font-bold text-xs shadow-soft hover:bg-brand-cream"
+                  onClick={clearFacetFiltersKeepSearch}
+                  className="flex items-center gap-1.5 bg-brand-sage text-white px-4 py-2 rounded-lg font-bold text-xs shadow-soft"
                 >
                   <RotateCcw size={14} />
-                  איפוס סינון
+                  הצגת {matchesOutsideFilter} התוצאות
                 </button>
+              ) : (
+                hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="flex items-center gap-1.5 bg-white border border-brand-sand text-brand-olive px-4 py-2 rounded-lg font-bold text-xs shadow-soft hover:bg-brand-cream"
+                  >
+                    <RotateCcw size={14} />
+                    איפוס סינון
+                  </button>
+                )
               )}
               <button
                 type="button"
                 onClick={() => setIsCreateFoodModalOpen(true)}
-                className="flex items-center gap-1.5 bg-brand-sage text-white px-4 py-2 rounded-lg font-bold text-xs shadow-soft"
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg font-bold text-xs shadow-soft ${
+                  matchesOutsideFilter > 0
+                    ? 'bg-white border border-brand-sand text-brand-olive hover:bg-brand-cream'
+                    : 'bg-brand-sage text-white'
+                }`}
               >
                 <Plus size={15} strokeWidth={2.5} />
                 הוספת מאכל חדש

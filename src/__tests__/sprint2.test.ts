@@ -14,16 +14,21 @@ import {
 import { buildDoctorReport } from '../reports/doctorReport';
 import { hashToNav, navToHash } from '../utils/navigation';
 import {
+  getIdbLifecycleState,
+  isIndexedDbAvailable,
   loadPhotoMap,
   loadStoredProfiles,
+  loadStoredProfilesDetailed,
   resetStorageForTests,
   saveProfiles,
 } from '../utils/storage';
 import {
   buildBackupZipBytes,
+  buildBackupZipResult,
   buildStoredZip,
   MAX_ZIP_PHOTO_BYTES,
   parseBackupBytes,
+  parseBackupBytesDetailed,
   readValidatedBackupZip,
 } from '../utils/zipBackup';
 
@@ -342,6 +347,172 @@ describe('Sprint 2 — IndexedDB v2 photo store', () => {
     const mapAfterMigration = await loadPhotoMap();
     expect(mapAfterMigration.get('att-v1')).toBe(legacyPhoto);
   });
+
+  it('P0 regression: blocked v1->v2 upgrade waits safely, refuses writes while blocked, and recovers all tastes & photos when old tab closes', async () => {
+    const photo1 = makeFakeJpegDataUrl(11, 1024);
+    const photo2 = makeFakeJpegDataUrl(12, 1024);
+    const noaV1 = makeProfile({
+      id: 'p-noa',
+      name: 'נועה',
+      foods: cloneFoods().map(f =>
+        f.id === 'f1'
+          ? {
+              ...f,
+              attempts: [
+                makeAttempt({ id: 'noa-1', date: '2026-12-16', photo: photo1 }),
+                makeAttempt({ id: 'noa-2', date: '2026-12-17', photo: photo2 }),
+                makeAttempt({ id: 'noa-3', date: '2026-12-18' }),
+              ],
+            }
+          : f
+      ),
+    });
+
+    // Tab A: open DB at v1 (previous release), write Noa with 3 tastes & 2 photos, and KEEP it open.
+    const tabADb = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('teimali', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('kv')) {
+          req.result.createObjectStore('kv');
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put([noaV1], 'profiles');
+        tx.oncomplete = () => resolve(db);
+        tx.onerror = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+
+    // Tab B: attempt to open DB v2 while Tab A still holds v1 open.
+    let blockedFired = false;
+    const blockedNotified = new Promise<void>(resolve => {
+      // Wait for onblocked callback
+      void loadStoredProfilesDetailed({
+        onBlocked: () => {
+          blockedFired = true;
+          resolve();
+        },
+      }).then(result => {
+        loadedResult = result;
+      });
+    });
+    let loadedResult: Awaited<ReturnType<typeof loadStoredProfilesDetailed>> | null = null;
+
+    await blockedNotified;
+    expect(blockedFired).toBe(true);
+    expect(getIdbLifecycleState()).toBe('blocked');
+    expect(isIndexedDbAvailable()).toBe(false);
+
+    // Attempting to save an empty default profile while blocked MUST be rejected (never queued!)
+    const emptyDefault = makeProfile({ id: '1', name: 'התינוק/ת', foods: cloneFoods() });
+    await expect(saveProfiles([emptyDefault])).rejects.toThrow(/blocked/i);
+
+    // User closes Tab A and does NOTHING in Tab B -> upgrade completes cleanly with ZERO data loss!
+    tabADb.close();
+
+    // Wait for Tab B's pending load to finish
+    await new Promise<void>(resolve => {
+      const check = () => {
+        if (loadedResult) resolve();
+        else setTimeout(check, 10);
+      };
+      check();
+    });
+
+    expect(loadedResult!.status).toBe('ok');
+    const restoredProfiles = loadedResult!.profiles as Profile[];
+    expect(restoredProfiles).toHaveLength(1);
+    expect(restoredProfiles[0].name).toBe('נועה');
+    const f1 = restoredProfiles[0].foods.find(f => f.id === 'f1')!;
+    expect(f1.attempts).toHaveLength(3);
+    expect(f1.attempts.find(a => a.id === 'noa-1')?.photo).toBe(photo1);
+    expect(f1.attempts.find(a => a.id === 'noa-2')?.photo).toBe(photo2);
+
+    // And both photos were safely migrated into the v2 `photos` store
+    const photoMap = await loadPhotoMap();
+    expect(photoMap.get('noa-1')).toBe(photo1);
+    expect(photoMap.get('noa-2')).toBe(photo2);
+  });
+
+  it('closes cleanly on versionchange so future DB upgrades (v3) are never blocked, and blocks stale writes', async () => {
+    await saveProfiles([makeProfile({ name: 'נועה' })]);
+    resetStorageForTests();
+
+    let versionChanged = false;
+    const loaded = await loadStoredProfilesDetailed({
+      onVersionChange: () => {
+        versionChanged = true;
+      },
+    });
+    expect(loaded.status).toBe('ok');
+
+    // Simulate a future tab opening DB v3 — must NOT block because v2 closes on versionchange!
+    const v3Db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('teimali', 3);
+      req.onblocked = () => reject(new Error('v3 upgrade should not be blocked by v2!'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    v3Db.close();
+
+    expect(versionChanged).toBe(true);
+    expect(getIdbLifecycleState()).toBe('versionchange');
+    expect(isIndexedDbAvailable()).toBe(false);
+    await expect(saveProfiles([makeProfile({ name: 'stale' })])).rejects.toThrow(/versionchange/i);
+  });
+
+  it('never deletes pre-existing photos that were not observed in the current session (safe photo GC)', async () => {
+    const preexistingPhoto = makeFakeJpegDataUrl(21, 512);
+    // Seed `photos` store directly outside the current session's `knownPhotoIds`
+    await new Promise<void>((resolve, reject) => {
+      const req = indexedDB.open('teimali', 2);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
+      };
+      req.onsuccess = () => {
+        const tx = req.result.transaction('photos', 'readwrite');
+        tx.objectStore('photos').put(preexistingPhoto, 'att-preexisting');
+        tx.oncomplete = () => {
+          req.result.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+      req.onerror = () => reject(req.error);
+    });
+
+    // Save an unrelated empty profile without having loaded `att-preexisting`
+    await saveProfiles([makeProfile()]);
+
+    // Pre-existing unknown photo MUST still exist
+    const photoMap = await loadPhotoMap();
+    expect(photoMap.get('att-preexisting')).toBe(preexistingPhoto);
+  });
+
+  it('reports localstorage-lean explicitly when localStorage quota forces dropping inline photos', async () => {
+    const photo = makeFakeJpegDataUrl(33, 2048);
+    const profileWithPhoto = makeProfile({
+      foods: cloneFoods().map(f =>
+        f.id === 'f1' ? { ...f, attempts: [makeAttempt({ id: 'att-ls', photo })] } : f
+      ),
+    });
+
+    const baseSetItem = globalThis.localStorage.setItem;
+    globalThis.localStorage.setItem = (k: string, v: string) => {
+      if (v.includes('data:image/jpeg;base64,')) {
+        throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+      }
+      baseSetItem(k, v);
+    };
+
+    const result = await saveProfiles([profileWithPhoto], { mode: 'localstorage' });
+    expect(result).toBe('localstorage-lean');
+  });
 });
 
 // ============================================================================
@@ -441,12 +612,85 @@ describe('Sprint 2 — Zero-dep safe ZIP backup & restore', () => {
     ]);
     expect(readValidatedBackupZip(badExt)).toBeNull();
 
-    // 5. Oversized photo exceeding MAX_ZIP_PHOTO_BYTES -> must fail
+    // 5. Oversized photo exceeding MAX_ZIP_PHOTO_BYTES -> must fail with descriptive reason
     const oversized = buildStoredZip([
       { path: 'backup.json', data: new TextEncoder().encode('{"profiles":[],"activeProfileId":"1"}') },
       { path: 'photos/huge.jpg', data: new Uint8Array(MAX_ZIP_PHOTO_BYTES + 1) },
     ]);
     expect(readValidatedBackupZip(oversized)).toBeNull();
+    const oversizedRes = parseBackupBytesDetailed(oversized, initialFoods);
+    expect(oversizedRes.ok).toBe(false);
+    if (!oversizedRes.ok) {
+      expect(oversizedRes.code).toBe('photo-too-large');
+      expect(oversizedRes.message.length).toBeGreaterThan(5);
+    }
+  });
+
+  it('enforces matching archive byte & entry caps on export so exported ZIP is always restorable, and explains over-limit restore rejections', () => {
+    const foods = cloneFoods();
+    for (let i = 0; i < 6; i++) {
+      foods[0].attempts.push(
+        makeAttempt({
+          id: `att-cap-${i}`,
+          date: `2026-12-1${i}`,
+          photo: makeFakeJpegDataUrl(50 + i, 5 * 1024),
+        })
+      );
+    }
+    const profile = makeProfile({ foods });
+
+    // 1. Archive byte cap just smaller than all 6 photos (~30 KB photos + ~20 KB JSON)
+    const byteCappedLimits = {
+      maxArchiveBytes: 38_000,
+      maxJsonBytes: 8 * 1024 * 1024,
+      maxPhotoBytes: MAX_ZIP_PHOTO_BYTES,
+      maxEntries: 100,
+    };
+    const byteExport = buildBackupZipResult([profile], profile.id, byteCappedLimits);
+    expect(byteExport.bytes.length).toBeLessThanOrEqual(byteCappedLimits.maxArchiveBytes);
+    expect(byteExport.omittedPhotos).toBeGreaterThan(0);
+    expect(byteExport.omittedReason).toBe('archive-too-large');
+
+    // Exported ZIP MUST pass restore under the exact same limits, preserving newest photos!
+    const byteRestore = parseBackupBytesDetailed(byteExport.bytes, initialFoods, byteCappedLimits);
+    expect(byteRestore.ok).toBe(true);
+    if (byteRestore.ok) {
+      const restoredF1 = byteRestore.profiles[0].foods.find(f => f.id === 'f1')!;
+      // Newest photo (`att-cap-5`) must be included
+      expect(restoredF1.attempts.find(a => a.id === 'att-cap-5')?.photo).toBeDefined();
+    }
+
+    // 2. Entry cap (maxEntries = 4 -> backup.json + 3 newest photos, omitting 3 oldest)
+    const entryCappedLimits = {
+      maxArchiveBytes: 10 * 1024 * 1024,
+      maxJsonBytes: 8 * 1024 * 1024,
+      maxPhotoBytes: MAX_ZIP_PHOTO_BYTES,
+      maxEntries: 4,
+    };
+    const entryExport = buildBackupZipResult([profile], profile.id, entryCappedLimits);
+    expect(entryExport.includedPhotos).toBe(3);
+    expect(entryExport.omittedPhotos).toBe(3);
+    expect(entryExport.omittedReason).toBe('too-many-entries');
+    expect(parseBackupBytesDetailed(entryExport.bytes, initialFoods, entryCappedLimits).ok).toBe(true);
+
+    // 3. Manually constructed archive just over the byte/entry limits is rejected with explicit code & Hebrew message
+    const fullExport = buildBackupZipResult([profile], profile.id);
+    const tooLargeRestore = parseBackupBytesDetailed(fullExport.bytes, initialFoods, {
+      ...byteCappedLimits,
+      maxArchiveBytes: fullExport.bytes.length - 1,
+    });
+    expect(tooLargeRestore.ok).toBe(false);
+    if (!tooLargeRestore.ok) {
+      expect(tooLargeRestore.code).toBe('archive-too-large');
+      expect(tooLargeRestore.message).toContain('גדול מדי');
+    }
+
+    const tooManyEntriesRestore = parseBackupBytesDetailed(fullExport.bytes, initialFoods, entryCappedLimits);
+    expect(tooManyEntriesRestore.ok).toBe(false);
+    if (!tooManyEntriesRestore.ok) {
+      expect(tooManyEntriesRestore.code).toBe('too-many-entries');
+      expect(tooManyEntriesRestore.message).toContain('יותר מדי קבצים');
+    }
   });
 });
 
