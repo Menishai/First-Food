@@ -1,6 +1,42 @@
-import type { FoodItem, Preparation, Profile } from '../types';
+import type { Attempt, FoodItem, Preparation, Profile, Reaction } from '../types';
 import { getBabyAgeInMonths, daysBetween } from './babyUtils';
 import { countEatenExposures } from './security';
+
+export type QuickLogBlockReason = 'reaction' | 'allergen-ack';
+
+/**
+ * Returns why a food cannot be one-tap quick-logged, or null if one-tap logging is safe.
+ * Foods with a prior suspected allergic reaction MUST open the full form with the red
+ * doctor-approval gate; unacknowledged allergens MUST show their first-exposure warnings first.
+ */
+export const getQuickLogBlockReason = (
+  food: Pick<FoodItem, 'status' | 'isAllergen' | 'allergenWarningAcknowledged' | 'attempts'>
+): QuickLogBlockReason | null => {
+  if (food.status === 'רגישות/תגובה' || food.attempts.some(a => a.reaction === 'תגובה אלרגית')) {
+    return 'reaction';
+  }
+  if (food.isAllergen && !food.allergenWarningAcknowledged) {
+    return 'allergen-ack';
+  }
+  return null;
+};
+
+/** True when a food may be logged in one tap without opening its safety sheet first. */
+export const canQuickLog = (
+  food: Pick<FoodItem, 'status' | 'isAllergen' | 'allergenWarningAcknowledged' | 'attempts'>
+): boolean => getQuickLogBlockReason(food) === null;
+
+/** True when changing an attempt's reaction would erase the food's only recorded allergic reaction. */
+export const doesEditRemoveLastReaction = (
+  attempts: Pick<Attempt, 'id' | 'reaction'>[],
+  attemptId: string,
+  nextReaction?: Reaction
+): boolean => {
+  if (!nextReaction || nextReaction === 'תגובה אלרגית') return false;
+  const target = attempts.find(a => a.id === attemptId);
+  if (!target || target.reaction !== 'תגובה אלרגית') return false;
+  return !attempts.some(a => a.id !== attemptId && a.reaction === 'תגובה אלרגית');
+};
 
 /** Default preparation for a quick log, by food. */
 export const getDefaultPreparationForFood = (food: FoodItem): Preparation => {

@@ -25,6 +25,7 @@ import { dataUrlToBlob, deliverFile } from '../native/files';
 import { isNativeApp } from '../native/platform';
 import { tapFeedback } from '../native/shell';
 import { openSafeExternalUrl, sanitizeFilename, countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
+import { doesEditRemoveLastReaction } from '../utils/insights';
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
 import { reactionLabel } from '../utils/gender';
@@ -79,7 +80,9 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedLightboxImage, showShareMenu, onClose]);
 
-  const needsAllergenAck = Boolean(food.isAllergen && !food.allergenWarningAcknowledged);
+  const hasPriorReaction = food.status === 'רגישות/תגובה';
+  // When the stronger red reaction-gate is active, it supersedes the general amber first-exposure banner.
+  const needsAllergenAck = Boolean(food.isAllergen && !food.allergenWarningAcknowledged && !hasPriorReaction);
 
   const handleCreateAttempt = (values: AttemptFormValues) => {
     addAttempt(food.id, {
@@ -97,9 +100,20 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
     onClose();
   };
 
-  const handleEditAttempt = (attemptId: string, updated: Partial<Attempt>) => {
+  const handleEditAttempt = async (attemptId: string, updated: Partial<Attempt>): Promise<boolean> => {
+    if (doesEditRemoveLastReaction(food.attempts, attemptId, updated.reaction)) {
+      const accepted = await confirmDialog({
+        title: 'הסרת תיעוד תגובה אלרגית',
+        message: `שינוי התגובה יסיר את אזהרת הרגישות ואת שער האישור הרפואי מ"${food.name}". האם אתם בטוחים שלא הייתה תגובה אלרגית?`,
+        confirmLabel: 'כן, שנה תגובה',
+        cancelLabel: 'ביטול',
+        destructive: true,
+      });
+      if (!accepted) return false;
+    }
     editAttempt(food.id, attemptId, updated);
     showToast('פרטי הטעימה עודכנו בהצלחה', { type: 'success' });
+    return true;
   };
 
   const handleDeleteAttempt = async (attemptId: string) => {
@@ -382,8 +396,8 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                 <FoodDetailsView food={food} onLogClick={() => setActiveTab('form')} />
               ) : activeTab === 'form' ? (
                 <>
-                  {/* Only keep critical safety alerts above form (full tips & prep live cleanly on Details tab!) */}
-                  {food.isAllergen && (
+                  {/* Only keep critical safety alerts above form (hidden when stronger red reaction gate is shown) */}
+                  {food.isAllergen && !hasPriorReaction && (
                     <div className="bg-amber-50/70 border border-amber-300 rounded-xl p-3.5 flex flex-col gap-2.5 relative overflow-hidden shrink-0 shadow-soft">
                       <div className="absolute top-0 right-0 w-1 h-full bg-amber-500" />
                       <button

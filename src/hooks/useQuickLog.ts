@@ -4,13 +4,14 @@ import { useToast } from '../components/ToastProvider';
 import type { FoodItem, Reaction } from '../types';
 import { getLocalDateString } from '../utils/babyUtils';
 import { reactionLabel } from '../utils/gender';
-import { getDefaultPreparationForFood } from '../utils/insights';
+import { getDefaultPreparationForFood, getQuickLogBlockReason } from '../utils/insights';
 import { tapFeedback } from '../native/shell';
 
 /**
  * Logs today's taste in one tap, with an undo toast. Returns false (and logs
- * nothing) for an allergen whose first-exposure warning has not been read, so
- * the caller can open the food sheet instead.
+ * nothing) when a food has a prior suspected allergic reaction (must go through
+ * the doctor-approval gate) or is an allergen whose first-exposure warning has
+ * not been read, so the caller opens the food sheet instead.
  */
 export const useQuickLog = () => {
   const { activeProfile, addAttempt, deleteAttempt } = useFoodContext();
@@ -18,7 +19,15 @@ export const useQuickLog = () => {
 
   return useCallback(
     (food: FoodItem, reaction: Reaction): boolean => {
-      if (food.isAllergen && !food.allergenWarningAcknowledged) {
+      const blockReason = getQuickLogBlockReason(food);
+      if (blockReason === 'reaction') {
+        showToast(
+          `תועדה תגובה אלרגית ל${food.name} — פתחנו את כרטיס המאכל לאישור רפואי לפני חשיפה נוספת.`,
+          { type: 'warning' }
+        );
+        return false;
+      }
+      if (blockReason === 'allergen-ack') {
         showToast(`${food.name} הוא אלרגן — פתחנו את הפרטים והאזהרות לפני החשיפה הראשונה.`, { type: 'warning' });
         return false;
       }

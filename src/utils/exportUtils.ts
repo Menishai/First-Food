@@ -16,7 +16,9 @@ const formatHebrewDate = (isoDate: string): string => {
 };
 
 /** Severity, onset and symptoms (when recorded) followed by the parent's free-text notes, without duplication. */
-export const attemptNoteText = (a: Pick<Attempt, 'notes' | 'reactionDetails'>): string => {
+export const attemptNoteText = (
+  a: Pick<Attempt, 'notes' | 'reactionDetails'> & Partial<Pick<Attempt, 'reaction'>>
+): string => {
   const { symptoms, notes } = extractAttemptSymptomsAndNotes(a);
   const detailsText = a.reactionDetails
     ? formatReactionDetails({ ...a.reactionDetails, symptoms }, { includeSymptoms: symptoms.length > 0 })

@@ -8,7 +8,12 @@ import {
 import { extractAttemptSymptomsAndNotes } from '../data/symptoms';
 import { attemptNoteText } from '../utils/exportUtils';
 import { getBabyAge } from '../utils/babyUtils';
-import { getProgressStats } from '../utils/insights';
+import {
+  canQuickLog,
+  doesEditRemoveLastReaction,
+  getProgressStats,
+  getQuickLogBlockReason,
+} from '../utils/insights';
 import { sanitizeImportedProfile } from '../utils/security';
 import { fromCloudProfile, mergeCloudProfiles, toCloudProfile } from '../cloud/model';
 import { initialFoods } from '../data';
@@ -132,6 +137,105 @@ describe('smart daily recommendation engine', () => {
     expect(getDailyRecommendation({ foods, recommendedStage: 1, today: TODAY, skippedIds: new Set(['f1']) })?.id).toBe('f11');
     expect(getDailyRecommendation({ foods, recommendedStage: 1, today: TODAY, skippedIds: new Set(['f1', 'f11']) })?.id).toBe('f1');
   });
+
+  it('tracks 3-day allergen spacing by allergenGroup rather than individual foods', () => {
+    const bambaOld = food('f50', [attempt('אהב/ה', '2026-12-01')], {
+      category: 'אלרגנים',
+      isAllergen: true,
+      allergenGroup: 'peanut',
+      status: 'בתהליך',
+    });
+    const peanutButterYesterday = food('f25', [attempt('אהב/ה', '2026-12-12')], {
+      category: 'אלרגנים',
+      isAllergen: true,
+      allergenGroup: 'peanut',
+      status: 'בתהליך',
+    });
+    const eggUntried = food('f26', [], {
+      category: 'אלרגנים',
+      isAllergen: true,
+      allergenGroup: 'egg',
+      recommendedPhase: 1,
+    });
+    // Peanut group was introduced 12 days ago (via Bamba), so peanut butter yesterday is NOT a new allergen group.
+    expect(hasRecentNewAllergen([bambaOld, peanutButterYesterday, eggUntried], TODAY)).toBe(false);
+    const list = getRankedDailyRecommendations({
+      foods: [bambaOld, peanutButterYesterday, eggUntried],
+      recommendedStage: 1,
+      today: TODAY,
+    });
+    expect(list.map(f => f.id)).toContain('f26');
+  });
+
+  it('never recommends another food in the same allergenGroup after an allergic reaction', () => {
+    const bambaReaction = food('f50', [attempt('תגובה אלרגית', '2026-12-10')], {
+      category: 'אלרגנים',
+      isAllergen: true,
+      allergenGroup: 'peanut',
+      status: 'רגישות/תגובה',
+    });
+    const peanutButterUntried = food('f25', [], {
+      category: 'אלרגנים',
+      isAllergen: true,
+      allergenGroup: 'peanut',
+      recommendedPhase: 1,
+    });
+    const list = getRankedDailyRecommendations({
+      foods: [bambaReaction, peanutButterUntried, apple],
+      recommendedStage: 1,
+      today: TODAY,
+    });
+    expect(list.map(f => f.id)).toEqual(['f11']);
+  });
+});
+
+describe('quick-log safety gate and reaction edit guard', () => {
+  it('blocks one-tap quick log for any food with a recorded allergic reaction, even if allergen warning was acknowledged', () => {
+    const bambaReaction = food('f50', [attempt('תגובה אלרגית', '2026-12-18')], {
+      isAllergen: true,
+      allergenWarningAcknowledged: true,
+      status: 'רגישות/תגובה',
+    });
+    expect(canQuickLog(bambaReaction)).toBe(false);
+    expect(getQuickLogBlockReason(bambaReaction)).toBe('reaction');
+
+    // Defense in depth: even if status were stale, an allergic attempt still blocks quick-log.
+    const staleStatus = food('f50', [attempt('תגובה אלרגית', '2026-12-18')], {
+      isAllergen: true,
+      allergenWarningAcknowledged: true,
+      status: 'בתהליך',
+    });
+    expect(canQuickLog(staleStatus)).toBe(false);
+    expect(getQuickLogBlockReason(staleStatus)).toBe('reaction');
+  });
+
+  it('blocks unacknowledged allergens and allows safe foods', () => {
+    const unackEgg = food('f26', [], { isAllergen: true, allergenWarningAcknowledged: false, status: 'נעול' });
+    const ackEgg = food('f26', [attempt('אהב/ה', '2026-12-10')], {
+      isAllergen: true,
+      allergenWarningAcknowledged: true,
+      status: 'בתהליך',
+    });
+    const carrot = food('f2', [], { isAllergen: false, status: 'נעול' });
+
+    expect(getQuickLogBlockReason(unackEgg)).toBe('allergen-ack');
+    expect(canQuickLog(unackEgg)).toBe(false);
+    expect(canQuickLog(ackEgg)).toBe(true);
+    expect(canQuickLog(carrot)).toBe(true);
+  });
+
+  it('detects when editing an attempt would erase the food’s only recorded allergic reaction', () => {
+    const single = [attempt('תגובה אלרגית', '2026-12-10', 'r1'), attempt('אהב/ה', '2026-12-08', 'a1')];
+    expect(doesEditRemoveLastReaction(single, 'r1', 'אהב/ה')).toBe(true);
+    expect(doesEditRemoveLastReaction(single, 'r1', 'תגובה אלרגית')).toBe(false);
+    expect(doesEditRemoveLastReaction(single, 'a1', 'סירב/ה')).toBe(false);
+
+    const multiple = [
+      attempt('תגובה אלרגית', '2026-12-10', 'r1'),
+      attempt('תגובה אלרגית', '2026-12-11', 'r2'),
+    ];
+    expect(doesEditRemoveLastReaction(multiple, 'r1', 'אהב/ה')).toBe(false);
+  });
 });
 
 describe('separated symptoms and free-text notes', () => {
@@ -169,6 +273,15 @@ describe('separated symptoms and free-text notes', () => {
       symptoms: ['פריחה סביב הפה'],
       notes: 'נעלם תוך שעה',
     });
+  });
+
+  it('never strips symptom words from non-allergic entries when editing or formatting', () => {
+    const refused = { reaction: 'סירב/ה' as const, notes: 'אכלה מעט, הקאה' };
+    expect(extractAttemptSymptomsAndNotes(refused)).toEqual({
+      symptoms: [],
+      notes: 'אכלה מעט, הקאה',
+    });
+    expect(attemptNoteText(refused)).toBe('אכלה מעט, הקאה');
   });
 });
 

@@ -63,12 +63,19 @@ const KNOWN_SYMPTOM_SET: ReadonlySet<string> = new Set(REACTION_SYMPTOMS);
 /**
  * Separates structured symptoms from free-text notes, staying backwards-compatible
  * with legacy attempts that appended symptom labels comma-separated inside `notes`.
+ * For non-allergic attempts (when `reaction` is provided and not allergic), notes are
+ * always returned verbatim without stripping any words.
  */
 export const extractAttemptSymptomsAndNotes = (
-  attempt?: { notes?: string; reactionDetails?: { symptoms: string[] } }
+  attempt?: { reaction?: string; notes?: string; reactionDetails?: { symptoms: string[] } }
 ): { symptoms: string[]; notes: string } => {
   if (!attempt) return { symptoms: [], notes: '' };
   const rawNotes = (attempt.notes ?? '').trim();
+
+  if (attempt.reaction !== undefined && attempt.reaction !== 'תגובה אלרגית') {
+    return { symptoms: [], notes: rawNotes };
+  }
+
   const structuredSymptoms = attempt.reactionDetails?.symptoms ?? [];
 
   if (structuredSymptoms.length > 0) {

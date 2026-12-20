@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFoodContext } from '../context';
 import { Category, FoodItem, Reaction } from '../types';
@@ -39,6 +39,20 @@ interface HomeViewProps {
 }
 
 
+const skippedStorageKey = (profileId: string | undefined, today: string) =>
+  `teimaliSkippedRecs:${profileId ?? 'default'}:${today}`;
+
+const loadSkippedFoodIds = (key: string): string[] => {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
 export const HomeView: React.FC<HomeViewProps> = ({
   setSelectedCategory,
   setActiveTab,
@@ -50,9 +64,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const { foods, activeProfile, updateActiveProfile } = useFoodContext();
   const quickLog = useQuickLog();
 
+  const today = getLocalDateString();
+  const skipKey = skippedStorageKey(activeProfile?.id, today);
+
   const [isTipOpen, setIsTipOpen] = useState(false);
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
-  const [skippedFoodIds, setSkippedFoodIds] = useState<string[]>([]);
+  const [skippedFoodIds, setSkippedFoodIds] = useState<string[]>(() => loadSkippedFoodIds(skipKey));
+
+  useEffect(() => {
+    setSkippedFoodIds(loadSkippedFoodIds(skipKey));
+  }, [skipKey]);
 
   const progress = getProgressStats(foods);
   const completedCount = progress.completed;
@@ -77,7 +98,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     hasAllergyRisk(activeProfile?.allergyRisk) &&
     !activeProfile?.allergyRiskDoctorApproved &&
     (ageInMonths === null || ageInMonths < 12);
-  const today = getLocalDateString();
   const upkeepItems = getAllergenUpkeep(foods, today);
 
   const toggleSupplement = (key: 'vitaminD' | 'iron') => {
@@ -107,7 +127,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
     if (!nextFood || recommendationCandidates.length <= 1) return;
     const nextSkipped = [...skippedFoodIds, nextFood.id];
     const hasRemaining = recommendationCandidates.some(f => !nextSkipped.includes(f.id));
-    setSkippedFoodIds(hasRemaining ? nextSkipped : []);
+    const finalSkipped = hasRemaining ? nextSkipped : [];
+    setSkippedFoodIds(finalSkipped);
+    try {
+      sessionStorage.setItem(skipKey, JSON.stringify(finalSkipped));
+    } catch {
+      // Ignore storage failures in private browsing modes
+    }
   };
 
   const handleFastLog = (food: FoodItem, reaction: Reaction) => {

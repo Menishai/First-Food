@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ChevronLeft, Search, X, Zap } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Search, X, Zap } from 'lucide-react';
 import type { FoodItem, Reaction } from '../types';
 import { useFoodContext } from '../context';
 import { useQuickLog } from '../hooks/useQuickLog';
 import { reactionLabel } from '../utils/gender';
-import { getRecentFoods } from '../utils/insights';
+import { getQuickLogBlockReason, getRecentFoods } from '../utils/insights';
 
 interface QuickLogSheetProps {
   onClose: () => void;
@@ -104,41 +104,66 @@ export const QuickLogSheet: React.FC<QuickLogSheetProps> = ({ onClose, onOpenFoo
           )}
 
           <ul className="flex flex-col gap-2">
-            {list.map(food => (
-              <li key={food.id} className="border border-brand-sand/50 rounded-lg p-2.5 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => onOpenFood(food.id)}
-                  className="flex items-center justify-between gap-2 text-right"
+            {list.map(food => {
+              const hasReaction = getQuickLogBlockReason(food) === 'reaction';
+              return (
+                <li
+                  key={food.id}
+                  className={`border rounded-lg p-2.5 flex flex-col gap-2 ${
+                    hasReaction ? 'border-red-200 bg-red-50/40' : 'border-brand-sand/50'
+                  }`}
                 >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <span className="text-xl shrink-0">{food.icon}</span>
-                    <span className="text-sm font-bold text-brand-olive truncate">{food.name}</span>
-                    {food.isAllergen && (
-                      <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5">
-                        אלרגן
-                      </span>
-                    )}
-                  </span>
-                  <span className="flex items-center text-xs font-bold text-brand-olive/70 shrink-0">
-                    פרטים ותגובה
-                    <ChevronLeft size={14} />
-                  </span>
-                </button>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {QUICK_REACTIONS.map(({ reaction, emoji }) => (
+                  <button
+                    type="button"
+                    onClick={() => onOpenFood(food.id)}
+                    className="flex items-center justify-between gap-2 text-right"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-xl shrink-0">{food.icon}</span>
+                      <span className="text-sm font-bold text-brand-olive truncate">{food.name}</span>
+                      {hasReaction ? (
+                        <span className="text-xs font-bold text-red-800 bg-red-100 border border-red-200 rounded px-1.5 py-0.5 flex items-center gap-1 shrink-0">
+                          <AlertTriangle size={11} />
+                          תועדה תגובה
+                        </span>
+                      ) : (
+                        food.isAllergen && (
+                          <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5">
+                            אלרגן
+                          </span>
+                        )
+                      )}
+                    </span>
+                    <span className="flex items-center text-xs font-bold text-brand-olive/70 shrink-0">
+                      פרטים ותגובה
+                      <ChevronLeft size={14} />
+                    </span>
+                  </button>
+                  {hasReaction ? (
                     <button
-                      key={reaction}
                       type="button"
-                      onClick={() => handleLog(food, reaction)}
-                      className="py-2.5 rounded-lg border border-brand-sand bg-white text-xs font-bold text-brand-olive active:scale-95 transition-transform"
+                      onClick={() => onOpenFood(food.id)}
+                      className="w-full py-2 px-3 rounded-lg border border-red-200 bg-white text-xs font-bold text-red-800 hover:bg-red-50 transition-colors"
                     >
-                      {emoji} {reactionLabel(reaction, activeProfile?.sex)}
+                      חשיפה חוזרת דורשת אישור רופא — לפתיחת כרטיס המאכל
                     </button>
-                  ))}
-                </div>
-              </li>
-            ))}
+                  ) : (
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {QUICK_REACTIONS.map(({ reaction, emoji }) => (
+                        <button
+                          key={reaction}
+                          type="button"
+                          onClick={() => handleLog(food, reaction)}
+                          className="py-2.5 rounded-lg border border-brand-sand bg-white text-xs font-bold text-brand-olive active:scale-95 transition-transform"
+                        >
+                          {emoji} {reactionLabel(reaction, activeProfile?.sex)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
 
           <p className="text-xs font-semibold text-brand-olive/70 leading-relaxed">

@@ -30,20 +30,45 @@ export const getFirstAttemptDate = (food: FoodItem): string | null => {
 export const wasLoggedToday = (food: FoodItem, today: string): boolean =>
   food.attempts.some(a => a.date === today);
 
+const allergenGroupKey = (food: FoodItem): string => food.allergenGroup ?? food.id;
+
 /**
- * True when any allergen was introduced for the very first time within the last
- * `NEW_ALLERGEN_SPACING_DAYS` days (i.e. 0, 1 or 2 days ago).
+ * Earliest attempt date recorded for each allergen group (across all foods in that group,
+ * e.g. both Bamba and peanut butter share `peanut`).
  */
-export const hasRecentNewAllergen = (foods: FoodItem[], today: string): boolean => {
+export const getAllergenGroupFirstDates = (foods: FoodItem[]): Map<string, string> => {
+  const firstByGroup = new Map<string, string>();
   for (const food of foods) {
     if (!food.isAllergen || food.attempts.length === 0) continue;
     const firstDate = getFirstAttemptDate(food);
     if (!firstDate) continue;
-    const gap = daysBetween(firstDate, today);
-    if (gap >= 0 && gap < NEW_ALLERGEN_SPACING_DAYS) return true;
+    const key = allergenGroupKey(food);
+    const prev = firstByGroup.get(key);
+    if (!prev || firstDate < prev) firstByGroup.set(key, firstDate);
   }
-  return false;
+  return firstByGroup;
 };
+
+/**
+ * Allergen groups whose VERY FIRST exposure across all foods in that group occurred
+ * within the last `NEW_ALLERGEN_SPACING_DAYS` days (0, 1, or 2 days ago).
+ */
+export const getRecentNewAllergenGroups = (foods: FoodItem[], today: string): Set<string> => {
+  const recent = new Set<string>();
+  const firstByGroup = getAllergenGroupFirstDates(foods);
+  for (const [group, firstDate] of firstByGroup) {
+    const gap = daysBetween(firstDate, today);
+    if (gap >= 0 && gap < NEW_ALLERGEN_SPACING_DAYS) recent.add(group);
+  }
+  return recent;
+};
+
+/**
+ * True when any allergen group was introduced for the very first time within the last
+ * `NEW_ALLERGEN_SPACING_DAYS` days (i.e. 0, 1 or 2 days ago).
+ */
+export const hasRecentNewAllergen = (foods: FoodItem[], today: string): boolean =>
+  getRecentNewAllergenGroups(foods, today).size > 0;
 
 /** Most recent logged food category (ordered by date desc, then time desc), or null. */
 export const getLastLoggedCategory = (foods: FoodItem[]): Category | null => {
@@ -80,7 +105,15 @@ export const getRankedDailyRecommendations = ({
 }: Omit<DailyRecommendationOptions, 'skippedIds'>): FoodItem[] => {
   const stageCap = Math.max(recommendedStage, 1);
   const blockAllAllergens = hasAnyAllergyRisk(allergyRisk) && !allergyRiskDoctorApproved;
-  const blockNewAllergens = hasRecentNewAllergen(foods, today);
+  const firstByGroup = getAllergenGroupFirstDates(foods);
+  const recentNewGroups = getRecentNewAllergenGroups(foods, today);
+  const blockNewAllergenGroups = recentNewGroups.size > 0;
+  const reactiveAllergenGroups = new Set<string>();
+  for (const food of foods) {
+    if (food.isAllergen && (food.status === 'רגישות/תגובה' || food.attempts.some(a => a.reaction === 'תגובה אלרגית'))) {
+      reactiveAllergenGroups.add(allergenGroupKey(food));
+    }
+  }
   const lastCategory = getLastLoggedCategory(foods);
 
   const eligible = foods.filter(food => {
@@ -89,7 +122,9 @@ export const getRankedDailyRecommendations = ({
     if (wasLoggedToday(food, today)) return false;
     if (food.isAllergen) {
       if (blockAllAllergens) return false;
-      if (blockNewAllergens && food.attempts.length === 0) return false;
+      if (reactiveAllergenGroups.has(allergenGroupKey(food))) return false;
+      const groupAlreadyIntroduced = firstByGroup.has(allergenGroupKey(food));
+      if (blockNewAllergenGroups && !groupAlreadyIntroduced) return false;
     }
     return true;
   });

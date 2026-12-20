@@ -30,7 +30,7 @@ const renderNotes = (text: string) => {
 
 interface FoodHistoryViewProps {
   food: FoodItem;
-  onEditAttempt: (attemptId: string, updated: Partial<Attempt>) => void;
+  onEditAttempt: (attemptId: string, updated: Partial<Attempt>) => Promise<boolean> | boolean | void;
   onDeleteAttempt: (attemptId: string) => void;
   onOpenLightbox: (src: string) => void;
 }
@@ -44,8 +44,8 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
   const babySex = useFoodContext().activeProfile?.sex;
   const [editingAttemptId, setEditingAttemptId] = useState<string | null>(null);
 
-  const handleSaveEdit = (attemptId: string, values: AttemptFormValues) => {
-    onEditAttempt(attemptId, {
+  const handleSaveEdit = async (attemptId: string, values: AttemptFormValues) => {
+    const saved = await onEditAttempt(attemptId, {
       date: values.date,
       time: values.time,
       amount: values.amount,
@@ -55,7 +55,9 @@ export const FoodHistoryView: React.FC<FoodHistoryViewProps> = ({
       photo: values.photo,
       reactionDetails: values.reactionDetails,
     });
-    setEditingAttemptId(null);
+    if (saved !== false) {
+      setEditingAttemptId(null);
+    }
   };
 
   if (food.attempts.length === 0) return null;
