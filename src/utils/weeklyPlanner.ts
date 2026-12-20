@@ -6,14 +6,17 @@
  * - Never schedules any food from an allergenGroup with a recorded allergic reaction.
  * - Respects what was ALREADY logged today: if a new (not-yet-completed) food was logged
  *   today, Day 0 gets NO new food; if a new allergen was logged today, Day 1 also stays
- *   clear for observation and the next new allergen waits >= 3 days.
- * - Enforces >= 3 days spacing between new allergen groups (both from historical first
- *   exposures and within the generated 7-day plan), always tagged for morning + 2h watch.
+ *   clear for observation and the next allergen waits >= 3 days.
+ * - Prioritizes finishing any in-progress allergen (`status === 'בתהליך'`, e.g. 1/3 -> 2/3, 3/3)
+ *   spaced >= 3 days from its LATEST exposure, BEFORE starting any brand-new allergen group.
+ * - Measures the 3-day allergen spacing from the LATEST exposure of any in-progress allergen
+ *   (not only the very first exposure date) AND from first exposures of any allergen group.
+ * - Upkeep ("שמירה בתפריט") ONLY includes already-completed allergens (`status === 'הושלם'`),
+ *   spread across non-consecutive days — never mislabeling an in-progress allergen as upkeep.
  * - Enforces AT MOST ONE new (uncompleted) food on any single day.
  * - Daily iron-rich anchors pull ONLY from already-completed safe iron foods, NEVER count
  *   spinach (`f36`), and STRICTLY cap chicken liver (`f64`) to at most ONCE per week (0
  *   times if already eaten within the last 6 days) to prevent excess Vitamin A.
- * - Spreads allergen upkeep across non-consecutive days (>= 2–3 day gap per allergen).
  */
 import type { AllergyRisk, Category, FeedingStyle, FoodItem } from '../types';
 import { daysBetween, getLocalDateString, parseLocalDate } from './babyUtils';
@@ -25,6 +28,7 @@ import {
   NEW_ALLERGEN_SPACING_DAYS,
   wasLoggedToday,
 } from './recommendations';
+import { countEatenExposures, REQUIRED_EXPOSURES } from './security';
 import { getIronSourceType } from './trends';
 
 export type WeeklySlotKind = 'new-allergen' | 'new-food' | 'allergen-upkeep' | 'iron-rich';
@@ -35,6 +39,10 @@ export const ONCE_PER_WEEK_IRON_FOOD_IDS: ReadonlySet<string> = new Set(['f64'])
 export interface WeeklyPlanSlot {
   kind: WeeklySlotKind;
   food: FoodItem;
+  /** Optional override badge text (e.g. "המשך חשיפה (2/3)" for an in-progress allergen). */
+  badgeLabel?: string;
+  /** True when this allergen slot continues an in-progress introduction rather than starting a brand-new group. */
+  isContinuation?: boolean;
   timeBadge?: string;
   reason: string;
 }
@@ -97,6 +105,16 @@ const rotateList = <T,>(items: T[], offset: number): T[] => {
   return [...items.slice(shift), ...items.slice(0, shift)];
 };
 
+const getLatestAttemptDateOnOrBefore = (food: FoodItem, today: string): string | null => {
+  let latest: string | null = null;
+  for (const a of food.attempts) {
+    if (a.date <= today && (!latest || a.date > latest)) {
+      latest = a.date;
+    }
+  }
+  return latest;
+};
+
 export const buildWeeklyFeedingPlan = ({
   foods,
   recommendedStage,
@@ -125,17 +143,56 @@ export const buildWeeklyFeedingPlan = ({
     }
   }
 
-  // Earliest date on which a brand-new allergen group can be scheduled safely.
-  const firstDatesByGroup = getAllergenGroupFirstDates(foods);
-  let lastNewAllergenDate: string | null = null;
-  for (const firstDate of firstDatesByGroup.values()) {
-    if (firstDate <= today && (!lastNewAllergenDate || firstDate > lastNewAllergenDate)) {
-      lastNewAllergenDate = firstDate;
-    }
+  // Collect in-progress non-reactive allergens (1/3 or 2/3, or tried & refused) — these get top priority!
+  const inProgressAllergens = foods
+    .filter(
+      f =>
+        !f.isAromaticOnly &&
+        f.isAllergen &&
+        f.status === 'בתהליך' &&
+        !reactiveGroups.has(allergenGroupKey(f)) &&
+        !introducedGroups.has(allergenGroupKey(f))
+    )
+    .map(food => ({
+      food,
+      eatenCount: countEatenExposures(food.attempts),
+      latestDate: getLatestAttemptDateOnOrBefore(food, today),
+    }))
+    // Finish the most-progressed allergen first (e.g. 2/3 before 1/3), then earliest last-exposure.
+    .sort(
+      (a, b) =>
+        b.eatenCount - a.eatenCount ||
+        (a.latestDate ?? '0000-00-00').localeCompare(b.latestDate ?? '0000-00-00')
+    );
+
+  // Deduplicate in-progress allergens by allergenGroup.
+  const uniqueInProgressAllergens: typeof inProgressAllergens = [];
+  const inProgressGroups = new Set<string>();
+  for (const entry of inProgressAllergens) {
+    const g = allergenGroupKey(entry.food);
+    if (inProgressGroups.has(g)) continue;
+    inProgressGroups.add(g);
+    uniqueInProgressAllergens.push(entry);
   }
-  // If an early allergen exposure was already logged today, treat today as an allergen day.
+
+  // Measure 3-day allergen spacing from BOTH:
+  // (a) latest first-exposure of any allergen group, AND
+  // (b) latest attempt date of ANY in-progress allergen (so 2/3 yesterday blocks new allergens for 3 days!).
+  const firstDatesByGroup = getAllergenGroupFirstDates(foods);
+  let lastAllergenActivityDate: string | null = null;
+  const bumpLastAllergenDate = (d: string | null) => {
+    if (d && d <= today && (!lastAllergenActivityDate || d > lastAllergenActivityDate)) {
+      lastAllergenActivityDate = d;
+    }
+  };
+  for (const firstDate of firstDatesByGroup.values()) {
+    bumpLastAllergenDate(firstDate);
+  }
+  for (const entry of inProgressAllergens) {
+    bumpLastAllergenDate(entry.latestDate);
+  }
   if (newAllergensLoggedToday.length > 0) {
-    lastNewAllergenDate = today;
+    bumpLastAllergenDate(today);
   }
 
   // Build 7 empty days.
@@ -153,8 +210,11 @@ export const buildWeeklyFeedingPlan = ({
     };
   });
 
-  // Track which days already have a new food / new allergen (including Day 0 if logged today!).
-  const usedNewFoodIds = new Set<string>(newFoodsLoggedToday.map(f => f.id));
+  // Track days that already have a new food / allergen (including Day 0 if already logged today).
+  // Note: Do NOT add today's in-progress allergen into `usedNewFoodIds`, because it MUST continue on Days 3/6!
+  const usedNewNonAllergenIds = new Set<string>(
+    newFoodsLoggedToday.filter(f => !f.isAllergen).map(f => f.id)
+  );
   const dayHasNew = new Set<number>();
   const dayHasNewAllergen = new Set<number>();
   let lastNewFoodDay = -99;
@@ -168,7 +228,6 @@ export const buildWeeklyFeedingPlan = ({
     dayHasNew.add(0);
   }
 
-  // 1. Candidate pool for new / in-progress allergens (built-in, non-reactive, within stage first).
   const stageSort = (a: FoodItem, b: FoodItem) => {
     const aIn = (a.recommendedPhase ?? 1) <= stageCap ? 0 : 1;
     const bIn = (b.recommendedPhase ?? 1) <= stageCap ? 0 : 1;
@@ -176,67 +235,95 @@ export const buildWeeklyFeedingPlan = ({
     return (a.recommendedPhase ?? 1) - (b.recommendedPhase ?? 1);
   };
 
-  const eligibleNewAllergensRaw = allergensBlockedByRisk
-    ? []
-    : foods
-        .filter(
-          f =>
-            !f.id.startsWith('custom-') &&
-            !f.isAromaticOnly &&
-            f.isAllergen &&
-            (f.status === 'נעול' || f.status === 'בתהליך') &&
-            !reactiveGroups.has(allergenGroupKey(f)) &&
-            !introducedGroups.has(allergenGroupKey(f))
-        )
-        .sort(stageSort);
+  let scheduledAllergenDate = lastAllergenActivityDate;
+  let hasUnfinishedInProgress = false;
 
-  // Deduplicate by allergenGroup so we don't schedule both peanut butter and Bamba in the same week.
-  const uniqueAllergenCandidates: FoodItem[] = [];
-  const seenCandidateGroups = new Set<string>();
-  for (const f of rotateList(eligibleNewAllergensRaw, rotationOffset)) {
-    const g = allergenGroupKey(f);
-    if (seenCandidateGroups.has(g)) continue;
-    seenCandidateGroups.add(g);
-    uniqueAllergenCandidates.push(f);
+  // 1A. Priority: finish in-progress allergen(s) (2/3, 3/3) spaced >= 3 days apart before starting brand-new allergens.
+  if (!allergensBlockedByRisk && uniqueInProgressAllergens.length > 0) {
+    // Track remaining exposures per in-progress allergen.
+    const queue = uniqueInProgressAllergens.map(entry => ({
+      food: entry.food,
+      nextStep: Math.min(entry.eatenCount + 1, REQUIRED_EXPOSURES),
+      remaining: Math.max(1, REQUIRED_EXPOSURES - entry.eatenCount),
+    }));
+
+    let qIdx = 0;
+    for (const day of days) {
+      while (qIdx < queue.length && queue[qIdx].remaining <= 0) qIdx++;
+      if (qIdx >= queue.length) break;
+      if (dayHasNew.has(day.dayIndex)) continue;
+      if (scheduledAllergenDate && daysBetween(scheduledAllergenDate, day.date) < NEW_ALLERGEN_SPACING_DAYS) {
+        continue;
+      }
+
+      const active = queue[qIdx];
+      day.slots.push({
+        kind: 'new-allergen',
+        food: active.food,
+        isContinuation: true,
+        badgeLabel: `המשך חשיפה (${active.nextStep}/${REQUIRED_EXPOSURES})`,
+        timeBadge: 'בבוקר · השגחה שעתיים',
+        reason: `המשך חשיפה להשלמת ${REQUIRED_EXPOSURES} טעימות לאלרגן בבוקר (במרווח בטוח)`,
+      });
+      dayHasNew.add(day.dayIndex);
+      dayHasNewAllergen.add(day.dayIndex);
+      scheduledAllergenDate = day.date;
+      active.nextStep = Math.min(active.nextStep + 1, REQUIRED_EXPOSURES);
+      active.remaining -= 1;
+    }
+
+    hasUnfinishedInProgress = queue.some(item => item.remaining > 0);
   }
 
-  let scheduledNewAllergenDate = lastNewAllergenDate;
-  let scheduledNewAllergenCount = 0;
-  let allergenCursor = 0;
+  // 1B. Only after all in-progress allergens finish their remaining exposures, schedule brand-new allergen groups
+  // (up to 2 brand-new groups across the week, spaced >= 3 days from any prior/scheduled allergen).
+  if (!allergensBlockedByRisk && !hasUnfinishedInProgress) {
+    const eligibleBrandNewAllergensRaw = foods
+      .filter(
+        f =>
+          !f.id.startsWith('custom-') &&
+          !f.isAromaticOnly &&
+          f.isAllergen &&
+          f.status === 'נעול' &&
+          !reactiveGroups.has(allergenGroupKey(f)) &&
+          !introducedGroups.has(allergenGroupKey(f)) &&
+          !inProgressGroups.has(allergenGroupKey(f))
+      )
+      .sort(stageSort);
 
-  // Schedule up to 2 new allergens across the 7-day window, spaced >= 3 days apart.
-  for (const day of days) {
-    if (allergenCursor >= uniqueAllergenCandidates.length) break;
-    if (scheduledNewAllergenCount >= 2) break;
-    if (dayHasNew.has(day.dayIndex)) continue;
-    if (scheduledNewAllergenDate && daysBetween(scheduledNewAllergenDate, day.date) < NEW_ALLERGEN_SPACING_DAYS) {
-      continue;
+    const uniqueBrandNewAllergens: FoodItem[] = [];
+    const seenCandidateGroups = new Set<string>();
+    for (const f of rotateList(eligibleBrandNewAllergensRaw, rotationOffset)) {
+      const g = allergenGroupKey(f);
+      if (seenCandidateGroups.has(g)) continue;
+      seenCandidateGroups.add(g);
+      uniqueBrandNewAllergens.push(f);
     }
 
-    let picked: FoodItem | null = null;
-    while (allergenCursor < uniqueAllergenCandidates.length) {
-      const candidate = uniqueAllergenCandidates[allergenCursor++];
-      if (usedNewFoodIds.has(candidate.id)) continue;
-      if (day.dayIndex === 0 && wasLoggedToday(candidate, today)) continue;
-      picked = candidate;
-      break;
-    }
-    if (!picked) break;
+    let brandNewCount = 0;
+    let allergenCursor = 0;
 
-    day.slots.push({
-      kind: 'new-allergen',
-      food: picked,
-      timeBadge: 'בבוקר · השגחה שעתיים',
-      reason:
-        picked.status === 'בתהליך'
-          ? 'המשך חשיפה לאלרגן בבוקר (עם מרווח בטוח)'
-          : 'חשיפה ראשונה לאלרגן חדש בבוקר, ביום בריא',
-    });
-    usedNewFoodIds.add(picked.id);
-    dayHasNew.add(day.dayIndex);
-    dayHasNewAllergen.add(day.dayIndex);
-    scheduledNewAllergenDate = day.date;
-    scheduledNewAllergenCount++;
+    for (const day of days) {
+      if (allergenCursor >= uniqueBrandNewAllergens.length) break;
+      if (brandNewCount >= 2) break;
+      if (dayHasNew.has(day.dayIndex)) continue;
+      if (scheduledAllergenDate && daysBetween(scheduledAllergenDate, day.date) < NEW_ALLERGEN_SPACING_DAYS) {
+        continue;
+      }
+
+      const picked = uniqueBrandNewAllergens[allergenCursor++];
+      day.slots.push({
+        kind: 'new-allergen',
+        food: picked,
+        badgeLabel: 'אלרגן חדש',
+        timeBadge: 'בבוקר · השגחה שעתיים',
+        reason: 'חשיפה ראשונה (1/3) לאלרגן חדש בבוקר, ביום בריא',
+      });
+      dayHasNew.add(day.dayIndex);
+      dayHasNewAllergen.add(day.dayIndex);
+      scheduledAllergenDate = day.date;
+      brandNewCount++;
+    }
   }
 
   // 2. Candidate pool for new non-allergen foods (spaced >= 2 days, varying categories, never on allergen day or day after).
@@ -256,11 +343,14 @@ export const buildWeeklyFeedingPlan = ({
   for (const day of days) {
     if (dayHasNew.has(day.dayIndex)) continue;
     if (day.dayIndex - lastNewFoodDay < NEW_FOOD_MIN_GAP_DAYS) continue;
-    // Keep the day right after a new allergen clear for clean observation.
+    // Keep the day right after a new/in-progress allergen clear for clean observation.
     if (dayHasNewAllergen.has(day.dayIndex - 1)) continue;
+    if (day.dayIndex === 0 && lastAllergenActivityDate && daysBetween(lastAllergenActivityDate, today) === 1) {
+      continue;
+    }
 
     const pool = rotatedNewFoods.filter(
-      f => !usedNewFoodIds.has(f.id) && !(day.dayIndex === 0 && wasLoggedToday(f, today))
+      f => !usedNewNonAllergenIds.has(f.id) && !(day.dayIndex === 0 && wasLoggedToday(f, today))
     );
     if (pool.length === 0) break;
 
@@ -277,15 +367,16 @@ export const buildWeeklyFeedingPlan = ({
       food: picked,
       reason: picked.status === 'בתהליך' ? 'המשך חשיפה בדרך להשלמת 3 טעימות' : styleHint,
     });
-    usedNewFoodIds.add(picked.id);
+    usedNewNonAllergenIds.add(picked.id);
     dayHasNew.add(day.dayIndex);
     lastNewFoodDay = day.dayIndex;
     lastPickedCategory = picked.category;
   }
 
-  // 3. Allergen Upkeep — spread non-consecutively across the week (never 2 days in a row for the same allergen!).
+  // 3. Allergen Upkeep — ONLY already-completed (`הושלם`) non-reactive allergens, spread across non-consecutive days!
+  // In-progress allergens (1/3 or 2/3) are handled in Step 1A as "המשך חשיפה", NEVER mislabeled as "שמירה בתפריט".
   const upkeepList = getAllergenUpkeep(foods, today).filter(
-    item => !reactiveGroups.has(allergenGroupKey(item.food)) && !usedNewFoodIds.has(item.food.id)
+    item => item.food.status === 'הושלם' && !reactiveGroups.has(allergenGroupKey(item.food))
   );
   if (upkeepList.length > 0) {
     const upkeepDays = days.filter(d => !dayHasNewAllergen.has(d.dayIndex));
@@ -343,18 +434,15 @@ export const buildWeeklyFeedingPlan = ({
     rotationOffset
   );
 
-  // Separate unrestricted daily iron anchors from once-per-week foods (chicken liver `f64`).
   const regularIron = completedIronFoods.filter(f => !ONCE_PER_WEEK_IRON_FOOD_IDS.has(f.id));
   const oncePerWeekIron = completedIronFoods.filter(f => {
     if (!ONCE_PER_WEEK_IRON_FOOD_IDS.has(f.id)) return false;
     const lastEaten = getLastEatenDate(f);
     if (!lastEaten) return true;
     const ago = daysBetween(lastEaten, today);
-    // If eaten within the last 6 days (including today), do NOT schedule liver again this week!
     return ago < 0 || ago >= 7;
   });
 
-  // Interleave regular heme & non-heme foods so the week balances animal & plant sources.
   const hemePool = regularIron.filter(f => getIronSourceType(f) === 'heme');
   const nonHemePool = regularIron.filter(f => getIronSourceType(f) === 'non-heme');
   const interleavedRegularIron: FoodItem[] = [];
@@ -365,14 +453,13 @@ export const buildWeeklyFeedingPlan = ({
   }
 
   const oncePerWeekRemaining = new Map<string, number>(oncePerWeekIron.map(f => [f.id, 1]));
-  const liverPreferredDay = days.length >= 3 ? 2 : 0; // mid-week slot for optional 1x liver
+  const liverPreferredDay = days.length >= 3 ? 2 : 0;
   let regularCursor = 0;
 
   for (let i = 0; i < days.length; i++) {
     const day = days[i];
     let chosen: FoodItem | null = null;
 
-    // Schedule at most ONE once-per-week food (e.g. chicken liver) on its preferred day (or day 0 if it's the only iron food).
     if (
       oncePerWeekIron.length > 0 &&
       (i === liverPreferredDay || (interleavedRegularIron.length === 0 && i === 0))

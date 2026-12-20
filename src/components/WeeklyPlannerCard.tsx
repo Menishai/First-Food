@@ -49,8 +49,14 @@ const SlotRow: React.FC<{ slot: WeeklyPlanSlot; onSelectFood: (id: string) => vo
       <div className="flex-1 min-w-0">
         <div className="flex items-center flex-wrap gap-1.5">
           <span className="text-sm font-bold text-brand-olive truncate">{slot.food.name}</span>
-          <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${meta.badgeClass}`}>
-            {meta.label}
+          <span
+            className={`text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
+              slot.isContinuation
+                ? 'bg-orange-50 text-orange-950 border-orange-300'
+                : meta.badgeClass
+            }`}
+          >
+            {slot.badgeLabel ?? meta.label}
           </span>
           {slot.timeBadge && (
             <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 shrink-0">

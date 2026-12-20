@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialFoods } from '../data';
 import type { Attempt, FoodItem, Profile } from '../types';
+import * as nativePlatform from '../native/platform';
+import * as nativeNotifications from '../native/notifications';
 import {
   ALLERGEN_WATCH_DURATION_MS,
   clearAllergenWatchesForAttempt,
@@ -185,6 +187,56 @@ describe('Sprint 4 — 2-hour Allergen Observation Timer', () => {
     const win = computeWatchWindow(TODAY, '15:30', now);
     expect(win.startedAt).toBe(now);
     expect(win.checkAt).toBe(now + ALLERGEN_WATCH_DURATION_MS);
+  });
+
+  it('cancels the native notification if the watch is undone before scheduling resolves', async () => {
+    const egg = cloneFoods().find(f => f.id === 'f26')!;
+    const now = new Date(2026, 11, 20, 10, 0, 0).getTime();
+
+    let resolveSchedule!: (scheduled: boolean) => void;
+    const isNativeSpy = vi.spyOn(nativePlatform, 'isNativeApp').mockReturnValue(true);
+    const scheduleSpy = vi
+      .spyOn(nativeNotifications, 'scheduleNativeAllergenWatch')
+      .mockImplementation(
+        () =>
+          new Promise<boolean>(res => {
+            resolveSchedule = res;
+          })
+      );
+    const cancelSpy = vi
+      .spyOn(nativeNotifications, 'cancelNativeAllergenWatch')
+      .mockResolvedValue(undefined);
+
+    try {
+      const watch = maybeStartAllergenWatch({
+        profileId: 'p1',
+        babyName: 'נועה',
+        food: egg,
+        attemptId: 'att-race-1',
+        date: TODAY,
+        reaction: 'אהב/ה',
+        now,
+        today: TODAY,
+      });
+      expect(watch).not.toBeNull();
+      expect(scheduleSpy).toHaveBeenCalledTimes(1);
+
+      // Parent taps Undo BEFORE the native scheduling promise finishes!
+      clearAllergenWatchesForAttempt('att-race-1');
+      cancelSpy.mockClear();
+
+      // Now the in-flight native scheduling resolves with `true`
+      resolveSchedule(true);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(cancelSpy).toHaveBeenCalledWith(watch!.notificationId);
+      expect(getProfileAllergenWatches('p1', now)).toHaveLength(0);
+    } finally {
+      isNativeSpy.mockRestore();
+      scheduleSpy.mockRestore();
+      cancelSpy.mockRestore();
+    }
   });
 });
 
@@ -420,11 +472,85 @@ describe('Sprint 4 — Smart Weekly Feeding Planner', () => {
     expect(plan.days[0].slots.some(s => s.kind === 'new-food' || s.kind === 'new-allergen')).toBe(false);
     // Day 1 ("מחר") MUST ALSO stay clear of new foods because today was a new allergen day!
     expect(plan.days[1].slots.some(s => s.kind === 'new-food' || s.kind === 'new-allergen')).toBe(false);
-    // Next new allergen cannot appear until Day 3 (>= 3 days from today)
+    // Next allergen slot cannot appear until Day 3 (>= 3 days from today)
     const nextAllergenDay = plan.days.find(d => d.slots.some(s => s.kind === 'new-allergen'));
-    if (nextAllergenDay) {
-      expect(nextAllergenDay.dayIndex).toBeGreaterThanOrEqual(3);
-    }
+    expect(nextAllergenDay).toBeDefined();
+    expect(nextAllergenDay!.dayIndex).toBeGreaterThanOrEqual(3);
+  });
+
+  it('continues an allergen started today (tahini 1/3) during the week instead of dropping it or starting another allergen', () => {
+    let foods = cloneFoods();
+    foods = withAttempts(foods, 'f24', [makeAttempt({ date: TODAY, reaction: 'אהב/ה' })], {
+      allergenWarningAcknowledged: true,
+    });
+
+    const plan = buildWeeklyFeedingPlan({ foods, recommendedStage: 1, today: TODAY });
+    const tahiniSlots = plan.days
+      .flatMap(d => d.slots.map(s => ({ dayIndex: d.dayIndex, slot: s })))
+      .filter(x => x.slot.food.id === 'f24');
+
+    // Tahini MUST continue during the week (2/3 and 3/3), NOT disappear!
+    expect(tahiniSlots.length).toBeGreaterThanOrEqual(2);
+    expect(tahiniSlots[0].dayIndex).toBeGreaterThanOrEqual(3);
+    expect(tahiniSlots[0].slot.isContinuation).toBe(true);
+    expect(tahiniSlots[0].slot.badgeLabel).toBe('המשך חשיפה (2/3)');
+    expect(tahiniSlots[1].slot.badgeLabel).toBe('המשך חשיפה (3/3)');
+
+    // No other brand-new allergen may jump ahead of tahini
+    const otherAllergens = plan.days
+      .flatMap(d => d.slots)
+      .filter(s => s.kind === 'new-allergen' && s.food.id !== 'f24');
+    expect(otherAllergens).toHaveLength(0);
+  });
+
+  it('finishes an in-progress allergen (peanuts 2/3 yesterday) before starting any brand-new allergen, and never mislabels 1/3 egg as upkeep', () => {
+    let foods = cloneFoods();
+    // Peanut butter 2/3: first eaten 5 days ago, second eaten YESTERDAY
+    foods = withAttempts(
+      foods,
+      'f25',
+      [
+        makeAttempt({ id: 'pb-2', date: '2026-12-19', reaction: 'אהב/ה' }),
+        makeAttempt({ id: 'pb-1', date: '2026-12-15', reaction: 'אהב/ה' }),
+      ],
+      { allergenWarningAcknowledged: true }
+    );
+
+    const pbPlan = buildWeeklyFeedingPlan({ foods, recommendedStage: 1, today: TODAY });
+    // No brand-new allergen in the next 3+ days (days 0, 1, 2, 3, 4)!
+    const brandNewEarly = pbPlan.days
+      .filter(d => d.dayIndex <= 3)
+      .flatMap(d => d.slots)
+      .filter(s => s.kind === 'new-allergen' && !s.isContinuation);
+    expect(brandNewEarly).toHaveLength(0);
+
+    // Peanut butter finishes 3/3 first (on Day 2, 3 days after yesterday)
+    const pbContinue = pbPlan.days
+      .flatMap(d => d.slots.map(s => ({ dayIndex: d.dayIndex, slot: s })))
+      .find(x => x.slot.food.id === 'f25');
+    expect(pbContinue).toBeDefined();
+    expect(pbContinue!.dayIndex).toBeGreaterThanOrEqual(2);
+    expect(pbContinue!.slot.isContinuation).toBe(true);
+    expect(pbContinue!.slot.badgeLabel).toBe('המשך חשיפה (3/3)');
+
+    // Egg at 1/3 from 10 days ago MUST appear as continuation, NEVER as "שמירה בתפריט" (allergen-upkeep)
+    const eggFoods = withAttempts(
+      cloneFoods(),
+      'f26',
+      [makeAttempt({ id: 'egg-1', date: '2026-12-10', reaction: 'אהב/ה' })],
+      { allergenWarningAcknowledged: true }
+    );
+    const eggPlan = buildWeeklyFeedingPlan({ foods: eggFoods, recommendedStage: 1, today: TODAY });
+    const eggUpkeep = eggPlan.days
+      .flatMap(d => d.slots)
+      .filter(s => s.food.id === 'f26' && s.kind === 'allergen-upkeep');
+    expect(eggUpkeep).toHaveLength(0);
+
+    const eggContinue = eggPlan.days
+      .flatMap(d => d.slots)
+      .filter(s => s.food.id === 'f26' && s.isContinuation);
+    expect(eggContinue.length).toBeGreaterThanOrEqual(1);
+    expect(eggContinue[0].badgeLabel).toBe('המשך חשיפה (2/3)');
   });
 });
 

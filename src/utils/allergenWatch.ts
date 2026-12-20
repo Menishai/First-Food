@@ -208,7 +208,13 @@ export const maybeStartAllergenWatch = (input: StartWatchInput): AllergenWatchEn
   if (isNativeApp()) {
     void scheduleNativeAllergenWatch(notificationId, checkAt, input.food.name, input.babyName).then(scheduled => {
       const latest = loadAllergenWatches();
-      if (!latest.some(w => w.id === entry.id)) return;
+      if (!latest.some(w => w.id === entry.id)) {
+        // Watch was undone/deleted/cleared while native scheduling was in flight -> cancel the OS notification!
+        if (scheduled) {
+          void cancelNativeAllergenWatch(notificationId);
+        }
+        return;
+      }
       saveAllergenWatches(
         latest.map(w => (w.id === entry.id ? { ...w, nativeNotificationScheduled: scheduled } : w))
       );

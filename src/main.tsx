@@ -25,6 +25,21 @@ prepareEmailLinkLanding();
 // iOS/Android app: status bar and back button. No-op on the web.
 void initNativeShell();
 
+// If a browser tab without a Service Worker stays open across a deploy, a lazy-loaded
+// chunk URL can return 404. Reload ONCE (guarded by a 60s window to avoid offline loops).
+const PRELOAD_RELOAD_KEY = 'teimaliChunkReloadAt';
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const last = Number(sessionStorage.getItem(PRELOAD_RELOAD_KEY) || '0');
+    if (Date.now() - last < 60_000) return;
+    sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(Date.now()));
+    event.preventDefault();
+    window.location.reload();
+  } catch {
+    // Ignore storage failures in restricted modes
+  }
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
