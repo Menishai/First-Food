@@ -552,6 +552,37 @@ describe('Sprint 4 — Smart Weekly Feeding Planner', () => {
     expect(eggContinue.length).toBeGreaterThanOrEqual(1);
     expect(eggContinue[0].badgeLabel).toBe('המשך חשיפה (2/3)');
   });
+
+  it('alternates across two concurrent in-progress allergens and labels refused-only allergens as first exposure (1/3)', () => {
+    // Egg 1/3 five days ago + Tahini 1/3 two days ago -> BOTH should get a slot this week (Egg day 1, Tahini day 4)
+    let foods = cloneFoods();
+    foods = withAttempts(foods, 'f26', [makeAttempt({ id: 'egg-1', date: '2026-12-15', reaction: 'אהב/ה' })], {
+      allergenWarningAcknowledged: true,
+    });
+    foods = withAttempts(foods, 'f24', [makeAttempt({ id: 'tah-1', date: '2026-12-18', reaction: 'אהב/ה' })], {
+      allergenWarningAcknowledged: true,
+    });
+
+    const plan = buildWeeklyFeedingPlan({ foods, recommendedStage: 1, today: TODAY });
+    const eggDay = plan.days.find(d => d.slots.some(s => s.food.id === 'f26' && s.isContinuation));
+    const tahiniDay = plan.days.find(d => d.slots.some(s => s.food.id === 'f24' && s.isContinuation));
+
+    expect(eggDay).toBeDefined();
+    expect(tahiniDay).toBeDefined();
+    expect(eggDay!.dayIndex).toBe(1);
+    expect(tahiniDay!.dayIndex).toBe(4);
+
+    // Refused-only allergen (0 eaten exposures) -> label should say "חשיפה ראשונה (1/3)", not "המשך חשיפה (1/3)"
+    const refusedFoods = withAttempts(
+      cloneFoods(),
+      'f26',
+      [makeAttempt({ id: 'egg-ref', date: '2026-12-15', reaction: 'סירב/ה' })],
+      { allergenWarningAcknowledged: true }
+    );
+    const refusedPlan = buildWeeklyFeedingPlan({ foods: refusedFoods, recommendedStage: 1, today: TODAY });
+    const firstEggSlot = refusedPlan.days.flatMap(d => d.slots).find(s => s.food.id === 'f26');
+    expect(firstEggSlot?.badgeLabel).toBe('חשיפה ראשונה (1/3)');
+  });
 });
 
 describe('Sprint 4 — Multi-Food Meal Safety Validator & Custom Food Allergen Group', () => {

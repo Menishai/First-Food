@@ -158,11 +158,11 @@ export const buildWeeklyFeedingPlan = ({
       eatenCount: countEatenExposures(food.attempts),
       latestDate: getLatestAttemptDateOnOrBefore(food, today),
     }))
-    // Finish the most-progressed allergen first (e.g. 2/3 before 1/3), then earliest last-exposure.
+    // Start with the allergen whose latest exposure is oldest (so none goes stale during introduction).
     .sort(
       (a, b) =>
-        b.eatenCount - a.eatenCount ||
-        (a.latestDate ?? '0000-00-00').localeCompare(b.latestDate ?? '0000-00-00')
+        (a.latestDate ?? '0000-00-00').localeCompare(b.latestDate ?? '0000-00-00') ||
+        b.eatenCount - a.eatenCount
     );
 
   // Deduplicate in-progress allergens by allergenGroup.
@@ -238,32 +238,48 @@ export const buildWeeklyFeedingPlan = ({
   let scheduledAllergenDate = lastAllergenActivityDate;
   let hasUnfinishedInProgress = false;
 
-  // 1A. Priority: finish in-progress allergen(s) (2/3, 3/3) spaced >= 3 days apart before starting brand-new allergens.
+  // 1A. Priority: alternate across in-progress allergen(s) (starting with oldest last-exposure)
+  // spaced >= 3 days apart so no in-progress allergen gets starved, before starting brand-new allergens.
   if (!allergensBlockedByRisk && uniqueInProgressAllergens.length > 0) {
-    // Track remaining exposures per in-progress allergen.
     const queue = uniqueInProgressAllergens.map(entry => ({
       food: entry.food,
       nextStep: Math.min(entry.eatenCount + 1, REQUIRED_EXPOSURES),
       remaining: Math.max(1, REQUIRED_EXPOSURES - entry.eatenCount),
     }));
 
-    let qIdx = 0;
+    let rrCursor = 0;
     for (const day of days) {
-      while (qIdx < queue.length && queue[qIdx].remaining <= 0) qIdx++;
-      if (qIdx >= queue.length) break;
       if (dayHasNew.has(day.dayIndex)) continue;
       if (scheduledAllergenDate && daysBetween(scheduledAllergenDate, day.date) < NEW_ALLERGEN_SPACING_DAYS) {
         continue;
       }
 
-      const active = queue[qIdx];
+      // Find next item with remaining exposures in round-robin order.
+      let pickedIdx = -1;
+      for (let offset = 0; offset < queue.length; offset++) {
+        const idx = (rrCursor + offset) % queue.length;
+        if (queue[idx].remaining > 0) {
+          pickedIdx = idx;
+          break;
+        }
+      }
+      if (pickedIdx < 0) break;
+
+      const active = queue[pickedIdx];
+      rrCursor = (pickedIdx + 1) % queue.length;
+      const isFirstEatenAttempt = active.nextStep === 1;
+
       day.slots.push({
         kind: 'new-allergen',
         food: active.food,
         isContinuation: true,
-        badgeLabel: `המשך חשיפה (${active.nextStep}/${REQUIRED_EXPOSURES})`,
+        badgeLabel: isFirstEatenAttempt
+          ? `חשיפה ראשונה (1/${REQUIRED_EXPOSURES})`
+          : `המשך חשיפה (${active.nextStep}/${REQUIRED_EXPOSURES})`,
         timeBadge: 'בבוקר · השגחה שעתיים',
-        reason: `המשך חשיפה להשלמת ${REQUIRED_EXPOSURES} טעימות לאלרגן בבוקר (במרווח בטוח)`,
+        reason: isFirstEatenAttempt
+          ? 'ניסיון חוזר בבוקר לאחר סירוב קודם (להשלמת 3 טעימות לאלרגן)'
+          : `המשך חשיפה להשלמת ${REQUIRED_EXPOSURES} טעימות לאלרגן בבוקר (במרווח בטוח)`,
       });
       dayHasNew.add(day.dayIndex);
       dayHasNewAllergen.add(day.dayIndex);
