@@ -6,7 +6,7 @@ import { HealthBackgroundFields } from './HealthBackgroundFields';
 import type { AllergyRisk } from '../types';
 import type { BabySex } from '../utils/gender';
 import { MEDICAL_DISCLAIMER_TEXT, MEDICAL_DISCLAIMER_TITLE, recordDisclaimerAccepted } from '../data/legal';
-import { getBabyAge, getCurrentMilestone, getLocalDateString } from '../utils/babyUtils';
+import { getBabyAge, getCurrentMilestone, getFeedingBirthDate, getLocalDateString } from '../utils/babyUtils';
 
 interface OnboardingModalProps {
   initialName?: string;
@@ -32,8 +32,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [acceptedDisclaimer, setAcceptedDisclaimer] = useState(false);
 
   const today = getLocalDateString();
-  const previewAge = getBabyAge(birthDate);
-  const previewMilestone = getCurrentMilestone(birthDate);
+  const feedingBirthDate = getFeedingBirthDate(birthDate, health.gestationalWeeks);
+  const previewAge = getBabyAge(birthDate, sex);
+  const previewMilestone = getCurrentMilestone(feedingBirthDate);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

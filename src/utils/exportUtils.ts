@@ -1,5 +1,5 @@
 import { Profile, FoodItem, Attempt } from '../types';
-import { formatReactionDetails } from '../data/symptoms';
+import { extractAttemptSymptomsAndNotes, formatReactionDetails } from '../data/symptoms';
 import { STAGES_CONFIG } from '../data/stages';
 import { sanitizeFilename, sanitizeSpreadsheetCell } from './security';
 import { deliverFile } from '../native/files';
@@ -15,11 +15,16 @@ const formatHebrewDate = (isoDate: string): string => {
   return Number.isNaN(fallback.getTime()) ? isoDate : fallback.toLocaleDateString('he-IL');
 };
 
-/** Severity and onset (when recorded) followed by the parent's notes; symptoms already live in the notes. */
-export const attemptNoteText = (a: Pick<Attempt, 'notes' | 'reactionDetails'>): string =>
-  [formatReactionDetails(a.reactionDetails, { includeSymptoms: false }), a.notes || '']
-    .filter(Boolean)
-    .join(' · ');
+/** Severity, onset and symptoms (when recorded) followed by the parent's free-text notes, without duplication. */
+export const attemptNoteText = (a: Pick<Attempt, 'notes' | 'reactionDetails'>): string => {
+  const { symptoms, notes } = extractAttemptSymptomsAndNotes(a);
+  const detailsText = a.reactionDetails
+    ? formatReactionDetails({ ...a.reactionDetails, symptoms }, { includeSymptoms: symptoms.length > 0 })
+    : symptoms.length > 0
+      ? symptoms.join(', ')
+      : '';
+  return [detailsText, notes].filter(Boolean).join(' · ');
+};
 
 const formatAttemptDate = (a: Pick<Attempt, 'date' | 'time'>): string =>
   a.time ? `${formatHebrewDate(a.date)} ${a.time}` : formatHebrewDate(a.date);

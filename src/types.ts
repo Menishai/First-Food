@@ -55,6 +55,8 @@ export interface Profile {
   gestationalWeeks?: number;
   /** Parent-reported allergy risk factors; any of them means "plan allergens with the doctor". */
   allergyRisk?: AllergyRisk;
+  /** Parent confirmed the pediatrician approved introducing allergens despite reported risk factors. */
+  allergyRiskDoctorApproved?: boolean;
   /** Supplement check-offs by local date (YYYY-MM-DD). */
   supplementLog?: Record<string, SupplementDay>;
   /** Parents can hide the supplement card (e.g. if their doctor gave other advice). */

@@ -18,7 +18,7 @@ import { daysBetween, getBabyAge, getFeedingBirthDate, getLocalDateString, usesC
 import { getSupplementPlan } from '../utils/insights';
 
 export interface DoctorReportInput {
-  profile: Pick<Profile, 'name' | 'birthDate' | 'gestationalWeeks' | 'allergyRisk' | 'supplementLog'>;
+  profile: Pick<Profile, 'name' | 'birthDate' | 'sex' | 'gestationalWeeks' | 'allergyRisk' | 'supplementLog'>;
   foods: FoodItem[];
   detailed: boolean;
   /** Defaults to today; fixed in tests. */
@@ -258,8 +258,10 @@ export const buildDoctorReport = ({ profile, foods, detailed, today = getLocalDa
     .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? ''));
 
   const corrected = usesCorrectedAge(profile.birthDate, profile.gestationalWeeks);
-  const age = getBabyAge(profile.birthDate);
-  const correctedAge = corrected ? getBabyAge(getFeedingBirthDate(profile.birthDate, profile.gestationalWeeks)) : null;
+  const age = getBabyAge(profile.birthDate, profile.sex);
+  const correctedAge = corrected
+    ? getBabyAge(getFeedingBirthDate(profile.birthDate, profile.gestationalWeeks), profile.sex)
+    : null;
   const risk = profile.allergyRisk ?? {};
   const riskText = [
     risk.eczema ? 'אקזמה' : '',

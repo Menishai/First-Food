@@ -12,11 +12,11 @@ import {
 } from '../utils/babyUtils';
 import { AllergenUpkeepCard, AllergyRiskCard, ReadinessCard, SupplementsCard } from './HomeCards';
 import { hasAllergyRisk } from './HealthBackgroundFields';
-import { getAllergenUpkeep, shouldShowSupplements } from '../utils/insights';
+import { getAllergenUpkeep, getDefaultPreparationForFood, getProgressStats, shouldShowSupplements } from '../utils/insights';
+import { getRankedDailyRecommendations } from '../utils/recommendations';
 import { useQuickLog } from '../hooks/useQuickLog';
 import { DEVELOPMENTAL_MILESTONES, getDailyTip } from '../data/stages';
 import { reactionLabel } from '../utils/gender';
-import { getDefaultPreparationForFood } from '../utils/insights';
 import {
   ChevronLeft,
   ChevronDown,
@@ -25,6 +25,7 @@ import {
   AlertTriangle,
   ShieldAlert,
   Milestone,
+  RefreshCw,
   X,
 } from 'lucide-react';
 
@@ -51,27 +52,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   const [isTipOpen, setIsTipOpen] = useState(false);
   const [isTimelineModalOpen, setIsTimelineModalOpen] = useState(false);
+  const [skippedFoodIds, setSkippedFoodIds] = useState<string[]>([]);
 
-  const completedCount = foods.filter(f => f.status === 'הושלם').length;
-  const inProgressCount = foods.filter(f => f.status === 'בתהליך').length;
-  const sensitiveCount = foods.filter(f => f.status === 'רגישות/תגובה').length;
-  const completedPct = foods.length > 0 ? Math.round((completedCount / foods.length) * 100) : 0;
+  const progress = getProgressStats(foods);
+  const completedCount = progress.completed;
+  const inProgressCount = progress.inProgress;
+  const sensitiveCount = progress.sensitive;
+  const completedPct = progress.completedPct;
 
   const currentTip = getDailyTip();
   const birthDateStr = activeProfile?.birthDate;
+  const babySex = activeProfile?.sex;
   // Feeding stages follow corrected age for babies born before 37 weeks.
   const feedingBirthDate = getFeedingBirthDate(birthDateStr, activeProfile?.gestationalWeeks);
   const isCorrected = usesCorrectedAge(birthDateStr, activeProfile?.gestationalWeeks);
   const ageInMonths = getBabyAgeInMonths(feedingBirthDate);
-  const babyAge = getBabyAge(birthDateStr);
-  const correctedAge = isCorrected ? getBabyAge(feedingBirthDate) : null;
+  const babyAge = getBabyAge(birthDateStr, babySex);
+  const correctedAge = isCorrected ? getBabyAge(feedingBirthDate, babySex) : null;
   const currentMilestone = getCurrentMilestone(feedingBirthDate);
   const isPreSolids = ageInMonths !== null && ageInMonths < 4;
   const hasAnyAttempts = foods.some(f => f.attempts.length > 0);
   const showReadiness = !hasAnyAttempts && ageInMonths !== null && ageInMonths >= 4 && ageInMonths < 6;
   const showRiskCard =
     hasAllergyRisk(activeProfile?.allergyRisk) &&
-    !foods.some(f => f.isAllergen && f.attempts.length > 0) &&
+    !activeProfile?.allergyRiskDoctorApproved &&
     (ageInMonths === null || ageInMonths < 12);
   const today = getLocalDateString();
   const upkeepItems = getAllergenUpkeep(foods, today);
@@ -86,16 +90,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
   };
 
   const recommendedStage = currentMilestone?.recommendedStage || 1;
-  const eligibleNextFoods = foods.filter(
-    f =>
-      !f.id.startsWith('custom-') &&
-      !f.isAromaticOnly &&
-      (f.status === 'נעול' || f.status === 'בתהליך')
-  );
+  const recommendationCandidates = getRankedDailyRecommendations({
+    foods,
+    recommendedStage,
+    today,
+    allergyRisk: activeProfile?.allergyRisk,
+    allergyRiskDoctorApproved: activeProfile?.allergyRiskDoctorApproved,
+  });
+  const skippedSet = new Set(skippedFoodIds);
   const nextFood =
-    eligibleNextFoods.find(f => (f.recommendedPhase || 1) <= (recommendedStage || 1)) ||
-    eligibleNextFoods[0] ||
+    recommendationCandidates.find(f => !skippedSet.has(f.id)) ??
+    recommendationCandidates[0] ??
     null;
+
+  const handleSuggestAnother = () => {
+    if (!nextFood || recommendationCandidates.length <= 1) return;
+    const nextSkipped = [...skippedFoodIds, nextFood.id];
+    const hasRemaining = recommendationCandidates.some(f => !nextSkipped.includes(f.id));
+    setSkippedFoodIds(hasRemaining ? nextSkipped : []);
+  };
 
   const handleFastLog = (food: FoodItem, reaction: Reaction) => {
     if (!quickLog(food, reaction)) setSelectedFoodId?.(food.id);
@@ -138,7 +151,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <ChevronLeft size={13} className="text-brand-sage/60" />
               </h3>
               <p className="text-xs font-semibold text-brand-olive/70">
-                {completedCount} מתוך {foods.length} מזונות הושלמו
+                {progress.tried} נוסו · {completedCount} הוכנסו לתפריט (מתוך {progress.total})
               </p>
             </div>
           </button>
@@ -202,7 +215,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {showRiskCard && <AllergyRiskCard />}
+      {showRiskCard && (
+        <AllergyRiskCard
+          doctorApproved={activeProfile?.allergyRiskDoctorApproved}
+          onToggleDoctorApproved={(approved) =>
+            updateActiveProfile({ allergyRiskDoctorApproved: approved || undefined })
+          }
+        />
+      )}
 
       {/* 2. Primary Focus Card: Today's Next Recommended Taste + Fast-Log */}
       {showReadiness ? (
@@ -261,15 +281,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </div>
 
-            {setSelectedFoodId && (
-              <button
-                type="button"
-                onClick={() => setSelectedFoodId(nextFood.id)}
-                className="text-xs font-bold text-brand-sage hover:bg-brand-sand/40 bg-brand-cream px-3 py-1.5 rounded-lg border border-brand-sand shadow-soft transition-all shrink-0"
-              >
-                פרטים
-              </button>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {recommendationCandidates.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleSuggestAnother}
+                  title="הציעו משהו אחר"
+                  aria-label="הציעו מזון אחר להיום"
+                  className="text-xs font-bold text-brand-olive/75 hover:bg-brand-cream bg-white px-2.5 py-1.5 rounded-lg border border-brand-sand shadow-soft transition-all flex items-center gap-1"
+                >
+                  <RefreshCw size={12} />
+                  <span>אחר</span>
+                </button>
+              )}
+              {setSelectedFoodId && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedFoodId(nextFood.id)}
+                  className="text-xs font-bold text-brand-sage hover:bg-brand-sand/40 bg-brand-cream px-3 py-1.5 rounded-lg border border-brand-sand shadow-soft transition-all"
+                >
+                  פרטים
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col gap-1.5 pt-2 border-t border-brand-sand/40">
@@ -297,13 +331,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-xl p-5 border border-brand-sand/50 shadow-soft flex items-center justify-center gap-3 text-right">
-          <span className="text-3xl">🏆</span>
-          <div>
-            <h4 className="font-serif font-bold text-base text-brand-olive">כל הכבוד!</h4>
-            <p className="text-xs text-brand-olive/70 font-semibold">סיימתם את כל המזונות המומלצים בספרייה!</p>
-          </div>
-        </div>
+        (() => {
+          const remainingUncompleted = foods.some(
+            f => !f.id.startsWith('custom-') && !f.isAromaticOnly && (f.status === 'נעול' || f.status === 'בתהליך')
+          );
+          return (
+            <div className="bg-white rounded-xl p-5 border border-brand-sand/50 shadow-soft flex items-center justify-center gap-3 text-right">
+              <span className="text-3xl">{remainingUncompleted ? '✨' : '🏆'}</span>
+              <div>
+                <h4 className="font-serif font-bold text-base text-brand-olive">
+                  {remainingUncompleted ? 'עשיתם עבודה נהדרת היום!' : 'כל הכבוד!'}
+                </h4>
+                <p className="text-xs text-brand-olive/70 font-semibold">
+                  {remainingUncompleted
+                    ? 'אין כרגע המלצה נוספת להיום (ייתכן שממתינים למרווח אלרגנים או לאישור רופא). אפשר לבחור כל מזון בספרייה.'
+                    : 'סיימתם את כל המזונות המומלצים בספרייה!'}
+                </p>
+              </div>
+            </div>
+          );
+        })()
       )}
 
       <AllergenUpkeepCard

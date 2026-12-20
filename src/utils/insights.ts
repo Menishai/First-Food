@@ -73,3 +73,33 @@ export const getRecentFoods = (foods: FoodItem[], limit = 6): FoodItem[] =>
     .sort((a, b) => b.last.localeCompare(a.last))
     .slice(0, limit)
     .map(x => x.food);
+
+export interface ProgressStats {
+  total: number;
+  tried: number;
+  completed: number;
+  inProgress: number;
+  sensitive: number;
+  /** Percentage of library foods introduced (completed), shared across Home and Profile. */
+  completedPct: number;
+  triedPct: number;
+}
+
+/** Single source of truth for progress metrics across Home and Profile/Settings. */
+export const getProgressStats = (foods: FoodItem[]): ProgressStats => {
+  const total = foods.length;
+  const tried = foods.filter(f => f.attempts.length > 0).length;
+  const completed = foods.filter(f => f.status === 'הושלם').length;
+  const inProgress = foods.filter(f => f.status === 'בתהליך').length;
+  const sensitive = foods.filter(f => f.status === 'רגישות/תגובה').length;
+  const denom = Math.max(total, 1);
+  return {
+    total,
+    tried,
+    completed,
+    inProgress,
+    sensitive,
+    completedPct: total > 0 ? Math.min(Math.round((completed / denom) * 100), 100) : 0,
+    triedPct: total > 0 ? Math.min(Math.round((tried / denom) * 100), 100) : 0,
+  };
+};

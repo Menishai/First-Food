@@ -1,5 +1,6 @@
 import { FoodItem } from '../types';
 import { DEVELOPMENTAL_MILESTONES, DevelopmentalMilestone } from '../data/stages';
+import { BabySex, gendered } from './gender';
 
 /** Returns YYYY-MM-DD in the user's LOCAL timezone (avoids UTC midnight date-shift bug). */
 export const getLocalDateString = (date: Date = new Date()): string => {
@@ -39,7 +40,7 @@ export const getBabyAgeInMonths = (birthDateStr?: string): number | null => {
   return diffDays / 30.4375;
 };
 
-export const getBabyAge = (birthDateStr?: string): string | null => {
+export const getBabyAge = (birthDateStr?: string, sex?: BabySex): string | null => {
   const birthDate = parseLocalDate(birthDateStr);
   if (!birthDate) return null;
 
@@ -65,17 +66,19 @@ export const getBabyAge = (birthDateStr?: string): string | null => {
   const totalMonths = years * 12 + months;
   if (totalMonths < 0) return null;
 
+  const prefix = gendered(sex, { m: 'בן', f: 'בת', n: 'בן/בת' });
+
   if (totalMonths === 0) {
-    if (days === 0) return 'נולד/ה היום!';
-    if (days === 1) return 'בן/בת יום אחד';
-    return `בן/בת ${days} ימים`;
+    if (days === 0) return gendered(sex, { m: 'נולד היום!', f: 'נולדה היום!', n: 'נולד/ה היום!' });
+    if (days === 1) return `${prefix} יום אחד`;
+    return `${prefix} ${days} ימים`;
   }
 
   if (totalMonths === 1) {
-    return days > 0 ? `בן/בת חודש ו-${days} ימים` : 'בן/בת חודש';
+    return days > 0 ? `${prefix} חודש ו-${days} ימים` : `${prefix} חודש`;
   }
 
-  let ageStr = `בן/בת ${totalMonths} חודשים`;
+  let ageStr = `${prefix} ${totalMonths} חודשים`;
   if (days === 1) {
     ageStr += ' ויום';
   } else if (days > 1) {

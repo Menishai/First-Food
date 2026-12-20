@@ -25,13 +25,12 @@ export const FREE_PROFILE_LIMIT = 1;
 
 /**
  * Foods whose full guide (nutrients and age-by-age preparation) is Premium.
- * Everything else stays free: all first-stage foods, every allergen, and the
- * iron sources (meat, fish, legumes). Every food can be logged for free and
- * keeps its safety card and quick serving tip.
+ * Everything else stays free: all first-stage foods, every allergen, the iron
+ * sources (meat, fish, legumes), and core everyday / choking-cut staples
+ * (potato, broccoli, strawberry, orange). Every food can be logged for free
+ * and keeps its safety card and quick serving tip.
  */
 export const PREMIUM_GUIDE_FOOD_IDS: ReadonlySet<string> = new Set([
-  'f5', // תפוח אדמה
-  'f6', // ברוקולי
   'f7', // כרובית
   'f8', // אפונה
   'f9', // שעועית ירוקה
@@ -39,8 +38,6 @@ export const PREMIUM_GUIDE_FOOD_IDS: ReadonlySet<string> = new Set([
   'f16', // מנגו
   'f17', // פפאיה
   'f18', // אפרסק
-  'f38', // תות שדה
-  'f43', // תפוז
   'f34', // קינואה
 ]);
 

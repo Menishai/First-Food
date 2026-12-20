@@ -46,6 +46,7 @@ export interface CloudProfile {
   sex?: 'boy' | 'girl';
   gestationalWeeks?: number;
   allergyRisk?: AllergyRisk;
+  allergyRiskDoctorApproved?: boolean;
   supplementsHidden?: boolean;
   metaUpdatedAt?: number;
   supplementLog?: Record<string, SupplementDay>;
@@ -142,6 +143,7 @@ export const toCloudProfile = (profile: Profile): CloudProfile => {
     sex: profile.sex,
     gestationalWeeks: profile.gestationalWeeks,
     allergyRisk: profile.allergyRisk,
+    allergyRiskDoctorApproved: profile.allergyRiskDoctorApproved || undefined,
     supplementsHidden: profile.supplementsHidden || undefined,
     metaUpdatedAt: profile.metaUpdatedAt,
     supplementLog: profile.supplementLog && Object.keys(profile.supplementLog).length ? profile.supplementLog : undefined,
@@ -196,6 +198,7 @@ export const fromCloudProfile = (cloud: CloudProfile, local?: Profile): Profile 
     sex: cloud.sex,
     gestationalWeeks: cloud.gestationalWeeks,
     allergyRisk: cloud.allergyRisk,
+    allergyRiskDoctorApproved: cloud.allergyRiskDoctorApproved,
     supplementsHidden: cloud.supplementsHidden,
     supplementLog: cloud.supplementLog,
     metaUpdatedAt: cloud.metaUpdatedAt,
@@ -260,6 +263,7 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       sex: p.sex,
       gestationalWeeks: p.gestationalWeeks,
       allergyRisk: p.allergyRisk,
+      allergyRiskDoctorApproved: p.allergyRiskDoctorApproved,
       supplementsHidden: p.supplementsHidden,
       metaUpdatedAt: p.metaUpdatedAt,
     });

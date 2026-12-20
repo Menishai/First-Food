@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useFoodContext } from '../context';
 import { getBabyAge, getLocalDateString } from '../utils/babyUtils';
+import { getProgressStats } from '../utils/insights';
 import { exportBackupJSON, exportAllToExcel } from '../utils/exportUtils';
 import { isNativeApp } from '../native/platform';
 import {
@@ -33,7 +34,7 @@ import { AccountPanel } from './AccountPanel';
 import { isCloudAvailable } from '../cloud/config';
 import { OPEN_ACCOUNT_TAB_KEY, readFlag, writeFlag } from '../cloud/localState';
 import { BabySexPicker } from './BabySexPicker';
-import { HealthBackgroundFields } from './HealthBackgroundFields';
+import { HealthBackgroundFields, hasAllergyRisk } from './HealthBackgroundFields';
 import { initialFoods } from '../data';
 import { useToast } from './ToastProvider';
 import {
@@ -369,16 +370,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
     }
   };
 
-  const babyAge = getBabyAge(activeProfile?.birthDate);
+  const babyAge = getBabyAge(activeProfile?.birthDate, activeProfile?.sex);
   const todayLocal = getLocalDateString();
 
-  // Statistics calculation (denominator matches actual library size!)
-  const triedFoods = foods.filter(f => f.attempts.length > 0);
+  // Unified progress stats — matches HomeView 100%
+  const progress = getProgressStats(foods);
   const completedFoods = foods.filter(f => f.status === 'הושלם');
   const avoidFoods = foods.filter(f => f.status === 'רגישות/תגובה');
-
-  const totalLibraryCount = Math.max(foods.length, 1);
-  const progressPercentage = Math.min(Math.round((triedFoods.length / totalLibraryCount) * 100), 100);
+  const progressPercentage = progress.completedPct;
 
   // Earliest tasting date if any
   const allDates = foods.flatMap(f => f.attempts.map(a => a.date)).sort();
@@ -561,18 +560,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
       {/* TAB 1: PROGRESS & ACHIEVEMENTS */}
       {subTab === 'progress' && (
         <div className="flex flex-col gap-3.5 duration-300">
-          {/* Compact 3-Column Stats Strip */}
+          {/* Compact 3-Column Stats Strip — unified with HomeView */}
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-white rounded-xl p-3 border border-brand-sand/50 shadow-soft flex flex-col justify-between text-right">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-brand-olive/70">נוסו</span>
+                <span className="text-xs font-bold text-brand-olive/70">הוכנסו</span>
                 <span className="text-xs font-extrabold text-brand-sage">{progressPercentage}%</span>
               </div>
               <div className="mt-1">
                 <span className="font-serif text-xl font-bold text-brand-olive leading-none">
-                  {triedFoods.length}
+                  {progress.completed}
                 </span>
-                <span className="text-xs font-bold text-brand-olive/70 mr-0.5">/{foods.length}</span>
+                <span className="text-xs font-bold text-brand-olive/70 mr-0.5">/{progress.total}</span>
               </div>
               <div className="w-full h-1 bg-brand-sand/60 rounded-full overflow-hidden mt-1.5">
                 <div
@@ -580,17 +579,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                   style={{ width: `${progressPercentage}%` }}
                 />
               </div>
+              <span className="text-xs font-semibold text-brand-olive/70 mt-1">{progress.tried} נוסו</span>
             </div>
 
             <div className="bg-white rounded-xl p-3 border border-brand-sand/50 shadow-soft flex flex-col justify-between text-right">
               <div className="flex items-center gap-1 text-brand-sage">
                 <CheckCircle2 size={13} />
-                <span className="text-xs font-bold text-brand-olive/70">הוכנסו לתפריט</span>
+                <span className="text-xs font-bold text-brand-olive/70">בתהליך</span>
               </div>
               <span className="font-serif text-xl font-bold text-brand-olive leading-none mt-1">
-                {completedFoods.length}
+                {progress.inProgress}
               </span>
-              <span className="text-xs font-bold text-brand-olive/70 mt-1">3 טעימות ללא תגובה</span>
+              <span className="text-xs font-bold text-brand-olive/70 mt-1">1–2 טעימות</span>
             </div>
 
             <div
@@ -806,6 +806,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ setIsGuidelinesOpen 
                 allergyRisk={activeProfile?.allergyRisk}
                 onChange={(update) => updateActiveProfile(update)}
               />
+              {hasAllergyRisk(activeProfile?.allergyRisk) && (
+                <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-amber-50/70 border border-amber-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(activeProfile?.allergyRiskDoctorApproved)}
+                    onChange={(e) =>
+                      updateActiveProfile({ allergyRiskDoctorApproved: e.target.checked || undefined })
+                    }
+                    className="mt-0.5 w-5 h-5 accent-[#475B4C] shrink-0"
+                  />
+                  <span className="text-xs font-bold text-amber-950 leading-snug">
+                    התייעצתי עם הרופא — אפשר לכלול אלרגנים בהמלצה היומית
+                  </span>
+                </label>
+              )}
             </div>
 
             <label className="flex items-start gap-2.5 cursor-pointer">

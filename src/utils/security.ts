@@ -427,6 +427,7 @@ export const sanitizeImportedProfile = (
       ? obj.gestationalWeeks
       : undefined;
   const allergyRisk = sanitizeAllergyRisk(obj.allergyRisk);
+  const allergyRiskDoctorApproved = obj.allergyRiskDoctorApproved === true;
   const supplementLog = sanitizeSupplementLog(obj.supplementLog);
   const supplementsHidden = obj.supplementsHidden === true;
   const metaUpdatedAt = sanitizeTimestamp(obj.metaUpdatedAt);
@@ -450,6 +451,7 @@ export const sanitizeImportedProfile = (
     ...(sex ? { sex } : {}),
     ...(gestationalWeeks ? { gestationalWeeks } : {}),
     ...(allergyRisk ? { allergyRisk } : {}),
+    ...(allergyRiskDoctorApproved ? { allergyRiskDoctorApproved } : {}),
     ...(supplementLog ? { supplementLog } : {}),
     ...(supplementsHidden ? { supplementsHidden } : {}),
     ...(metaUpdatedAt ? { metaUpdatedAt } : {}),

@@ -18,6 +18,7 @@ const SYNCED_META_KEYS: readonly (keyof Profile)[] = [
   'sex',
   'gestationalWeeks',
   'allergyRisk',
+  'allergyRiskDoctorApproved',
   'supplementsHidden',
 ];
 

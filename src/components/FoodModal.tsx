@@ -2,8 +2,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
-  Plus,
-  Calendar,
   AlertCircle,
   TrendingUp,
   ChevronDown,
@@ -13,13 +11,12 @@ import {
   FileSpreadsheet,
   File,
   MessageCircle,
-  Info,
   Trash2,
 } from 'lucide-react';
-import { FoodItem, Amount, Reaction, Preparation, Attempt, ReactionDetails } from '../types';
+import { FoodItem, Attempt } from '../types';
 import { useFoodContext } from '../context';
-import { getBabyAge, getLocalDateString } from '../utils/babyUtils';
 import {
+  attemptNoteText,
   exportSingleFoodToCSV,
   exportSingleFoodToExcel,
 } from '../utils/exportUtils';
@@ -27,38 +24,18 @@ import { buildDoctorReport } from '../reports/doctorReport';
 import { dataUrlToBlob, deliverFile } from '../native/files';
 import { isNativeApp } from '../native/platform';
 import { tapFeedback } from '../native/shell';
-import { compressImage, openSafeExternalUrl, sanitizeFilename, countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
+import { openSafeExternalUrl, sanitizeFilename, countEatenExposures, REQUIRED_EXPOSURES } from '../utils/security';
 import { useToast } from './ToastProvider';
 import { FoodDetailsView, FOOD_STATUS_LABELS } from './FoodDetailsView';
-import { REACTION_ONSETS, REACTION_SEVERITIES, REACTION_SYMPTOMS, SEVERE_REACTION_SYMPTOMS } from '../data/symptoms';
-import { gendered, reactionLabel } from '../utils/gender';
+import { reactionLabel } from '../utils/gender';
 import { FoodHistoryView } from './FoodHistoryView';
+import { AttemptForm, AttemptFormValues } from './AttemptForm';
 import * as htmlToImage from 'html-to-image';
 
 interface FoodModalProps {
   food: FoodItem;
   onClose: () => void;
 }
-
-const AMOUNTS: Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
-const PREPARATIONS: Preparation[] = ['טחון', 'מעוך', 'מאודה', 'מבושל', 'חי', 'אחר'];
-const SYMPTOMS = REACTION_SYMPTOMS;
-const SEVERE_SYMPTOMS = SEVERE_REACTION_SYMPTOMS;
-const AMOUNT_ICONS: Record<string, string> = {
-  'טעימה': '🥄',
-  'חצי מנה': '🥣',
-  'מנה שלמה': '🍲',
-};
-
-const toggleSymptomInText = (currentText: string, symptom: string): string => {
-  const parts = currentText
-    .split(',')
-    .map(p => p.trim())
-    .filter(Boolean);
-  const exists = parts.includes(symptom);
-  const updated = exists ? parts.filter(p => p !== symptom) : [...parts, symptom];
-  return updated.join(', ');
-};
 
 export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose }) => {
   const { foods, addAttempt, editAttempt, deleteAttempt, deleteCustomFood, activeProfile, acknowledgeAllergen } =
@@ -70,18 +47,11 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
   const [activeTab, setActiveTab] = useState<'details' | 'form' | 'history'>(() =>
     initialFood.attempts.length === 0 ? 'details' : 'form'
   );
-  const [date, setDate] = useState(() => getLocalDateString());
-  const [amount, setAmount] = useState<Amount>('טעימה');
-  const [reaction, setReaction] = useState<Reaction>('אהב/ה');
-  const [preparation, setPreparation] = useState<Preparation>('טחון');
-  const [notes, setNotes] = useState('');
   const [isAllergenExpanded, setIsAllergenExpanded] = useState(!food.allergenWarningAcknowledged);
   const [showShareMenu, setShowShareMenu] = useState(false);
-  const [photo, setPhoto] = useState<string | undefined>(undefined);
   const [selectedLightboxImage, setSelectedLightboxImage] = useState<string | null>(null);
 
   const shareCardRef = useRef<HTMLDivElement>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const eatenExposures = countEatenExposures(food.attempts);
   const requiredAttempts = REQUIRED_EXPOSURES;
@@ -110,45 +80,20 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
   }, [selectedLightboxImage, showShareMenu, onClose]);
 
   const needsAllergenAck = Boolean(food.isAllergen && !food.allergenWarningAcknowledged);
-  const selectedSymptoms = notes.split(',').map(p => p.trim()).filter(Boolean);
-  const hasSevereSymptom = selectedSymptoms.some(s => SEVERE_SYMPTOMS.has(s));
-  const [severity, setSeverity] = useState<ReactionDetails['severity']>(undefined);
-  const [onsetMinutes, setOnsetMinutes] = useState<number | undefined>(undefined);
-  const effectiveSeverity = severity ?? (hasSevereSymptom ? 'severe' : undefined);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (needsAllergenAck) {
-      setIsAllergenExpanded(true);
-      showToast('לפני שמירת טעימה ראשונה של אלרגן, קראו ואשרו את ההנחיות שבראש הטופס', { type: 'warning' });
-      return;
-    }
-    const reactionDetails: ReactionDetails | undefined =
-      reaction === 'תגובה אלרגית'
-        ? {
-            symptoms: selectedSymptoms.filter(s => (SYMPTOMS as readonly string[]).includes(s)),
-            ...(effectiveSeverity ? { severity: effectiveSeverity } : {}),
-            ...(onsetMinutes !== undefined ? { onsetMinutes } : {}),
-          }
-        : undefined;
+  const handleCreateAttempt = (values: AttemptFormValues) => {
     addAttempt(food.id, {
-      date,
-      amount,
-      reaction,
-      preparation,
-      notes,
-      photo,
-      ...(reactionDetails ? { reactionDetails } : {}),
+      date: values.date,
+      time: values.time,
+      amount: values.amount,
+      reaction: values.reaction,
+      preparation: values.preparation,
+      notes: values.notes,
+      photo: values.photo,
+      ...(values.reactionDetails ? { reactionDetails: values.reactionDetails } : {}),
     });
     tapFeedback();
     showToast(`טעימת ${food.name} נשמרה ביומן!`, { type: 'success' });
-    setAmount('טעימה');
-    setReaction('אהב/ה');
-    setPreparation('טחון');
-    setNotes('');
-    setPhoto(undefined);
-    setSeverity(undefined);
-    setOnsetMinutes(undefined);
     onClose();
   };
 
@@ -183,19 +128,6 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
       deleteCustomFood(food.id);
       showToast(`המאכל "${food.name}" נמחק`, { type: 'info' });
       onClose();
-    }
-  };
-
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const compressed = await compressImage(file, 320, 0.76);
-      setPhoto(compressed);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'שגיאה בטעינת התמונה';
-      showToast(msg, { type: 'error' });
     }
   };
 
@@ -262,8 +194,9 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
       text += `היו לנו כבר ${food.attempts.length} התנסויות.\n`;
       const last = food.attempts[0];
       text += `בפעם האחרונה התגובה הייתה: ${reactionLabel(last.reaction, activeProfile?.sex)}.\n`;
-      if (last.notes) {
-        text += `הערות: ${last.notes}\n`;
+      const summaryNote = attemptNoteText(last);
+      if (summaryNote) {
+        text += `הערות: ${summaryNote}\n`;
       }
     }
     text += `\nמתועד באפליקציית *טעימלי* 🥣`;
@@ -526,265 +459,15 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
                     </div>
                   </div>
 
-                  {/* Clean Focused Add Attempt Form (visible immediately without scrolling!) */}
-                  <form
-                    onSubmit={handleSubmit}
-                    className="flex flex-col gap-4 shrink-0 bg-white p-5 rounded-xl border border-brand-sand/50 shadow-soft"
-                  >
-                    <h3 className="text-sm font-serif font-bold flex items-center gap-2 text-brand-olive leading-none">
-                      <div className="bg-brand-cream p-1.5 rounded border border-brand-sand/50 text-brand-sage shadow-soft">
-                        <Plus size={14} strokeWidth={2.5} />
-                      </div>
-                      דיווח טעימה חדשה
-                    </h3>
-
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-brand-olive/70">תאריך</label>
-                      <div className="relative">
-                        <Calendar className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-sage pointer-events-none" size={16} />
-                        <input
-                          type="date"
-                          required
-                          max={getLocalDateString()}
-                          value={date}
-                          onChange={(e) => setDate(e.target.value)}
-                          className="p-2.5 pr-9 border border-brand-sand rounded-lg w-full text-xs font-semibold text-brand-olive focus:ring-2 focus:ring-brand-sage/10 focus:border-brand-sage focus:outline-none transition-all bg-brand-cream/10"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-brand-olive/70">כמות</label>
-                      <div className="flex rounded-lg bg-brand-sand/30 p-1 border border-brand-sand/20">
-                        {AMOUNTS.map(a => (
-                          <button
-                            key={a}
-                            type="button"
-                            onClick={() => setAmount(a)}
-                            className={`flex-1 py-1.5 px-0.5 text-xs font-bold rounded transition-all ${
-                              amount === a
-                                ? 'bg-white border border-brand-sand/40 text-brand-sage shadow-soft'
-                                : 'text-brand-olive/70 hover:text-brand-olive'
-                            }`}
-                          >
-                            <span className="flex flex-col items-center gap-0.5">
-                              <span className="text-base">{AMOUNT_ICONS[a]}</span>
-                              {a}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-brand-olive/70">צורת הגשה</label>
-                      <div className="grid grid-cols-3 gap-1 bg-brand-sand/30 p-1 rounded-lg border border-brand-sand/20">
-                        {PREPARATIONS.map(p => (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => setPreparation(p)}
-                            className={`py-1.5 px-1 text-xs font-bold rounded transition-all ${
-                              preparation === p
-                                ? 'bg-white border border-brand-sand/40 text-brand-sage shadow-soft'
-                                : 'text-brand-olive/70 hover:text-brand-olive'
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-brand-olive/70">
-                        {gendered(activeProfile?.sex, { m: 'איך התינוק הגיב?', f: 'איך התינוקת הגיבה?', n: 'איך התינוק/ת הגיב/ה?' })}
-                      </label>
-                      <div className="grid grid-cols-4 gap-2">
-                        {[
-                          { id: 'אהב/ה', label: reactionLabel('אהב/ה', activeProfile?.sex), emoji: '😍', colorClass: 'border-green-300 text-green-800 bg-green-50' },
-                          { id: 'ניטרלי', label: reactionLabel('ניטרלי', activeProfile?.sex), emoji: '😐', colorClass: 'border-blue-200 text-blue-800 bg-blue-50/60' },
-                          { id: 'סירב/ה', label: reactionLabel('סירב/ה', activeProfile?.sex), emoji: '🙅', colorClass: 'border-amber-300 text-amber-900 bg-amber-50' },
-                          { id: 'תגובה אלרגית', label: 'חשד לתגובה', emoji: '⚠️', colorClass: 'border-red-300 text-red-800 bg-red-50' },
-                        ].map((r) => {
-                          const isSelected = reaction === r.id;
-                          return (
-                            <button
-                              key={r.id}
-                              type="button"
-                              onClick={() => setReaction(r.id as Reaction)}
-                              className={`py-2 px-1 border rounded-lg font-bold transition-all text-xs flex flex-col items-center justify-center gap-1 shadow-soft ${
-                                isSelected
-                                  ? `${r.colorClass} border-2 ring-1 ring-brand-sage/20`
-                                  : 'bg-white border-brand-sand text-brand-olive/70 hover:bg-brand-cream'
-                              }`}
-                            >
-                              <span className="text-lg">{r.emoji}</span>
-                              <span className="truncate">{r.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {reaction === 'סירב/ה' && (
-                        <div className="mt-1 bg-brand-cream border border-brand-sand/50 p-2.5 rounded-lg flex gap-2 items-start">
-                          <Info size={14} className="text-brand-sage shrink-0 mt-0.5" />
-                          <p className="text-xs text-brand-olive/75 leading-relaxed font-semibold">
-                            לא לדאוג! לעיתים נדרשות 10–15 חשיפות למאכל חדש כדי להתרגל. נסו שיטת הכנה אחרת.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {reaction === 'תגובה אלרגית' && (
-                      <div className="flex flex-col gap-3 bg-red-50/70 border border-red-200 p-4 rounded-lg">
-                        <div className="bg-white p-2.5 rounded border border-red-200 flex gap-2 items-start">
-                          <AlertCircle size={14} className="text-red-600 shrink-0 mt-0.5" />
-                          <p className="text-xs text-red-900 leading-relaxed font-bold">
-                            הפסיקו להציע את המזון ופנו לרופא הילדים להתייעצות. בנפיחות בפנים או בלשון, קשיי נשימה, הקאות חוזרות או רפיון — חייגו 101 מיד. תעדו כאן את התסמינים לרופא.
-                          </p>
-                        </div>
-                        <a
-                          href="tel:101"
-                          className={`w-full flex items-center justify-center gap-2 py-3 rounded-lg font-bold text-sm shadow-soft transition-all ${
-                            hasSevereSymptom
-                              ? 'bg-red-600 text-white hover:bg-red-700'
-                              : 'bg-white text-red-700 border border-red-300 hover:bg-red-50'
-                          }`}
-                        >
-                          {hasSevereSymptom ? 'סימן לתגובה חמורה — חייגו 101 עכשיו' : 'חיוג למד"א 101'}
-                        </a>
-                        <div>
-                          <label className="text-xs font-bold text-red-800 block mb-1.5">תסמינים שנצפו:</label>
-                          <div className="flex flex-wrap gap-1.5">
-                            {SYMPTOMS.map(symptom => {
-                              const isSelected = notes.split(',').map(p => p.trim()).includes(symptom);
-                              return (
-                                <button
-                                  key={symptom}
-                                  type="button"
-                                  onClick={() => setNotes(toggleSymptomInText(notes, symptom))}
-                                  className={`py-1 px-2.5 text-xs font-bold rounded border transition-all ${
-                                    isSelected
-                                      ? 'bg-red-700 text-white border-red-700'
-                                      : 'bg-white text-red-800 border-red-200 hover:bg-red-50'
-                                  }`}
-                                >
-                                  {symptom}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        <div>
-                          <span className="text-xs font-bold text-red-800 block mb-1.5">עד כמה חמור?</span>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {REACTION_SEVERITIES.map(option => (
-                              <button
-                                key={option.id}
-                                type="button"
-                                aria-pressed={effectiveSeverity === option.id}
-                                onClick={() => setSeverity(option.id)}
-                                className={`py-2 text-xs font-bold rounded border transition-all ${
-                                  effectiveSeverity === option.id
-                                    ? 'bg-red-700 text-white border-red-700'
-                                    : 'bg-white text-red-800 border-red-200'
-                                }`}
-                              >
-                                {option.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        <div>
-                          <label htmlFor="reaction-onset" className="text-xs font-bold text-red-800 block mb-1.5">
-                            כמה זמן אחרי האכילה הופיע הסימן הראשון?
-                          </label>
-                          <select
-                            id="reaction-onset"
-                            value={onsetMinutes ?? ''}
-                            onChange={e => setOnsetMinutes(e.target.value === '' ? undefined : Number(e.target.value))}
-                            className="w-full p-2.5 bg-white border border-red-200 rounded-lg font-semibold text-red-900"
-                          >
-                            <option value="">לא בטוח/ה</option>
-                            {REACTION_ONSETS.map(option => (
-                              <option key={option.minutes} value={option.minutes}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-brand-olive/70">הוספת תמונה של הטעימה</label>
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => photoInputRef.current?.click()}
-                          className="flex items-center gap-2 px-4 py-2 bg-white border border-brand-sand rounded-lg text-xs font-bold text-brand-sage shadow-soft hover:bg-brand-cream transition-all"
-                        >
-                          <ImageIcon size={14} />
-                          <span>{photo ? 'שינוי תמונה' : 'בחירת תמונה (מצלמה/גלריה)'}</span>
-                        </button>
-                        <input
-                          type="file"
-                          ref={photoInputRef}
-                          onChange={handlePhotoChange}
-                          accept="image/jpeg,image/png,image/webp"
-                          className="hidden"
-                        />
-                        {photo && (
-                          <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-brand-sand shadow-soft shrink-0">
-                            <img src={photo} alt="תמונה מצורפת" className="w-full h-full object-cover" />
-                            <button
-                              type="button"
-                              onClick={() => setPhoto(undefined)}
-                              aria-label="הסרת תמונה"
-                              className="absolute -top-1 -left-1 w-5 h-5 bg-red-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-soft"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                      <label
-                        className={`text-xs font-bold ${
-                          reaction === 'תגובה אלרגית' ? 'text-red-700' : 'text-brand-olive/70'
-                        }`}
-                      >
-                        {reaction === 'תגובה אלרגית' ? 'פירוט נוסף לרופא' : 'הערות'}
-                      </label>
-                      <textarea
-                        rows={2}
-                        maxLength={2000}
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        className="p-2.5 border border-brand-sand rounded-lg w-full text-xs text-brand-olive focus:outline-none transition-all font-semibold bg-brand-cream/5 focus:ring-2 focus:ring-brand-sage/15"
-                        placeholder={
-                          reaction === 'תגובה אלרגית'
-                            ? 'תארו את התגובה, זמן ההופעה ומשך התסמינים...'
-                            : 'איך היה? (אופציונלי)'
-                        }
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      aria-disabled={needsAllergenAck}
-                      className={`w-full py-3 rounded-lg font-bold text-sm shadow-soft transition-all ${
-                        needsAllergenAck
-                          ? 'bg-brand-sand text-brand-olive/70'
-                          : 'bg-brand-sage text-white hover:bg-brand-sage/95 active:scale-[0.98]'
-                      }`}
-                    >
-                      {needsAllergenAck ? 'קראו ואשרו את הנחיות האלרגן כדי לשמור' : 'שמירת טעימה'}
-                    </button>
-                  </form>
+                  {/* Shared AttemptForm for logging */}
+                  <AttemptForm
+                    mode="create"
+                    food={food}
+                    babySex={activeProfile?.sex}
+                    needsAllergenAck={needsAllergenAck}
+                    onNeedsAllergenAck={() => setIsAllergenExpanded(true)}
+                    onSubmit={handleCreateAttempt}
+                  />
                 </>
               ) : (
                 <FoodHistoryView
@@ -869,6 +552,9 @@ export const FoodModal: React.FC<FoodModalProps> = ({ food: initialFood, onClose
       <AnimatePresence>
         {selectedLightboxImage && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="תצוגת תמונה מוגדלת"
             className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
             onClick={() => setSelectedLightboxImage(null)}
           >

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFoodContext } from '../context';
 import { Category } from '../types';
-import { getBabyAge, getRecommendedPhaseInfo } from '../utils/babyUtils';
+import { getBabyAge, getFeedingBirthDate, getRecommendedPhaseInfo, usesCorrectedAge } from '../utils/babyUtils';
 import { FoodCard } from './FoodCard';
 import { FoodListItem } from './FoodListItem';
 import { Baby, Search, ListFilter, LayoutGrid, List, Plus, X, RotateCcw, ShieldAlert } from 'lucide-react';
@@ -125,7 +125,10 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
     }
   });
 
-  const babyAge = getBabyAge(activeProfile?.birthDate);
+  const feedingBirthDate = getFeedingBirthDate(activeProfile?.birthDate, activeProfile?.gestationalWeeks);
+  const isCorrected = usesCorrectedAge(activeProfile?.birthDate, activeProfile?.gestationalWeeks);
+  const babyAge = getBabyAge(activeProfile?.birthDate, activeProfile?.sex);
+  const correctedAge = isCorrected ? getBabyAge(feedingBirthDate, activeProfile?.sex) : null;
 
   return (
     <div className="flex flex-col gap-3.5 duration-400">
@@ -138,8 +141,10 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
               <Baby size={16} strokeWidth={2.5} />
             </div>
             <p className="text-brand-olive/75 text-xs leading-snug font-semibold line-clamp-2">
-              <strong className="text-brand-sage">{babyAge}: </strong>
-              {getRecommendedPhaseInfo(activeProfile?.birthDate).text}
+              <strong className="text-brand-sage">
+                {correctedAge ? `${babyAge} (מתוקן: ${correctedAge})` : babyAge}:{' '}
+              </strong>
+              {getRecommendedPhaseInfo(feedingBirthDate).text}
             </p>
           </div>
           <button

@@ -302,7 +302,9 @@ const Dashboard = () => {
   }
 
   filteredAttempts.sort((a, b) =>
-    diarySortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)
+    diarySortOrder === 'desc'
+      ? b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '')
+      : a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? '')
   );
 
   const hasDiaryFilter = diarySearchQuery.trim().length > 0 || diaryDateRange !== 'all' || !!selectedCalendarDate;
@@ -352,8 +354,8 @@ const Dashboard = () => {
             </h2>
             <p className="text-brand-olive/70 text-xs font-bold mt-0.5">
               {activeTab === 'home' &&
-                (getBabyAge(activeProfile?.birthDate)
-                  ? `${getBabyAge(activeProfile.birthDate)} • בואו נראה מה חדש`
+                (getBabyAge(activeProfile?.birthDate, activeProfile?.sex)
+                  ? `${getBabyAge(activeProfile.birthDate, activeProfile?.sex)} • בואו נראה מה חדש`
                   : 'בואו נראה מה חדש היום')}
               {activeTab === 'foods' && `מתוך ${foods.length} מזונות במאגר`}
               {activeTab === 'calendar' && `${allUnfilteredAttempts.length} טעימות תועדו בסה"כ`}
@@ -617,6 +619,7 @@ const Dashboard = () => {
                               <span className="font-bold text-brand-olive truncate text-sm">{attempt.foodName}</span>
                               <span className="text-xs font-bold text-brand-olive/70 shrink-0">
                                 {formatLocalDateHe(attempt.date)}
+                                {attempt.time ? ` · ${attempt.time}` : ''}
                               </span>
                             </div>
                             <div className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 /**
  * Symptom chips offered when a parent logs a suspected reaction.
- * Chips are stored comma-separated in the attempt's notes, so names must not contain commas.
+ * Stored in `Attempt.reactionDetails.symptoms` (separate from free-text `notes`).
+ * Names remain comma-free for backwards compatibility with legacy comma-separated notes.
  */
 export const REACTION_SYMPTOMS = [
   'פריחה סביב הפה',
@@ -55,4 +56,46 @@ export const formatReactionDetails = (
   }
   if (includeSymptoms && details.symptoms.length > 0) parts.push(details.symptoms.join(', '));
   return parts.join(' · ');
+};
+
+const KNOWN_SYMPTOM_SET: ReadonlySet<string> = new Set(REACTION_SYMPTOMS);
+
+/**
+ * Separates structured symptoms from free-text notes, staying backwards-compatible
+ * with legacy attempts that appended symptom labels comma-separated inside `notes`.
+ */
+export const extractAttemptSymptomsAndNotes = (
+  attempt?: { notes?: string; reactionDetails?: { symptoms: string[] } }
+): { symptoms: string[]; notes: string } => {
+  if (!attempt) return { symptoms: [], notes: '' };
+  const rawNotes = (attempt.notes ?? '').trim();
+  const structuredSymptoms = attempt.reactionDetails?.symptoms ?? [];
+
+  if (structuredSymptoms.length > 0) {
+    const structuredSet = new Set(structuredSymptoms);
+    const noteParts = rawNotes
+      ? rawNotes.split(',').map(p => p.trim()).filter(Boolean)
+      : [];
+    const hasLegacyMatch = noteParts.some(p => structuredSet.has(p));
+    const cleanedNotes = hasLegacyMatch
+      ? noteParts.filter(p => !structuredSet.has(p)).join(', ')
+      : rawNotes;
+    return { symptoms: [...structuredSymptoms], notes: cleanedNotes };
+  }
+
+  if (!rawNotes) return { symptoms: [], notes: '' };
+  const parts = rawNotes.split(',').map(p => p.trim()).filter(Boolean);
+  const found: string[] = [];
+  const remaining: string[] = [];
+  for (const part of parts) {
+    if (KNOWN_SYMPTOM_SET.has(part)) {
+      if (!found.includes(part)) found.push(part);
+    } else {
+      remaining.push(part);
+    }
+  }
+  return {
+    symptoms: found,
+    notes: found.length > 0 ? remaining.join(', ') : rawNotes,
+  };
 };

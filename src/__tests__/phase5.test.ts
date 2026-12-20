@@ -4,6 +4,7 @@ import { choosePageBreaks } from '../reports/pdf';
 import { isPremiumGuideFood, PREMIUM_GUIDE_FOOD_IDS } from '../premium/config';
 import { dataUrlToBlob, safeFileName } from '../native/files';
 import { initialFoods } from '../data';
+import { foodDetailsDatabase } from '../data/foodDetails';
 import type { Attempt, FoodItem } from '../types';
 
 const TODAY = '2026-12-13';
@@ -111,7 +112,9 @@ describe('PDF page breaks', () => {
 describe('Premium food guides', () => {
   it('lock only a few advanced, non-allergen foods', () => {
     const byId = new Map(initialFoods.map(f => [f.id, f]));
-    expect(isPremiumGuideFood(byId.get('f6')!)).toBe(true); // broccoli
+    expect(isPremiumGuideFood(byId.get('f16')!)).toBe(true); // mango (stage 2 Premium)
+    expect(isPremiumGuideFood(byId.get('f6')!)).toBe(false); // broccoli (opened to free)
+    expect(isPremiumGuideFood(byId.get('f38')!)).toBe(false); // strawberry (cutting safety, opened to free)
     expect(isPremiumGuideFood(byId.get('f1')!)).toBe(false); // sweet potato, first stage
     expect(isPremiumGuideFood(byId.get('f26')!)).toBe(false); // egg, allergen
     expect(isPremiumGuideFood(byId.get('f19')!)).toBe(false); // chicken, iron
@@ -120,6 +123,11 @@ describe('Premium food guides', () => {
       expect(food, id).toBeDefined();
       expect(food.isAllergen).toBe(false);
       expect(food.recommendedPhase).not.toBe(1);
+      // Every Premium-locked guide must still expose its quick serving/choking safety guidance for free.
+      expect(food.servingSuggestion?.trim().length, `free servingSuggestion for ${id}`).toBeGreaterThan(10);
+      const details = foodDetailsDatabase[id];
+      expect(details?.safety.overview.trim().length, `free safety overview for ${id}`).toBeGreaterThan(10);
+      expect(details?.safety.tips.length, `free safety tips for ${id}`).toBeGreaterThan(0);
     }
   });
 });

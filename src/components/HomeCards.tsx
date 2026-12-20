@@ -52,7 +52,10 @@ export const ReadinessCard: React.FC<{ sex?: Profile['sex']; onStart: () => void
 );
 
 /** Parent reported eczema / food allergy / family history: plan allergens with the doctor. */
-export const AllergyRiskCard: React.FC = () => (
+export const AllergyRiskCard: React.FC<{
+  doctorApproved?: boolean;
+  onToggleDoctorApproved?: (approved: boolean) => void;
+}> = ({ doctorApproved, onToggleDoctorApproved }) => (
   <div className={`${cardBase} border-amber-300 bg-amber-50/60`}>
     <div className="flex items-center gap-2 text-amber-800">
       <ShieldAlert size={18} className="shrink-0" />
@@ -60,8 +63,21 @@ export const AllergyRiskCard: React.FC = () => (
     </div>
     <p className="text-sm text-amber-950/90 font-semibold leading-relaxed">
       בגלל הרקע הרפואי שציינתם, משרד הבריאות ממליץ לתכנן את החשיפה למזונות אלרגניים עם רופא הילדים ותזונאית — רצוי לפני
-      גיל 6 חודשים. חשוב לא לדחות את החשיפה, אלא לעשות אותה לפי תוכנית.
+      גיל 6 חודשים. עד לאישור הרופא, ההמלצה היומית תדלג על אלרגנים.
     </p>
+    {onToggleDoctorApproved && (
+      <label className="flex items-start gap-2.5 pt-1 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={Boolean(doctorApproved)}
+          onChange={e => onToggleDoctorApproved(e.target.checked)}
+          className="mt-0.5 w-5 h-5 accent-[#475B4C] shrink-0"
+        />
+        <span className="text-xs font-bold text-amber-950 leading-snug">
+          התייעצתי עם הרופא — אפשר לכלול אלרגנים בהמלצה היומית
+        </span>
+      </label>
+    )}
   </div>
 );
 
