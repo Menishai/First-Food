@@ -184,4 +184,64 @@ describe('first sign-in on a device', () => {
     expect(namesCompatible('נועה', ' נועה ')).toBe(true);
     expect(namesCompatible('נועה', 'מיה')).toBe(false);
   });
+
+  it('preserves newer profile fields when merging with an older app version on equal metaUpdatedAt', () => {
+    const newerApp = toCloudProfile(
+      makeProfile(
+        '1',
+        'נועה',
+        {},
+        {
+          birthDate: '2026-11-01',
+          gestationalWeeks: 34,
+          earlyIronPrescribed: true,
+          feedingStyle: 'blw',
+          allergyRisk: { eczema: true },
+          allergyRiskDoctorApproved: true,
+          metaUpdatedAt: 5_000,
+        }
+      )
+    );
+    // Older app version does not know about earlyIronPrescribed / feedingStyle / allergyRiskDoctorApproved
+    // and re-writes the profile with the same metaUpdatedAt when logging a taste.
+    const olderApp = toCloudProfile(
+      makeProfile(
+        '1',
+        'נועה',
+        {},
+        {
+          birthDate: '2026-11-01',
+          gestationalWeeks: 34,
+          allergyRisk: { eczema: true },
+          metaUpdatedAt: 5_000,
+        }
+      )
+    );
+
+    const ab = mergeCloudProfiles(newerApp, olderApp, NOW);
+    const ba = mergeCloudProfiles(olderApp, newerApp, NOW);
+    expect(sameCloudProfile(ab, ba)).toBe(true);
+    expect(ab.earlyIronPrescribed).toBe(true);
+    expect(ab.feedingStyle).toBe('blw');
+    expect(ab.allergyRiskDoctorApproved).toBe(true);
+
+    // An intentional clear with a strictly newer metaUpdatedAt still wins
+    const intentionalClear = toCloudProfile(
+      makeProfile(
+        '1',
+        'נועה',
+        {},
+        {
+          birthDate: '2026-11-01',
+          gestationalWeeks: 34,
+          allergyRisk: { eczema: true },
+          metaUpdatedAt: 6_000,
+        }
+      )
+    );
+    const cleared = mergeCloudProfiles(newerApp, intentionalClear, NOW);
+    expect(cleared.earlyIronPrescribed).toBeUndefined();
+    expect(cleared.feedingStyle).toBeUndefined();
+    expect(cleared.allergyRiskDoctorApproved).toBeUndefined();
+  });
 });

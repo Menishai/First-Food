@@ -107,6 +107,36 @@ const newer = <T>(a: T, b: T, stampA: number | undefined, stampB: number | undef
   return stableStringify(a) >= stableStringify(b) ? a : b;
 };
 
+/**
+ * Merges profile metadata with LWW on `metaUpdatedAt`. On a timestamp tie (for example when
+ * an older app version reads and re-uploads a profile without recognizing newer schema fields),
+ * merges field-by-field so defined fields are preserved commutatively instead of dropped.
+ */
+const newerMeta = <T extends Record<string, unknown>>(
+  a: T,
+  b: T,
+  stampA: number | undefined,
+  stampB: number | undefined
+): T => {
+  const ta = stampA ?? 0;
+  const tb = stampB ?? 0;
+  if (ta !== tb) return ta > tb ? a : b;
+  const out: Record<string, unknown> = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const va = a[k];
+    const vb = b[k];
+    out[k] =
+      va === undefined
+        ? vb
+        : vb === undefined
+          ? va
+          : stableStringify(va) >= stableStringify(vb)
+            ? va
+            : vb;
+  }
+  return out as T;
+};
+
 const mergeTombstones = (
   a: Record<string, number> | undefined,
   b: Record<string, number> | undefined,
@@ -320,7 +350,7 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       feedingStyle: p.feedingStyle,
       metaUpdatedAt: p.metaUpdatedAt,
     });
-  const meta = newer(metaOf(a), metaOf(b), a.metaUpdatedAt, b.metaUpdatedAt);
+  const meta = newerMeta(metaOf(a), metaOf(b), a.metaUpdatedAt, b.metaUpdatedAt);
 
   // Texture milestones & self-feeding skills: LWW per key (commutative & supports un-ticking).
   const mergeMilestoneRecord = <T extends string>(
