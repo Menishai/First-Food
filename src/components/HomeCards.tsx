@@ -82,22 +82,29 @@ export const AllergyRiskCard: React.FC<{
   </div>
 );
 
-/** Daily vitamin D / iron check-off, by chronological age. Shows exact timestamp when logged today to prevent two-parent double dosing. */
+/** Daily vitamin D / iron check-off, by chronological age (plus preemie early-iron override). Shows each supplement's exact logged time to prevent two-parent double dosing. */
 export const SupplementsCard: React.FC<{
   profile: Profile;
   onToggle: (key: 'vitaminD' | 'iron') => void;
   onHide: () => void;
   onOpenNotifications?: () => void;
 }> = ({ profile, onToggle, onHide, onOpenNotifications }) => {
-  const plan = getSupplementPlan(profile.birthDate);
-  if (!plan) return null;
+  const basePlan = getSupplementPlan(profile.birthDate);
+  if (!basePlan) return null;
+  const isPreemie = Boolean(profile.gestationalWeeks && profile.gestationalWeeks < 37);
+  const preemieEarlyIron = Boolean(isPreemie && profile.notificationPrefs?.supplements?.preemieEarlyIron);
+  const plan = {
+    vitaminD: basePlan.vitaminD,
+    iron: basePlan.iron || preemieEarlyIron,
+  };
   const today = profile.supplementLog?.[getLocalDateString()] ?? {};
+  const vitDClock = today.vitaminD && (today.vitaminDAt ?? today.at) ? formatClockHHMM((today.vitaminDAt ?? today.at)!) : null;
+  const ironClock = today.iron && (today.ironAt ?? today.at) ? formatClockHHMM((today.ironAt ?? today.at)!) : null;
   const items = [
-    plan.vitaminD && { key: 'vitaminD' as const, label: 'ויטמין D', done: Boolean(today.vitaminD) },
-    plan.iron && { key: 'iron' as const, label: 'ברזל', done: Boolean(today.iron) },
-  ].filter(Boolean) as { key: 'vitaminD' | 'iron'; label: string; done: boolean }[];
-  const givenNames = items.filter(i => i.done).map(i => i.label);
-  const loggedAtClock = givenNames.length > 0 && today.at ? formatClockHHMM(today.at) : null;
+    plan.vitaminD && { key: 'vitaminD' as const, label: 'ויטמין D', done: Boolean(today.vitaminD), clock: vitDClock },
+    plan.iron && { key: 'iron' as const, label: 'ברזל', done: Boolean(today.iron), clock: ironClock },
+  ].filter(Boolean) as { key: 'vitaminD' | 'iron'; label: string; done: boolean; clock: string | null }[];
+  const givenItems = items.filter(i => i.done);
 
   return (
     <div className={`${cardBase} border-brand-sand/50`}>
@@ -124,13 +131,12 @@ export const SupplementsCard: React.FC<{
         </div>
       </div>
 
-      {givenNames.length > 0 && (
+      {givenItems.length > 0 && (
         <div className="text-xs font-bold text-brand-sage bg-brand-on-primary-container/75 border border-brand-sage/25 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
           <CheckCircle2 size={14} className="shrink-0" />
           <span>
-            {loggedAtClock
-              ? `סומן היום ב-${loggedAtClock}: ${givenNames.join(' ו-')}`
-              : `סומן היום: ${givenNames.join(' ו-')}`}
+            סומן היום:{' '}
+            {givenItems.map(i => (i.clock ? `${i.label} (${i.clock})` : i.label)).join(' · ')}
           </span>
         </div>
       )}
@@ -142,15 +148,19 @@ export const SupplementsCard: React.FC<{
             type="button"
             aria-pressed={item.done}
             onClick={() => onToggle(item.key)}
-            className={`py-3 rounded-lg border font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+            className={`py-3 px-2 rounded-lg border font-bold text-sm flex items-center justify-center gap-1.5 transition-all ${
               item.done
                 ? 'bg-brand-on-primary-container border-brand-sage/40 text-brand-sage'
                 : 'bg-white border-brand-sand text-brand-olive/80'
             }`}
           >
-            {item.done && <CheckCircle2 size={16} />}
-            {item.label}
-            {item.done ? ' — ניתן' : ''}
+            {item.done && <CheckCircle2 size={16} className="shrink-0" />}
+            <span>{item.label}</span>
+            {item.done && (
+              <span className="text-xs font-extrabold opacity-85">
+                {item.clock ? `· ${item.clock}` : '— ניתן'}
+              </span>
+            )}
           </button>
         ))}
       </div>

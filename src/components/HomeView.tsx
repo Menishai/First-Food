@@ -155,9 +155,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const toggleSupplement = (key: 'vitaminD' | 'iron') => {
     const log = { ...(activeProfile?.supplementLog ?? {}) };
     const day = { ...(log[today] ?? {}) };
+    const now = Date.now();
+
+    // Preserve legacy day-level timestamp on the sibling supplement if it was already ticked before per-key timestamps existed.
+    if (key === 'vitaminD' && day.iron && !day.ironAt && day.at) {
+      day.ironAt = day.at;
+    }
+    if (key === 'iron' && day.vitaminD && !day.vitaminDAt && day.at) {
+      day.vitaminDAt = day.at;
+    }
+
     day[key] = !day[key] || undefined;
-    // Keep the day with its timestamp even when un-ticked, so the change syncs to other devices.
-    log[today] = { ...day, at: Date.now() };
+    if (key === 'vitaminD') {
+      day.vitaminDAt = now;
+    } else {
+      day.ironAt = now;
+    }
+    // Keep legacy `at` updated too for backward compatibility with older clients.
+    log[today] = { ...day, at: now };
     updateActiveProfile({ supplementLog: log });
   };
 

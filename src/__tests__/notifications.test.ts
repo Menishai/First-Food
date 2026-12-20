@@ -214,6 +214,49 @@ describe('Smart Notifications — Phase 1', () => {
       expect(hydrated.supplementLog?.[TODAY]?.iron).toBe(true);
       expect(hydrated.notificationPrefs).toEqual(localPrefs);
     });
+
+    it('merges per-supplement timestamps (ironAt / vitaminDAt) independently and commutatively across two parents', () => {
+      const t0810 = new Date(2026, 11, 20, 8, 10, 0).getTime();
+      const t1200 = new Date(2026, 11, 20, 12, 0, 0).getTime();
+      const t1400 = new Date(2026, 11, 20, 14, 0, 0).getTime();
+
+      // Parent A ticks Iron at 08:10 offline
+      const parentA = toCloudProfile(
+        makeProfile({
+          supplementLog: { [TODAY]: { iron: true, ironAt: t0810, at: t0810 } },
+        })
+      );
+      // Parent B ticks Vitamin D at 12:00 offline
+      const parentB = toCloudProfile(
+        makeProfile({
+          supplementLog: { [TODAY]: { vitaminD: true, vitaminDAt: t1200, at: t1200 } },
+        })
+      );
+
+      const ab = mergeCloudProfiles(parentA, parentB);
+      const ba = mergeCloudProfiles(parentB, parentA);
+      expect(ab.supplementLog?.[TODAY]).toEqual(ba.supplementLog?.[TODAY]);
+      expect(ab.supplementLog?.[TODAY]).toMatchObject({
+        iron: true,
+        ironAt: t0810,
+        vitaminD: true,
+        vitaminDAt: t1200,
+      });
+
+      // Parent B later un-ticks Vitamin D at 14:00 -> Iron MUST stay ticked at 08:10!
+      const parentBUntick = toCloudProfile(
+        makeProfile({
+          supplementLog: {
+            [TODAY]: { iron: true, ironAt: t0810, vitaminDAt: t1400, at: t1400 },
+          },
+        })
+      );
+      const afterUntick = mergeCloudProfiles(ab, parentBUntick);
+      expect(afterUntick.supplementLog?.[TODAY]?.iron).toBe(true);
+      expect(afterUntick.supplementLog?.[TODAY]?.ironAt).toBe(t0810);
+      expect(afterUntick.supplementLog?.[TODAY]?.vitaminD).toBeUndefined();
+      expect(afterUntick.supplementLog?.[TODAY]?.vitaminDAt).toBe(t1400);
+    });
   });
 
   describe('3. Two-parent iron overdose safety copy & lock-screen privacy', () => {
@@ -291,7 +334,40 @@ describe('Smart Notifications — Phase 1', () => {
         NOW_DATE
       );
       expect(preemieStatus.isPreemie).toBe(true);
+      expect(preemieStatus.iron).toBe(false);
       expect(preemieStatus.note).toContain('טיפת חלב');
+
+      // Preemie (<37w) under 4 months with doctor-prescribed preemieEarlyIron -> includes BOTH iron & vit D
+      const preemieWithEarlyIron = makeProfile({
+        birthDate: '2026-11-01', // ~7 weeks old
+        gestationalWeeks: 33,
+        notificationPrefs: {
+          supplements: {
+            enabled: true,
+            time: '19:00',
+            split: true,
+            vitaminDTime: '09:00',
+            preemieEarlyIron: true,
+          },
+        },
+      });
+      const preemieEarlyStatus = getSupplementReminderAgeStatus(preemieWithEarlyIron, NOW_DATE);
+      expect(preemieEarlyStatus.iron).toBe(true);
+      expect(preemieEarlyStatus.vitaminD).toBe(true);
+      const preemieSched = buildManagedNotificationSchedule([preemieWithEarlyIron], NOW_MS);
+      expect(preemieSched.some(n => n.kind === 'supplement-iron')).toBe(true);
+      expect(preemieSched.some(n => n.kind === 'supplement-vitd')).toBe(true);
+
+      // Full-term baby under 4 months ignores preemieEarlyIron
+      const fullTermStatus = getSupplementReminderAgeStatus(
+        makeProfile({
+          birthDate: '2026-11-01',
+          notificationPrefs: { supplements: { enabled: true, time: '19:00', preemieEarlyIron: true } },
+        }),
+        NOW_DATE
+      );
+      expect(fullTermStatus.iron).toBe(false);
+      expect(fullTermStatus.vitaminD).toBe(true);
     });
 
     it('drops Vitamin D mid-window on the day baby crosses 12 months and stops Iron at 18 months', () => {
@@ -409,11 +485,12 @@ describe('Smart Notifications — Phase 1', () => {
         expect(n.id).not.toBe(LEGACY_DAILY_REMINDER_ID);
       }
 
-      // Every single stream (12 streams) has exactly 1 window-final notification with the renewal prompt
+      // Every single stream (12 streams) has exactly 1 window-final notification with the generalized renewal prompt
       const finals = plan.filter(n => n.isWindowFinal);
       expect(finals).toHaveLength(12);
       for (const f of finals) {
-        expect(f.body).toContain('פתחו את טעימלי כדי לחדש');
+        expect(f.body).toContain('פתחו את טעימלי כדי להמשיך לקבל תזכורות');
+        expect(f.body).not.toContain('לשבועיים');
       }
     });
 
@@ -443,20 +520,28 @@ describe('Smart Notifications — Phase 1', () => {
       }
     });
 
-    it('honors enabled=false and durationMinutes=180 (3 hours)', () => {
+    it('keeps the in-app watch banner when phone notification is disabled (enabled=false), and honors durationMinutes=180', async () => {
+      vi.spyOn(nativePlatform, 'isNativeApp').mockReturnValue(true);
+      mockLocalNotifications.schedule.mockResolvedValue(undefined);
+
       const egg = cloneFoods().find(f => f.id === 'f26')!;
-      const disabled = maybeStartAllergenWatch({
+      const bannerOnly = maybeStartAllergenWatch({
         profileId: 'p1',
         food: egg,
         attemptId: 'att-off',
         date: TODAY,
+        time: '08:00',
         reaction: 'אהב/ה',
         enabled: false,
         now: NOW_MS,
         today: TODAY,
       });
-      expect(disabled).toBeNull();
+      expect(bannerOnly).not.toBeNull();
+      expect(bannerOnly!.notificationDisabledByUser).toBe(true);
+      await new Promise(r => setTimeout(r, 20));
+      expect(mockLocalNotifications.schedule).not.toHaveBeenCalled();
 
+      vi.spyOn(nativePlatform, 'isNativeApp').mockReturnValue(false);
       const watch3h = maybeStartAllergenWatch({
         profileId: 'p1',
         food: egg,
@@ -470,6 +555,7 @@ describe('Smart Notifications — Phase 1', () => {
         today: TODAY,
       });
       expect(watch3h).not.toBeNull();
+      expect(watch3h!.notificationDisabledByUser).toBeUndefined();
       expect(watch3h!.durationMinutes).toBe(180);
       expect(watch3h!.checkAt - watch3h!.startedAt).toBe(3 * 60 * 60 * 1000);
       expect(watch3h!.notificationId).toBeGreaterThanOrEqual(ALLERGEN_WATCH_ID_MIN);

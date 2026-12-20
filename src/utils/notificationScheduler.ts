@@ -55,6 +55,7 @@ export interface ResolvedNotificationPrefs {
     split: boolean;
     vitaminDTime: string;
     skipIfLoggedToday: boolean;
+    preemieEarlyIron: boolean;
   };
   dailyFeeding: {
     enabled: boolean;
@@ -92,6 +93,7 @@ export const resolveNotificationPrefs = (
           ? np.supplements.vitaminDTime
           : '09:00',
       skipIfLoggedToday: np?.supplements?.skipIfLoggedToday ?? true,
+      preemieEarlyIron: Boolean(np?.supplements?.preemieEarlyIron),
     },
     dailyFeeding: np?.dailyFeeding
       ? {
@@ -123,10 +125,13 @@ export interface SupplementReminderAgeStatus {
 }
 
 export const getSupplementReminderAgeStatus = (
-  profile: Pick<Profile, 'birthDate' | 'gestationalWeeks' | 'supplementsHidden'>,
-  now: Date = new Date()
+  profile: Pick<Profile, 'birthDate' | 'gestationalWeeks' | 'supplementsHidden' | 'notificationPrefs'>,
+  now: Date = new Date(),
+  preemieEarlyIronOverride?: boolean
 ): SupplementReminderAgeStatus => {
   const isPreemie = Boolean(profile.gestationalWeeks && profile.gestationalWeeks < 37);
+  const preemieEarlyIron =
+    preemieEarlyIronOverride ?? Boolean(profile.notificationPrefs?.supplements?.preemieEarlyIron);
 
   if (profile.supplementsHidden) {
     return {
@@ -176,6 +181,15 @@ export const getSupplementReminderAgeStatus = (
   }
 
   if (plan.vitaminD && !plan.iron) {
+    if (isPreemie && preemieEarlyIron) {
+      return {
+        vitaminD: true,
+        iron: true,
+        isPreemie,
+        statusCode: 'both',
+        note: 'פג/ית מתחת לגיל 4 חודשים — כולל ברזל מוקדם לפי הנחיית הרופא / טיפת חלב.',
+      };
+    }
     return {
       vitaminD: true,
       iron: false,
@@ -263,7 +277,7 @@ export const getDailyFeedingNotificationCopy = (
   };
 };
 
-const RENEWAL_SUFFIX = ' (פתחו את טעימלי כדי לחדש את התזכורות לשבועיים הקרובים)';
+const RENEWAL_SUFFIX = ' (פתחו את טעימלי כדי להמשיך לקבל תזכורות)';
 
 interface DailyStreamSpec {
   profileId: string;
@@ -318,9 +332,17 @@ export const buildManagedNotificationSchedule = (
 
     // 1. Supplements stream(s): unified by default, optional split into Iron + Vitamin D.
     if (prefs.supplements.enabled) {
-      const ageStatus = getSupplementReminderAgeStatus(profile, nowDate);
+      const ageStatus = getSupplementReminderAgeStatus(profile, nowDate, prefs.supplements.preemieEarlyIron);
       const needsIron = ageStatus.iron;
       const needsVitD = ageStatus.vitaminD;
+      const dayPlanFor = (dayDate: Date) => {
+        const p = getSupplementPlan(profile.birthDate, dayDate);
+        if (!p) return null;
+        return {
+          vitaminD: p.vitaminD,
+          iron: p.iron || (ageStatus.isPreemie && prefs.supplements.preemieEarlyIron),
+        };
+      };
 
       if (needsIron && needsVitD && prefs.supplements.split) {
         const ironCopy = getSupplementNotificationCopy(profile.name, 'iron', prefs.privateLockScreen);
@@ -335,7 +357,7 @@ export const buildManagedNotificationSchedule = (
           body: ironCopy.body,
           skipToday: prefs.supplements.skipIfLoggedToday && Boolean(todaySupp?.iron),
           resolveForDay: profile.birthDate
-            ? (dayDate) => (getSupplementPlan(profile.birthDate, dayDate)?.iron ? ironCopy : null)
+            ? (dayDate) => (dayPlanFor(dayDate)?.iron ? ironCopy : null)
             : undefined,
         });
 
@@ -351,7 +373,7 @@ export const buildManagedNotificationSchedule = (
           body: vitDCopy.body,
           skipToday: prefs.supplements.skipIfLoggedToday && Boolean(todaySupp?.vitaminD),
           resolveForDay: profile.birthDate
-            ? (dayDate) => (getSupplementPlan(profile.birthDate, dayDate)?.vitaminD ? vitDCopy : null)
+            ? (dayDate) => (dayPlanFor(dayDate)?.vitaminD ? vitDCopy : null)
             : undefined,
         });
       } else if (needsIron || needsVitD) {
@@ -384,7 +406,7 @@ export const buildManagedNotificationSchedule = (
           todayOverride,
           resolveForDay: profile.birthDate
             ? (dayDate) => {
-                const p = getSupplementPlan(profile.birthDate, dayDate);
+                const p = dayPlanFor(dayDate);
                 if (!p) return null;
                 const dayTarget = p.iron && p.vitaminD ? 'both' : p.iron ? 'iron' : 'vitaminD';
                 return getSupplementNotificationCopy(profile.name, dayTarget, prefs.privateLockScreen);

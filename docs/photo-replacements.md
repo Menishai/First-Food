@@ -21,10 +21,10 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 | f35.jpg | יוגורט טבעי | ✅ Done (Sprint 3 W1) | Replaced chocolate granola + nuts with 1200×750 plain yogurt + mashed banana | Plain white yogurt in a small bowl, bamboo baby spoon, a little mashed banana on the side |
 | f17.jpg | פפאיה | ✅ Done (Sprint 3 W1) | Replaced unripe green fruit on tree with 1200×750 ripe orange mash + strip | Ripe orange papaya, seeds removed, mashed in a bowl and a soft strip beside it |
 | f16.jpg | מנגו | ✅ Done (Sprint 3 W1) | Replaced unripe fruit on tree with 1200×750 ripe golden mash + spear | Ripe mango, peeled, mashed in a bowl and one long soft strip |
+| f1.jpg | בטטה | ⏳ Wave 2 (Top Priority — Home Hero) | Pale tubers looking like nuts, not orange sweet potato | Smooth orange sweet-potato mash in a bowl, half a roasted sweet potato beside it |
 | f12.jpg | אגס | ⏳ Wave 2 | Unripe pears on the tree | Steamed peeled pear purée in a bowl, half a ripe pear beside it |
 | f25.jpg | חמאת בוטנים | ⏳ Wave 2 | Branded "Creamy" jar | Peanut butter thinned with water in a baby bowl; plain unlabelled jar |
 | s3.jpg | כמון | ⏳ Wave 2 | Topaz and Ducros jars | Small ceramic dish of ground cumin, a pinch on a wooden spoon |
-| f1.jpg | בטטה | ⏳ Wave 2 | Pale tubers, not orange sweet potato | Smooth orange sweet-potato mash in a bowl, half a roasted sweet potato beside it |
 | f22.jpg | עדשים (כתומות) | ⏳ Wave 2 | Mixed brown, green and red lentils | Smooth red-lentil purée in a bowl, a few dry red lentils in a small dish |
 | f20.jpg | הודו (אדום) | ⏳ Wave 2 | Whole roast turkey under heat lamps | Finely minced cooked turkey mixed into vegetable purée |
 | f21.jpg | בקר | ⏳ Wave 2 | Raw meat in supermarket packs | Slow-cooked beef, shredded very fine, mixed with mashed vegetables |

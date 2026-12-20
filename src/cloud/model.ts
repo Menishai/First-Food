@@ -343,7 +343,7 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
   const textureMilestones = mergeMilestoneRecord(a.textureMilestones, b.textureMilestones);
   const eatingSkills = mergeMilestoneRecord(a.eatingSkills, b.eatingSkills);
 
-  // Supplements, day by day.
+  // Supplements, day by day with per-supplement LWW (vitaminDAt / ironAt) and legacy `at` fallback.
   const supplementLog: Record<string, SupplementDay> = {};
   const days = new Set([...Object.keys(a.supplementLog ?? {}), ...Object.keys(b.supplementLog ?? {})]);
   for (const day of days) {
@@ -353,14 +353,77 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       supplementLog[day] = (da ?? db) as SupplementDay;
       continue;
     }
-    const ta = da.at ?? 0;
-    const tb = db.at ?? 0;
-    supplementLog[day] =
-      ta === tb
-        ? compact({ vitaminD: da.vitaminD || db.vitaminD || undefined, iron: da.iron || db.iron || undefined, at: da.at })
-        : ta > tb
-          ? da
-          : db;
+
+    const aHasPerKey = da.vitaminDAt !== undefined || da.ironAt !== undefined;
+    const bHasPerKey = db.vitaminDAt !== undefined || db.ironAt !== undefined;
+
+    if (!aHasPerKey && !bHasPerKey) {
+      // Legacy day-level fallback (both entries predate per-supplement timestamps)
+      const ta = da.at ?? 0;
+      const tb = db.at ?? 0;
+      supplementLog[day] =
+        ta === tb
+          ? compact({
+              vitaminD: da.vitaminD || db.vitaminD || undefined,
+              iron: da.iron || db.iron || undefined,
+              at: da.at,
+            })
+          : ta > tb
+            ? da
+            : db;
+      continue;
+    }
+
+    const mergeKey = (
+      valA: boolean | undefined,
+      keyAtA: number | undefined,
+      legacyAtA: number | undefined,
+      hasPerKeyA: boolean,
+      valB: boolean | undefined,
+      keyAtB: number | undefined,
+      legacyAtB: number | undefined,
+      hasPerKeyB: boolean
+    ): { val?: boolean; keyAt?: number } => {
+      const effA = keyAtA ?? (hasPerKeyA ? 0 : legacyAtA ?? 0);
+      const effB = keyAtB ?? (hasPerKeyB ? 0 : legacyAtB ?? 0);
+      if (effA !== effB) {
+        return effA > effB
+          ? { val: valA || undefined, keyAt: keyAtA ?? (effA || undefined) }
+          : { val: valB || undefined, keyAt: keyAtB ?? (effB || undefined) };
+      }
+      const winnerVal = Boolean(valA || valB) || undefined;
+      const winnerAt = keyAtA ?? keyAtB ?? (effA || undefined);
+      return { val: winnerVal, keyAt: winnerAt };
+    };
+
+    const vitD = mergeKey(
+      da.vitaminD,
+      da.vitaminDAt,
+      da.at,
+      aHasPerKey,
+      db.vitaminD,
+      db.vitaminDAt,
+      db.at,
+      bHasPerKey
+    );
+    const iron = mergeKey(
+      da.iron,
+      da.ironAt,
+      da.at,
+      aHasPerKey,
+      db.iron,
+      db.ironAt,
+      db.at,
+      bHasPerKey
+    );
+    const maxAt = Math.max(da.at ?? 0, db.at ?? 0, vitD.keyAt ?? 0, iron.keyAt ?? 0);
+    supplementLog[day] = compact({
+      vitaminD: vitD.val,
+      iron: iron.val,
+      vitaminDAt: vitD.keyAt,
+      ironAt: iron.keyAt,
+      at: maxAt > 0 ? maxAt : undefined,
+    });
   }
 
   const deletedAttempts = mergeTombstones(a.deletedAttempts, b.deletedAttempts, now);

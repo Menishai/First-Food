@@ -30,6 +30,8 @@ export interface AllergenWatchEntry {
   notificationId: number;
   /** Configured watch duration in minutes (120 or 180). */
   durationMinutes?: number;
+  /** True when the parent disabled phone notifications for allergen watches (in-app banner stays active). */
+  notificationDisabledByUser?: boolean;
   /** On native apps: true if OS notification was scheduled, false if permission denied / unavailable. */
   nativeNotificationScheduled?: boolean;
 }
@@ -191,14 +193,11 @@ export const maybeStartAllergenWatch = (input: StartWatchInput): AllergenWatchEn
     return null;
   }
 
-  if (input.enabled === false) {
-    return null;
-  }
-
   if (!shouldStartAllergenWatch(input.food, input.date, input.reaction, today)) {
     return null;
   }
 
+  const phoneNotificationEnabled = input.enabled !== false;
   const durationMinutes = input.durationMinutes === 180 ? 180 : 120;
   const durationMs = durationMinutes * 60 * 1000;
   const { startedAt, checkAt } = computeWatchWindow(input.date, input.time, now, durationMs);
@@ -222,11 +221,12 @@ export const maybeStartAllergenWatch = (input: StartWatchInput): AllergenWatchEn
     checkAt,
     notificationId,
     durationMinutes,
+    ...(phoneNotificationEnabled ? {} : { notificationDisabledByUser: true }),
   };
 
   const next = [...existing.filter(w => !(w.profileId === input.profileId && w.foodId === input.food.id)), entry];
   saveAllergenWatches(next);
-  if (isNativeApp()) {
+  if (isNativeApp() && phoneNotificationEnabled) {
     void scheduleNativeAllergenWatch(notificationId, checkAt, input.food.name, input.babyName, {
       privateLockScreen: input.privateLockScreen,
       durationMinutes,

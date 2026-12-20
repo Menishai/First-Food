@@ -48,7 +48,6 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
   useModalA11y(modalRef, onClose);
 
   const initial = resolveNotificationPrefs(activeProfile);
-  const ageStatus = activeProfile ? getSupplementReminderAgeStatus(activeProfile) : null;
   const native = isNativeApp();
 
   const [privateLockScreen, setPrivateLockScreen] = useState(initial.privateLockScreen);
@@ -59,6 +58,11 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
   const [suppSplit, setSuppSplit] = useState(initial.supplements.split);
   const [vitDTime, setVitDTime] = useState(initial.supplements.vitaminDTime);
   const [suppSkipLogged, setSuppSkipLogged] = useState(initial.supplements.skipIfLoggedToday);
+  const [preemieEarlyIron, setPreemieEarlyIron] = useState(initial.supplements.preemieEarlyIron);
+
+  const baseAgeStatus = activeProfile ? getSupplementReminderAgeStatus(activeProfile, new Date(), false) : null;
+  const ageStatus = activeProfile ? getSupplementReminderAgeStatus(activeProfile, new Date(), preemieEarlyIron) : null;
+  const isPreemieUnder4m = Boolean(baseAgeStatus?.isPreemie && baseAgeStatus.statusCode === 'vitd-only-under-4m');
 
   // Category 2: Daily feeding / taste-log reminder
   const [dailyEnabled, setDailyEnabled] = useState(initial.dailyFeeding.enabled);
@@ -168,6 +172,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
           split: suppSplit,
           vitaminDTime: vitDTime,
           skipIfLoggedToday: suppSkipLogged,
+          ...(isPreemieUnder4m ? { preemieEarlyIron } : {}),
         },
         dailyFeeding: {
           enabled: dailyEnabled,
@@ -394,6 +399,18 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
                   )}
                 </div>
 
+                {isPreemieUnder4m && (
+                  <label className="flex items-center gap-2 text-xs font-bold text-amber-950 bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={preemieEarlyIron}
+                      onChange={e => setPreemieEarlyIron(e.target.checked)}
+                      className="w-4 h-4 accent-[#475B4C] shrink-0"
+                    />
+                    <span>פג/ית: לכלול גם ברזל לפי הנחיית הרופא (לפני גיל 4 חודשים)</span>
+                  </label>
+                )}
+
                 {canSplitSupplements && (
                   <label className="flex items-center gap-2 text-xs font-bold text-brand-olive/85 cursor-pointer">
                     <input
@@ -549,11 +566,13 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
                     מעקב השגחה אחרי אלרגן חדש
                   </h3>
                   <p className="text-xs font-semibold text-brand-olive/70 mt-0.5">
-                    {watchEnabled ? `פעיל · בדיקה אחרי ${watchDuration === 180 ? '3 שעות' : 'שעתיים'}` : 'כבוי'}
+                    {watchEnabled
+                      ? `התראת טלפון פעילה · בדיקה אחרי ${watchDuration === 180 ? '3 שעות' : 'שעתיים'}`
+                      : 'התראת טלפון כבויה · באנר המעקב באפליקציה נשאר פעיל'}
                   </p>
                 </div>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0" aria-label="הפעלת טיימר מעקב אלרגן">
+              <label className="relative inline-flex items-center cursor-pointer shrink-0" aria-label="הפעלת התראת טלפון למעקב אלרגן">
                 <input
                   type="checkbox"
                   checked={watchEnabled}
@@ -564,7 +583,7 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
               </label>
             </div>
 
-            {watchEnabled && (
+            {watchEnabled ? (
               <div className="grid grid-cols-2 gap-2 pt-1 border-t border-brand-sand/40">
                 {([120, 180] as const).map(mins => (
                   <button
@@ -582,6 +601,10 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({ onClose 
                   </button>
                 ))}
               </div>
+            ) : (
+              <p className="text-xs font-semibold text-brand-olive/75 bg-brand-cream/50 border border-brand-sand/50 rounded-lg px-2.5 py-2 leading-snug">
+                התראת הטלפון כבויה, אך באנר המעקב במסך הבית ימשיך להופיע לאחר חשיפה לאלרגן חדש לבטיחותכם.
+              </p>
             )}
           </div>
 

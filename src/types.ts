@@ -52,7 +52,11 @@ export interface AllergyRisk {
 export interface SupplementDay {
   vitaminD?: boolean;
   iron?: boolean;
-  /** Last change (ms since epoch), so an un-tick on one device reaches the others. */
+  /** Last change for vitamin D (ms since epoch), used for display time and per-supplement LWW sync. */
+  vitaminDAt?: number;
+  /** Last change for iron (ms since epoch), used for display time and per-supplement LWW sync. */
+  ironAt?: number;
+  /** Day-level last change (ms since epoch), kept for backward compatibility with older clients. */
   at?: number;
 }
 
@@ -77,6 +81,8 @@ export interface NotificationPreferences {
     vitaminDTime?: string;
     /** Skip today's reminder once already marked in supplementLog (default true). */
     skipIfLoggedToday?: boolean;
+    /** Preemies (< 37w) under 4 months: include iron early when prescribed by pediatrician. */
+    preemieEarlyIron?: boolean;
   };
   /** Daily feeding / taste-log reminder (replaces legacy reminderEnabled/Time/Type). */
   dailyFeeding?: {

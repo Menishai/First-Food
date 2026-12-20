@@ -388,9 +388,13 @@ const sanitizeSupplementLog = (raw: unknown): Record<string, SupplementDay> | un
     const day: SupplementDay = {};
     if (v.vitaminD === true) day.vitaminD = true;
     if (v.iron === true) day.iron = true;
+    const vitaminDAt = sanitizeTimestamp(v.vitaminDAt);
+    if (vitaminDAt) day.vitaminDAt = vitaminDAt;
+    const ironAt = sanitizeTimestamp(v.ironAt);
+    if (ironAt) day.ironAt = ironAt;
     const at = sanitizeTimestamp(v.at);
     if (at) day.at = at;
-    if (day.vitaminD || day.iron || day.at) out[date] = day;
+    if (day.vitaminD || day.iron || day.at || day.vitaminDAt || day.ironAt) out[date] = day;
   }
   return Object.keys(out).length > 0 ? out : undefined;
 };
@@ -529,6 +533,7 @@ export const sanitizeNotificationPrefs = (raw: unknown): NotificationPreferences
         ? { vitaminDTime: s.vitaminDTime }
         : {}),
       ...(typeof s.skipIfLoggedToday === 'boolean' ? { skipIfLoggedToday: s.skipIfLoggedToday } : {}),
+      ...(typeof s.preemieEarlyIron === 'boolean' ? { preemieEarlyIron: s.preemieEarlyIron } : {}),
     };
   }
 

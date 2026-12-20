@@ -107,13 +107,19 @@ export const AllergenWatchBanner: React.FC<AllergenWatchBannerProps> = ({
               </p>
             )}
 
-            {!isDue && native && watch.nativeNotificationScheduled === false && (
+            {!isDue && native && watch.notificationDisabledByUser && (
+              <p className="text-xs font-semibold text-amber-900/75 bg-white/70 border border-amber-200/70 rounded-lg px-2.5 py-1.5 leading-snug">
+                התראת הטלפון למעקב אלרגן כבויה בהגדרות — הבאנר כאן נשאר פעיל עד {formatClockHHMM(watch.checkAt)}.
+              </p>
+            )}
+
+            {!isDue && native && !watch.notificationDisabledByUser && watch.nativeNotificationScheduled === false && (
               <p className="text-xs font-semibold text-amber-900/85 bg-white/75 border border-amber-300/80 rounded-lg px-2.5 py-1.5 leading-snug">
                 ההתראות כבויות במכשיר — הציצו כאן שוב ב-{formatClockHHMM(watch.checkAt)} או הפעילו התראות בהגדרות הטלפון.
               </p>
             )}
 
-            {!isDue && native && watch.nativeNotificationScheduled === true && (
+            {!isDue && native && !watch.notificationDisabledByUser && watch.nativeNotificationScheduled === true && (
               <p className="text-xs font-semibold text-brand-sage bg-white/75 border border-brand-sand rounded-lg px-2.5 py-1.5 leading-snug">
                 🔔 תזכורת אוטומטית תישלח בשעה {formatClockHHMM(watch.checkAt)} גם כשהאפליקציה סגורה.
               </p>
