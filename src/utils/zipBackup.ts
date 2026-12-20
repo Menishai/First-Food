@@ -65,7 +65,7 @@ export interface BuildBackupZipResult {
   totalPhotos: number;
   includedPhotos: number;
   omittedPhotos: number;
-  omittedReason?: 'archive-too-large' | 'too-many-entries' | 'photo-too-large';
+  omittedReason?: 'archive-too-large' | 'too-many-entries' | 'photo-too-large' | 'invalid-photo';
 }
 
 const ALLOWED_PHOTO_PATH_REGEX = /^photos\/([A-Za-z0-9_-]{1,80})\.(jpg|jpeg|png|webp)$/;
@@ -285,6 +285,7 @@ export const buildBackupZipResult = (
     const match = DATA_URL_PHOTO_REGEX.exec(candidate.photo);
     if (!match) {
       omittedPhotos++;
+      omittedReason ??= 'invalid-photo';
       continue;
     }
 
@@ -293,6 +294,7 @@ export const buildBackupZipResult = (
       bin = base64ToBytes(match[2]);
     } catch {
       omittedPhotos++;
+      omittedReason ??= 'invalid-photo';
       continue;
     }
 
@@ -671,4 +673,36 @@ export const parseBackupBytes = (
   return res.ok && res.profiles && res.activeProfileId
     ? { profiles: res.profiles, activeProfileId: res.activeProfileId }
     : null;
+};
+
+/**
+ * When restoring a backup on the same device (e.g. a partial ZIP whose oldest photos
+ * were omitted by the size/entry cap), preserves existing local attempt photos for
+ * any restored `attemptId` whose backup entry carries no photo.
+ */
+export const preserveLocalPhotosOnRestore = (
+  restoredProfiles: Profile[],
+  currentProfiles: Profile[]
+): Profile[] => {
+  const localPhotoByAttemptId = new Map<string, string>();
+  for (const profile of currentProfiles) {
+    for (const food of profile.foods) {
+      for (const attempt of food.attempts) {
+        if (attempt.photo) localPhotoByAttemptId.set(attempt.id, attempt.photo);
+      }
+    }
+  }
+  if (localPhotoByAttemptId.size === 0) return restoredProfiles;
+
+  return restoredProfiles.map(profile => ({
+    ...profile,
+    foods: profile.foods.map(food => ({
+      ...food,
+      attempts: food.attempts.map(attempt => {
+        if (attempt.photo) return attempt;
+        const localPhoto = localPhotoByAttemptId.get(attempt.id);
+        return localPhoto && isSafeImageDataUrl(localPhoto) ? { ...attempt, photo: localPhoto } : attempt;
+      }),
+    })),
+  }));
 };

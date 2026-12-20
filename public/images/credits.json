@@ -1,0 +1,128 @@
+{
+  "spec": {
+    "dimensions": "1200x750",
+    "aspectRatio": "16:10",
+    "format": "JPEG q80 (< 200 KB)",
+    "style": "Warm natural window light, 45° angle, light oak table, cream linen napkin, small white ceramic baby bowl, bamboo spoon",
+    "safetyChecklist": [
+      "No whole grapes, whole/chopped nuts, or hard round coin slices",
+      "No honey, brand labels, text, or people",
+      "Texture matches 6-9m infant feeding guidance",
+      "Food is immediately recognizable"
+    ]
+  },
+  "images": {
+    "f16.jpg": {
+      "food": "מנגו",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f17.jpg": {
+      "food": "פפאיה",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f35.jpg": {
+      "food": "יוגורט טבעי",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f44.jpg": {
+      "food": "מלפפון",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f45.jpg": {
+      "food": "חמאת שקדים",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f46.jpg": {
+      "food": "אגוזי מלך",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f47.jpg": {
+      "food": "קשיו",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f48.jpg": {
+      "food": "פיסטוק",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f55.jpg": {
+      "food": "פתיתים",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f56.jpg": {
+      "food": "תירס",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f57.jpg": {
+      "food": "תמר",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f64.jpg": {
+      "food": "כבד עוף",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f65.jpg": {
+      "food": "כבש",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f66.jpg": {
+      "food": "גבינה צהובה (דלת מלח)",
+      "source": "AI-generated studio photography (TeimaLI Sprint 3 Wave 1)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-20",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    }
+  }
+}

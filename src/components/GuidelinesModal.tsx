@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { motion } from 'motion/react';
 import { X, AlertTriangle, Droplets, Egg, Eye, Info, PhoneCall, ShieldAlert, CupSoda } from 'lucide-react';
 import { useModalA11y } from '../hooks/useModalA11y';
+import { ChokingFirstAidIllustrations, SafeCuttingIllustrations } from './SafetyIllustrations';
 
 interface GuidelinesModalProps {
   onClose: () => void;
@@ -150,6 +151,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
           {/* Infant choking first aid (under 1 year) */}
           <div className="bg-white border-2 border-red-200 rounded-xl p-4 flex flex-col gap-2.5 shadow-soft">
             <h3 className="font-serif font-bold text-sm text-red-800">מה עושים כשתינוק (עד גיל שנה) נחנק</h3>
+            <ChokingFirstAidIllustrations />
             <ol className="list-decimal list-inside space-y-1.5 text-xs text-brand-olive/85 font-semibold leading-relaxed">
               <li>אם התינוק משתעל בכוח — אל תתערבו. השגיחו ועודדו אותו להמשיך להשתעל.</li>
               <li>אם הוא לא משתעל, לא בוכה ולא נושם — בקשו ממישהו לחייג 101 מיד. לבד? חייגו 101 ברמקול והמשיכו לפעול.</li>
@@ -162,6 +164,9 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ onClose }) => 
               אל תכניסו אצבע לפה כדי לחפש את הגוף הזר. מומלץ מאוד לעבור קורס עזרה ראשונה לתינוקות.
             </p>
           </div>
+
+          {/* Visual Safe-Cutting Guide */}
+          <SafeCuttingIllustrations />
 
           {/* Core Guidelines */}
           {safetyCards.map((item, idx) => (

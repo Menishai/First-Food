@@ -1,7 +1,7 @@
-import React from 'react';
-import { AlertCircle, CheckCircle2, Crown, RotateCcw } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertCircle, CheckCircle2, ChevronDown, Crown, RotateCcw } from 'lucide-react';
 import { FoodItem } from '../types';
-import { getScientificDetails } from '../data/foodDetails';
+import { getBlwGuidance, getScientificDetails } from '../data/foodDetails';
 import { useFoodContext } from '../context';
 import { usePremium } from '../premium/PremiumProvider';
 import { isPremiumGuideFood } from '../premium/config';
@@ -31,6 +31,9 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food }) => {
   const guideLocked = isPremiumGuideFood(food) && !premium.isPremium;
   const { activeProfile, setIntroducedPrior } = useFoodContext();
   const babySex = activeProfile?.sex;
+  const feedingStyle = activeProfile?.feedingStyle ?? 'mixed';
+  const blwGuidance = getBlwGuidance(food, scientific);
+  const [isBlwOpen, setIsBlwOpen] = useState(feedingStyle === 'blw' || feedingStyle === 'mixed');
   const eatenExposures = countEatenExposures(food.attempts);
   const isPriorOnly = Boolean(food.introducedPrior) && eatenExposures < REQUIRED_EXPOSURES && food.status === 'הושלם';
   const showRiskNote =
@@ -194,7 +197,41 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food }) => {
 
         {/* Age-Based Preparation Guide */}
         <div className="flex flex-col gap-2.5">
-          <h3 className="font-serif text-xs font-bold text-brand-olive/70 mb-0.5 mr-1">מדריך הכנה והגשה בטוחה לפי גיל</h3>
+          <h3 className="font-serif text-xs font-bold text-brand-olive/75 mb-0.5 mr-1">מדריך הכנה והגשה בטוחה לפי גיל</h3>
+
+          {/* BLW / Finger-Food Highlight Card (prominent for BLW & Mixed styles; 1-tap toggle for Purees) */}
+          <div className="rounded-xl bg-brand-cream/45 border border-brand-sage/30 shadow-soft overflow-hidden text-right">
+            <button
+              type="button"
+              aria-expanded={isBlwOpen}
+              onClick={() => setIsBlwOpen(open => !open)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-brand-cream/70 transition-colors"
+            >
+              <span className="text-xs font-bold text-brand-sage flex items-center gap-1.5">
+                <span>🖐️</span>
+                <span>איך מגישים כאוכל אצבעות (BLW)?</span>
+                {feedingStyle === 'blw' && (
+                  <span className="px-1.5 py-0.5 rounded bg-brand-sage text-white text-[11px] font-bold">מומלץ לגישה שלך</span>
+                )}
+              </span>
+              <ChevronDown
+                size={15}
+                className={`text-brand-sage shrink-0 transition-transform ${isBlwOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+            {isBlwOpen && (
+              <div className="px-3.5 pb-3.5 pt-2 bg-white/80 border-t border-brand-sand/50 flex flex-col gap-2">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-xs font-extrabold text-brand-sage">6–8 חודשים (אחיזת כף יד)</span>
+                  <p className="text-xs text-brand-olive/80 font-semibold leading-relaxed">{blwGuidance.age6m}</p>
+                </div>
+                <div className="flex flex-col gap-0.5 pt-1.5 border-t border-brand-sand/40">
+                  <span className="text-xs font-extrabold text-brand-sage">9+ חודשים (אחיזת פינצטה)</span>
+                  <p className="text-xs text-brand-olive/80 font-semibold leading-relaxed">{blwGuidance.age9m}</p>
+                </div>
+              </div>
+            )}
+          </div>
 
           {[
             { badge: '6ח׳', title: 'גיל 6 חודשים (חשיפה ראשונית)', body: scientific.preparation.age6m },
@@ -207,7 +244,7 @@ export const FoodDetailsView: React.FC<FoodDetailsViewProps> = ({ food }) => {
               </div>
               <div className="flex flex-col gap-0.5">
                 <h4 className="text-xs font-bold text-brand-sage">{step.title}</h4>
-                <p className="text-xs text-brand-olive/70 mt-1 font-semibold leading-relaxed">{step.body}</p>
+                <p className="text-xs text-brand-olive/75 mt-1 font-semibold leading-relaxed">{step.body}</p>
               </div>
             </div>
           ))}

@@ -15,7 +15,7 @@ import {
   saveProfiles,
   subscribeIdbEvents,
 } from './utils/storage';
-import { parseBackupBytesDetailed } from './utils/zipBackup';
+import { parseBackupBytesDetailed, preserveLocalPhotosOnRestore } from './utils/zipBackup';
 import { addPendingProfileDelete, isCloudLinked } from './cloud/localState';
 
 /** Profile fields that sync between devices; changing one stamps metaUpdatedAt. */
@@ -27,6 +27,7 @@ const SYNCED_META_KEYS: readonly (keyof Profile)[] = [
   'allergyRisk',
   'allergyRiskDoctorApproved',
   'supplementsHidden',
+  'feedingStyle',
 ];
 
 const ACTIVE_PROFILE_KEY = 'babyFirstTastesActiveProfile';
@@ -470,7 +471,8 @@ export const FoodProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!res.ok || !res.profiles || !res.activeProfileId) {
       return { ok: false, error: res.message };
     }
-    setProfiles(res.profiles);
+    const restoredProfiles = res.profiles;
+    setProfiles(prev => preserveLocalPhotosOnRestore(restoredProfiles, prev));
     setActiveProfileId(res.activeProfileId);
     return { ok: true };
   }, []);

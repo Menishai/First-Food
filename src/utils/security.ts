@@ -3,14 +3,19 @@ import {
   Amount,
   Attempt,
   Category,
+  EatingSkillId,
+  FeedingStyle,
   FoodItem,
+  MilestoneEntry,
   Preparation,
   Profile,
   Reaction,
   ReactionDetails,
   Status,
   SupplementDay,
+  TextureMilestoneId,
 } from '../types';
+import { VALID_FEEDING_STYLES, VALID_SKILL_IDS, VALID_TEXTURE_IDS } from '../data/milestones';
 
 const VALID_CATEGORIES: readonly Category[] = ['ירקות', 'פירות', 'חלבונים', 'אלרגנים', 'דגנים', 'תיבול'];
 const VALID_AMOUNTS: readonly Amount[] = ['טעימה', 'חצי מנה', 'מנה שלמה'];
@@ -472,6 +477,23 @@ const sanitizeFoodsList = (rawFoods: unknown, initialFoods: FoodItem[]): FoodIte
   return [...mergedInitial, ...customFoods];
 };
 
+const sanitizeMilestoneMap = <T extends string>(
+  raw: unknown,
+  allowedKeys: readonly T[]
+): Partial<Record<T, MilestoneEntry>> | undefined => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Partial<Record<T, MilestoneEntry>> = {};
+  for (const key of allowedKeys) {
+    const val = (raw as Record<string, unknown>)[key];
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const obj = val as Record<string, unknown>;
+    if (typeof obj.achieved !== 'boolean') continue;
+    const at = sanitizeTimestamp(obj.at) ?? 0;
+    out[key] = { achieved: obj.achieved, at };
+  }
+  return Object.keys(out).length ? out : undefined;
+};
+
 export const sanitizeImportedProfile = (
   raw: unknown,
   initialFoods: FoodItem[]
@@ -494,6 +516,11 @@ export const sanitizeImportedProfile = (
   const allergyRiskDoctorApproved = obj.allergyRiskDoctorApproved === true;
   const supplementLog = sanitizeSupplementLog(obj.supplementLog);
   const supplementsHidden = obj.supplementsHidden === true;
+  const feedingStyle = VALID_FEEDING_STYLES.includes(obj.feedingStyle as FeedingStyle)
+    ? (obj.feedingStyle as FeedingStyle)
+    : undefined;
+  const textureMilestones = sanitizeMilestoneMap<TextureMilestoneId>(obj.textureMilestones, VALID_TEXTURE_IDS);
+  const eatingSkills = sanitizeMilestoneMap<EatingSkillId>(obj.eatingSkills, VALID_SKILL_IDS);
   const metaUpdatedAt = sanitizeTimestamp(obj.metaUpdatedAt);
   const deletedAttempts = sanitizeTombstones(obj.deletedAttempts);
   const deletedFoods = sanitizeTombstones(obj.deletedFoods);
@@ -518,6 +545,9 @@ export const sanitizeImportedProfile = (
     ...(allergyRiskDoctorApproved ? { allergyRiskDoctorApproved } : {}),
     ...(supplementLog ? { supplementLog } : {}),
     ...(supplementsHidden ? { supplementsHidden } : {}),
+    ...(feedingStyle ? { feedingStyle } : {}),
+    ...(textureMilestones ? { textureMilestones } : {}),
+    ...(eatingSkills ? { eatingSkills } : {}),
     ...(metaUpdatedAt ? { metaUpdatedAt } : {}),
     ...(deletedAttempts ? { deletedAttempts } : {}),
     ...(deletedFoods ? { deletedFoods } : {}),

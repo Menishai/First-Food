@@ -639,9 +639,10 @@ describe('Sprint 2 — Zero-dep safe ZIP backup & restore', () => {
     }
     const profile = makeProfile({ foods });
 
-    // 1. Archive byte cap just smaller than all 6 photos (~30 KB photos + ~20 KB JSON)
+    // 1. Archive byte cap just smaller than all 6 photos (~30 KB photos + lean backup.json)
+    const emptyJsonSize = buildBackupZipResult([makeProfile()], profile.id).bytes.length;
     const byteCappedLimits = {
-      maxArchiveBytes: 38_000,
+      maxArchiveBytes: emptyJsonSize + 14_000, // fits ~2 newest 5 KB photos, omits oldest 4
       maxJsonBytes: 8 * 1024 * 1024,
       maxPhotoBytes: MAX_ZIP_PHOTO_BYTES,
       maxEntries: 100,

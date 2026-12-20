@@ -131,8 +131,12 @@ export const DataPanel: React.FC<DataPanelProps> = ({ cloudConfigured }) => {
               const res = await exportBackupZip(profiles, activeProfileId, activeProfile?.name);
               if (!res.delivered) return;
               if (res.omittedPhotos > 0) {
+                const reasonText =
+                  res.omittedReason === 'invalid-photo'
+                    ? 'תמונות בפורמט פגום הושמטו'
+                    : 'תמונות ישנות או גדולות מדי הושמטו כדי להישאר במגבלת 120MB';
                 showToast(
-                  `הגיבוי נשמר עם ${res.includedPhotos} התמונות האחרונות (${res.omittedPhotos} תמונות ישנות או גדולות מדי הושמטו כדי להישאר במגבלת 120MB).`,
+                  `הגיבוי נשמר עם ${res.includedPhotos} תמונות (${res.omittedPhotos} ${reasonText}).`,
                   { type: 'warning', duration: 6500 }
                 );
               } else {

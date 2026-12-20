@@ -53,7 +53,13 @@ export const exportBackupZip = async (
   profiles: Profile[],
   activeProfileId: string,
   activeProfileName?: string
-): Promise<{ delivered: boolean; totalPhotos: number; includedPhotos: number; omittedPhotos: number }> => {
+): Promise<{
+  delivered: boolean;
+  totalPhotos: number;
+  includedPhotos: number;
+  omittedPhotos: number;
+  omittedReason?: 'archive-too-large' | 'too-many-entries' | 'photo-too-large' | 'invalid-photo';
+}> => {
   const { blob, summary } = buildBackupZipBlob(profiles, activeProfileId);
   const delivered = await deliverFile(
     blob,

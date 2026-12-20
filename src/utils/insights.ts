@@ -50,9 +50,15 @@ export const doesDeleteRemoveLastReaction = (
 
 /** Default preparation for a quick log, by food. */
 export const getDefaultPreparationForFood = (food: FoodItem): Preparation => {
-  if (food.id === 'f10' || food.id === 'f13' || food.id === 'f50') return 'מעוך';
-  if (['f24', 'f25', 'f45', 'f46', 'f47', 'f48', 'f49', 'f35', 'f40', 'f28'].includes(food.id)) return 'אחר';
-  if (food.id === 'f42' || food.id === 'f26') return 'מבושל';
+  if (['f10', 'f13', 'f50', 'f57', 'f58', 'f59', 'f60', 'f61', 'f63'].includes(food.id)) return 'מעוך';
+  if (
+    ['f24', 'f25', 'f45', 'f46', 'f47', 'f48', 'f49', 'f35', 'f40', 'f28', 'f51', 'f62', 'f66', 'f67', 's6', 's7', 's8', 's9', 's10'].includes(
+      food.id
+    )
+  ) {
+    return 'אחר';
+  }
+  if (['f42', 'f26', 'f52', 'f53', 'f54', 'f55'].includes(food.id)) return 'מבושל';
   return 'טחון';
 };
 

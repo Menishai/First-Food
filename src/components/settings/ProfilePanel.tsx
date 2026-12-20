@@ -34,6 +34,7 @@ import {
 } from '../../utils/security';
 import { BabySexPicker } from '../BabySexPicker';
 import { HealthBackgroundFields, hasAllergyRisk } from '../HealthBackgroundFields';
+import { FEEDING_STYLE_OPTIONS } from '../../data/milestones';
 import { initialFoods } from '../../data';
 import { useToast } from '../ToastProvider';
 
@@ -338,6 +339,32 @@ export const ProfilePanel: React.FC<ProfilePanelProps> = ({ cloudConfigured }) =
         <div className="flex flex-col gap-1">
           <span className="text-xs font-bold text-brand-olive/75">איך לפנות ל{babyLabel} באפליקציה</span>
           <BabySexPicker value={activeProfile?.sex} onChange={(sex) => updateActiveProfile({ sex })} />
+        </div>
+
+        {/* Feeding Style Selector (Purees / Mixed / BLW) */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-bold text-brand-olive/75">גישת האכלה מועדפת (מתאימה את הנחיות ההגשה)</span>
+          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="גישת האכלה">
+            {FEEDING_STYLE_OPTIONS.map(opt => {
+              const selected = (activeProfile?.feedingStyle ?? 'mixed') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => updateActiveProfile({ feedingStyle: opt.id })}
+                  className={`p-2 rounded-lg border text-center transition-all flex flex-col items-center gap-0.5 ${
+                    selected
+                      ? 'bg-brand-sage text-white border-brand-sage shadow-soft'
+                      : 'bg-brand-cream/35 text-brand-olive border-brand-sand hover:bg-brand-cream'
+                  }`}
+                >
+                  <span className="text-base leading-none">{opt.icon}</span>
+                  <span className="text-xs font-bold leading-tight">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2">

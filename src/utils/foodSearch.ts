@@ -22,7 +22,7 @@ const SYNONYM_RULES: readonly SynonymRule[] = [
     allergenGroups: ['sesame'],
   },
   {
-    triggers: ['חלב', 'חלבי', 'מוצרי חלב', 'גבינה', 'קוטג', 'יוגורט', 'אשל', 'לבן'],
+    triggers: ['חלב', 'חלבי', 'מוצרי חלב', 'גבינה', 'קוטג', 'יוגורט', 'אשל', 'לבן', 'חמאה', 'מוצרלה'],
     allergenGroups: ['milk'],
   },
   {
@@ -34,7 +34,7 @@ const SYNONYM_RULES: readonly SynonymRule[] = [
     allergenGroups: ['egg'],
   },
   {
-    triggers: ['גלוטן', 'חיטה', 'דגנים עם גלוטן', 'ספגטי', 'מקרוני', 'אטריות', 'פתיתים'],
+    triggers: ['גלוטן', 'חיטה', 'דגנים עם גלוטן', 'ספגטי', 'מקרוני', 'אטריות', 'פתיתים', 'לחם', 'פיתה', 'טוסט', 'קוסקוס', 'בורגול'],
     allergenGroups: ['gluten'],
   },
   {
@@ -46,23 +46,27 @@ const SYNONYM_RULES: readonly SynonymRule[] = [
     foodIds: ['f22', 'f23', 'f8', 'f9', 'f41'],
   },
   {
-    triggers: ['בשר', 'עופות', 'חלבון מן החי'],
-    foodIds: ['f19', 'f20', 'f21'],
+    triggers: ['בשר', 'עופות', 'חלבון מן החי', 'ברזל', 'כבד', 'כבש'],
+    foodIds: ['f19', 'f20', 'f21', 'f64', 'f65'],
+  },
+  {
+    triggers: ['פירות יער', 'גרגרים'],
+    foodIds: ['f38', 'f59'],
   },
   {
     triggers: ['הדר', 'הדרים', 'פרי הדר', 'ויטמין c'],
-    foodIds: ['f43'],
+    foodIds: ['f43', 'f58'],
   },
   {
     triggers: ['כתום', 'כתומים'],
-    foodIds: ['f1', 'f2', 'f4', 'f33', 'f16', 'f43'],
+    foodIds: ['f1', 'f2', 'f4', 'f33', 'f16', 'f43', 'f60', 'f61'],
   },
   {
     triggers: ['קוואקר', 'דייסה'],
-    foodIds: ['f29', 'f30'],
+    foodIds: ['f29', 'f30', 'f54'],
   },
   {
-    triggers: ['תבלין', 'תבלינים', 'עשבי תיבול'],
+    triggers: ['תבלין', 'תבלינים', 'עשבי תיבול', 'ירוקים'],
     categories: ['תיבול'],
   },
   {

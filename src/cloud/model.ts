@@ -8,7 +8,16 @@
  * acknowledgements, custom foods (without images), supplement check-offs and
  * deletions. What stays on the device: photos, the avatar and reminder settings.
  */
-import type { AllergyRisk, Attempt, Profile, SupplementDay } from '../types';
+import type {
+  AllergyRisk,
+  Attempt,
+  EatingSkillId,
+  FeedingStyle,
+  MilestoneEntry,
+  Profile,
+  SupplementDay,
+  TextureMilestoneId,
+} from '../types';
 import { initialFoods } from '../data';
 import { generateId, mergeIntroducedPrior, sanitizeImportedProfile, TOMBSTONE_MAX_AGE_MS } from '../utils/security';
 
@@ -51,8 +60,11 @@ export interface CloudProfile {
   allergyRisk?: AllergyRisk;
   allergyRiskDoctorApproved?: boolean;
   supplementsHidden?: boolean;
+  feedingStyle?: FeedingStyle;
   metaUpdatedAt?: number;
   supplementLog?: Record<string, SupplementDay>;
+  textureMilestones?: Partial<Record<TextureMilestoneId, MilestoneEntry>>;
+  eatingSkills?: Partial<Record<EatingSkillId, MilestoneEntry>>;
   foods?: Record<string, CloudFoodLog>;
   customFoods?: CloudCustomFood[];
   deletedAttempts?: Record<string, number>;
@@ -154,8 +166,12 @@ export const toCloudProfile = (profile: Profile): CloudProfile => {
     allergyRisk: profile.allergyRisk,
     allergyRiskDoctorApproved: profile.allergyRiskDoctorApproved || undefined,
     supplementsHidden: profile.supplementsHidden || undefined,
+    feedingStyle: profile.feedingStyle,
     metaUpdatedAt: profile.metaUpdatedAt,
     supplementLog: profile.supplementLog && Object.keys(profile.supplementLog).length ? profile.supplementLog : undefined,
+    textureMilestones:
+      profile.textureMilestones && Object.keys(profile.textureMilestones).length ? profile.textureMilestones : undefined,
+    eatingSkills: profile.eatingSkills && Object.keys(profile.eatingSkills).length ? profile.eatingSkills : undefined,
     foods: Object.keys(foods).length ? foods : undefined,
     customFoods: customFoods.length ? customFoods : undefined,
     deletedAttempts: profile.deletedAttempts,
@@ -225,7 +241,10 @@ export const fromCloudProfile = (
     allergyRisk: cloud.allergyRisk,
     allergyRiskDoctorApproved: cloud.allergyRiskDoctorApproved,
     supplementsHidden: cloud.supplementsHidden,
+    feedingStyle: cloud.feedingStyle,
     supplementLog: cloud.supplementLog,
+    textureMilestones: cloud.textureMilestones,
+    eatingSkills: cloud.eatingSkills,
     metaUpdatedAt: cloud.metaUpdatedAt,
     deletedAttempts: cloud.deletedAttempts,
     deletedFoods: cloud.deletedFoods,
@@ -290,9 +309,35 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
       allergyRisk: p.allergyRisk,
       allergyRiskDoctorApproved: p.allergyRiskDoctorApproved,
       supplementsHidden: p.supplementsHidden,
+      feedingStyle: p.feedingStyle,
       metaUpdatedAt: p.metaUpdatedAt,
     });
   const meta = newer(metaOf(a), metaOf(b), a.metaUpdatedAt, b.metaUpdatedAt);
+
+  // Texture milestones & self-feeding skills: LWW per key (commutative & supports un-ticking).
+  const mergeMilestoneRecord = <T extends string>(
+    ra?: Partial<Record<T, MilestoneEntry>>,
+    rb?: Partial<Record<T, MilestoneEntry>>
+  ): Partial<Record<T, MilestoneEntry>> | undefined => {
+    const out: Partial<Record<T, MilestoneEntry>> = {};
+    const keys = new Set([...Object.keys(ra ?? {}), ...Object.keys(rb ?? {})] as T[]);
+    for (const key of keys) {
+      const ea = ra?.[key];
+      const eb = rb?.[key];
+      if (!ea || !eb) {
+        out[key] = (ea ?? eb) as MilestoneEntry;
+        continue;
+      }
+      if (ea.at !== eb.at) {
+        out[key] = ea.at > eb.at ? ea : eb;
+      } else {
+        out[key] = { achieved: ea.achieved || eb.achieved, at: ea.at };
+      }
+    }
+    return Object.keys(out).length ? out : undefined;
+  };
+  const textureMilestones = mergeMilestoneRecord(a.textureMilestones, b.textureMilestones);
+  const eatingSkills = mergeMilestoneRecord(a.eatingSkills, b.eatingSkills);
 
   // Supplements, day by day.
   const supplementLog: Record<string, SupplementDay> = {};
@@ -367,6 +412,8 @@ export const mergeCloudProfiles = (a: CloudProfile, b: CloudProfile, now = Date.
     id: a.id,
     ...meta,
     supplementLog: Object.keys(supplementLog).length ? supplementLog : undefined,
+    textureMilestones,
+    eatingSkills,
     foods: Object.keys(foods).length ? foods : undefined,
     customFoods: customFoods.length ? customFoods : undefined,
     deletedAttempts,

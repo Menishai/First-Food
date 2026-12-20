@@ -3,6 +3,25 @@ export type Status = 'נעול' | 'בתהליך' | 'הושלם' | 'רגישות/
 export type Amount = 'טעימה' | 'חצי מנה' | 'מנה שלמה';
 export type Reaction = 'אהב/ה' | 'ניטרלי' | 'סירב/ה' | 'תגובה אלרגית';
 export type Preparation = 'מאודה' | 'מבושל' | 'טחון' | 'מעוך' | 'חי' | 'אחר';
+export type FeedingStyle = 'purees' | 'blw' | 'mixed';
+export type TextureMilestoneId =
+  | 'smooth_puree'
+  | 'mashed_lumpy'
+  | 'soft_strips_blw'
+  | 'soft_cubes_pincer'
+  | 'family_food';
+export type EatingSkillId =
+  | 'open_cup'
+  | 'straw_cup'
+  | 'self_spoon'
+  | 'pincer_grasp'
+  | 'independent_meal';
+
+export interface MilestoneEntry {
+  achieved: boolean;
+  /** Last change (ms since epoch), so ticks and un-ticks sync LWW across devices. */
+  at: number;
+}
 /** Clinical allergen group, used by the doctor's report. Each tree nut is its own allergen. */
 export type AllergenGroup =
   | 'peanut' | 'egg' | 'sesame' | 'milk' | 'fish' | 'gluten' | 'soy'
@@ -61,6 +80,12 @@ export interface Profile {
   supplementLog?: Record<string, SupplementDay>;
   /** Parents can hide the supplement card (e.g. if their doctor gave other advice). */
   supplementsHidden?: boolean;
+  /** Preferred feeding approach — highlights matching prep guidance (purees / BLW / mixed). */
+  feedingStyle?: FeedingStyle;
+  /** Achieved food texture milestones (LWW synced per key). */
+  textureMilestones?: Partial<Record<TextureMilestoneId, MilestoneEntry>>;
+  /** Achieved self-feeding motor skills (LWW synced per key). */
+  eatingSkills?: Partial<Record<EatingSkillId, MilestoneEntry>>;
   foods: FoodItem[];
   /** Last change to the synced profile details (ms since epoch). */
   metaUpdatedAt?: number;

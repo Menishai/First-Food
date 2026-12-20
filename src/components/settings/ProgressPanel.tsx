@@ -4,6 +4,7 @@ import { useFoodContext } from '../../context';
 import { getProgressStats } from '../../utils/insights';
 import { STAGES_CONFIG } from '../../data/stages';
 import { gendered } from '../../utils/gender';
+import { TexturesAndSkillsCard } from './TexturesAndSkillsCard';
 
 export const ProgressPanel: React.FC = () => {
   const { foods, activeProfile } = useFoodContext();
@@ -173,6 +174,9 @@ export const ProgressPanel: React.FC = () => {
           })}
         </div>
       </div>
+
+      {/* Textures & Self-Feeding Skills Tracker */}
+      <TexturesAndSkillsCard />
 
       {/* Collapsible Compact Stage Progress */}
       <div className="bg-white rounded-xl p-4 border border-brand-sand/50 shadow-soft flex flex-col gap-2 text-right">

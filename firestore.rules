@@ -115,10 +115,15 @@ service cloud.firestore {
           && request.resource.data.id == profileId
           && request.resource.data.keys().hasOnly([
                'v', 'id', 'deleted', 'deletedAt', 'name', 'birthDate', 'sex', 'gestationalWeeks',
-               'allergyRisk', 'supplementsHidden', 'metaUpdatedAt', 'supplementLog', 'foods',
+               'allergyRisk', 'allergyRiskDoctorApproved', 'supplementsHidden', 'feedingStyle',
+               'metaUpdatedAt', 'supplementLog', 'textureMilestones', 'eatingSkills', 'foods',
                'customFoods', 'deletedAttempts', 'deletedFoods', 'serverUpdatedAt'])
           && (!('name' in request.resource.data)
               || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+          && (!('feedingStyle' in request.resource.data)
+              || request.resource.data.feedingStyle in ['purees', 'blw', 'mixed'])
+          && (!('textureMilestones' in request.resource.data) || request.resource.data.textureMilestones is map)
+          && (!('eatingSkills' in request.resource.data) || request.resource.data.eatingSkills is map)
           && (!('foods' in request.resource.data) || request.resource.data.foods is map)
           && (!('customFoods' in request.resource.data) || request.resource.data.customFoods is list);
       }
