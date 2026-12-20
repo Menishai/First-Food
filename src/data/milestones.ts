@@ -46,7 +46,7 @@ export const TEXTURE_MILESTONES: readonly MilestoneMeta<TextureMilestoneId>[] = 
     label: 'קוביות רכות (ביס)',
     ageHint: '9–10 ח׳',
     desc: 'חתיכות קטנות ורכות מאוד בגודל גרגר חומוס',
-    icon: '🫐',
+    icon: '🧀',
   },
   {
     id: 'family_food',

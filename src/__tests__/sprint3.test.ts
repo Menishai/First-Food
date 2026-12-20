@@ -71,10 +71,31 @@ describe('Sprint 3 — Expanded food catalog, Stage 3 & BLW guidance', () => {
     }
 
     // Critical choking warnings in free servingSuggestion + safety card
+    expect(byId.f62.name).toBe('ענבים');
+    expect(byId.f62.name).not.toContain('חצויים');
     expect(byId.f62.servingSuggestion).toContain('לאורך לרבעים');
     expect(byId.f59.servingSuggestion).toContain('למעוך');
     expect(byId.f56.servingSuggestion).toContain('פופקורן');
     expect(byId.f64.servingSuggestion).toContain('פעם בשבוע');
+
+    // Zero raw markdown `**` anywhere in built-in food names, servingSuggestions or foodDetailsDatabase
+    const allText = JSON.stringify(initialFoods) + JSON.stringify(foodDetailsDatabase);
+    expect(allText).not.toContain('**');
+
+    // Dedicated BLW guidance checks: no non-nut food should show nut warnings!
+    const nutFoodIds = new Set(['f25', 'f45', 'f46', 'f47', 'f48', 'f49']);
+    for (const food of initialFoods) {
+      const blw = getBlwGuidance(food, getScientificDetails(food));
+      if (!nutFoodIds.has(food.id)) {
+        expect(blw.age6m + ' ' + blw.age9m, `non-nut BLW text for ${food.id}`).not.toContain('אגוז');
+      }
+    }
+    // Bamba, cow's milk, yogurt, white cheese, fish, salmon, tofu all get tailored BLW text
+    expect(getBlwGuidance(byId.f50, getScientificDetails(byId.f50)).age6m).toContain('במבה מומסת');
+    expect(getBlwGuidance(byId.f28, getScientificDetails(byId.f28)).age6m).toContain('כמשקה מתחת לגיל שנה');
+    expect(getBlwGuidance(byId.f35, getScientificDetails(byId.f35)).age6m).not.toContain('מדוללת');
+    expect(getBlwGuidance(byId.f27, getScientificDetails(byId.f27)).age6m).toContain('עצם');
+    expect(getBlwGuidance(byId.f41, getScientificDetails(byId.f41)).age6m).toContain('טופו');
   });
 
   it('supports new Hebrew synonyms for breads, iron, berries and herbs', () => {

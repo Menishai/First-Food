@@ -2,128 +2,175 @@ import React from 'react';
 
 /**
  * Clean, medically clear, 100%-offline SVG diagrams for infant choking first aid (< 1 year).
- * Emphasizes downward head tilt, jaw support (never throat), 5 back blows between shoulder blades,
- * and 5 two-finger chest thrusts just below the nipple line.
+ * Unmistakable visual distinction between Prone (face-down on forearm, jaw supported, back blows)
+ * and Supine (face-up on forearm, occiput supported, 2-finger chest thrusts below nipple line).
+ * Text labels live in native RTL HTML headers/captions so nothing ever clips inside the SVG viewBox.
  */
 export const ChokingFirstAidIllustrations: React.FC = () => (
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 my-1" aria-label="איורי עזרה ראשונה לתינוק נחנק">
-    {/* Illustration 1: 5 Back Blows */}
+    {/* Illustration 1: PRONE — 5 Back Blows */}
     <figure className="bg-red-50/40 border border-red-200 rounded-xl p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-extrabold text-red-900">1. עד 5 טפיחות בין השכמות</span>
-        <span className="text-[11px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full">על הבטן</span>
+        <span className="text-[11px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full shrink-0">על הבטן</span>
       </div>
       <svg
-        viewBox="0 0 240 135"
+        viewBox="0 0 240 130"
         role="img"
-        aria-label="איור: תינוק שוכב על הבטן לאורך האמה כשהראש נמוך מהגוף, תמיכה בלסת וטפיחות בין השכמות"
+        aria-label="איור תנוחה על הבטן: התינוק שוכב עם הפנים כלפי מטה לאורך האמה, הראש נמוך מהחזה, כף היד תומכת בלסת, ובסיס היד השנייה טופח בין השכמות"
         className="w-full h-auto rounded-lg bg-white border border-red-100"
       >
-        {/* Subtle downward tilt reference line */}
-        <line x1="26" y1="112" x2="214" y2="112" stroke="#E5E0D8" strokeWidth="1.5" strokeDasharray="4 4" />
-        {/* Caregiver forearm tilted down toward left (head lower) */}
+        {/* Floor/horizon reference line showing downward head tilt */}
+        <line x1="20" y1="116" x2="220" y2="116" stroke="#E5E0D8" strokeWidth="1.5" strokeDasharray="4 4" />
+
+        {/* Caregiver forearm underneath baby's chest/belly, angled down to the left */}
         <path
-          d="M210 64 L78 96 Q62 100 54 90 L58 78 L206 46 Z"
+          d="M214 78 L72 108 Q54 111 46 100 L52 88 L210 58 Z"
           fill="#F2D2BD"
-          stroke="#C29B82"
+          stroke="#B88E72"
           strokeWidth="1.8"
           strokeLinejoin="round"
         />
-        {/* Caregiver hand supporting jaw/cheekbones */}
+
+        {/* Baby's legs straddling downward at right */}
         <path
-          d="M54 90 Q42 86 44 74 Q48 66 60 72 L66 84 Z"
-          fill="#F2D2BD"
-          stroke="#C29B82"
+          d="M174 58 Q196 68 206 90 Q198 96 188 90 L166 68 Z"
+          fill="#DDE9DF"
+          stroke="#475B4C"
           strokeWidth="1.8"
+          strokeLinejoin="round"
         />
-        {/* Infant body prone (face down) along forearm, head lower on left */}
-        {/* Torso & legs */}
+
+        {/* Baby's torso PRONE (back arched UP toward top, belly resting ON forearm) */}
         <path
-          d="M78 72 Q122 50 170 42 Q192 40 202 52 Q196 64 176 62 L156 64 L88 82 Z"
+          d="M78 70 Q114 42 162 42 Q186 44 190 58 Q174 68 148 70 L84 86 Z"
           fill="#EBF2EC"
           stroke="#475B4C"
           strokeWidth="2"
           strokeLinejoin="round"
         />
-        {/* Infant head tilted lower than chest */}
-        <circle cx="64" cy="76" r="18" fill="#FCE5D4" stroke="#475B4C" strokeWidth="2" />
-        {/* Face down detail (eye/ear) */}
-        <path d="M55 81 Q58 84 61 81" fill="none" stroke="#475B4C" strokeWidth="1.5" strokeLinecap="round" />
-        {/* Target zone between shoulder blades */}
-        <circle cx="114" cy="56" r="9" fill="#FEE2E2" stroke="#DC2626" strokeWidth="1.8" strokeDasharray="3 2" />
-        {/* Striking heel of hand + motion arrow */}
+        {/* Baby's arm hanging down alongside forearm */}
         <path
-          d="M114 14 L114 38"
-          stroke="#DC2626"
-          strokeWidth="3"
+          d="M96 76 L86 96"
+          stroke="#475B4C"
+          strokeWidth="4"
           strokeLinecap="round"
         />
+
+        {/* Baby's head FACE DOWN: back of head on top, nose & chin pointing DOWN into caregiver palm */}
+        <circle cx="62" cy="78" r="18" fill="#FCE5D4" stroke="#475B4C" strokeWidth="2" />
+        {/* Hair tuft on top/back of skull */}
+        <path d="M50 64 Q60 56 72 62" fill="none" stroke="#475B4C" strokeWidth="2" strokeLinecap="round" />
+        {/* Downward-pointing nose & chin silhouette */}
+        <path d="M52 88 L50 92 L56 93" fill="none" stroke="#475B4C" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Closed downward eye near bottom-left */}
+        <path d="M50 82 Q53 84 56 82" fill="none" stroke="#475B4C" strokeWidth="1.6" strokeLinecap="round" />
+
+        {/* Caregiver hand cradling JAW & cheekbones from below (clearly NOT throat) */}
         <path
-          d="M106 31 L114 41 L122 31"
-          fill="none"
-          stroke="#DC2626"
-          strokeWidth="3"
-          strokeLinecap="round"
+          d="M44 96 Q42 106 54 106 L70 100 Q72 93 64 91 L52 94 Z"
+          fill="#F2D2BD"
+          stroke="#B88E72"
+          strokeWidth="1.8"
           strokeLinejoin="round"
         />
-        <rect x="98" y="6" width="32" height="14" rx="7" fill="#F2D2BD" stroke="#C29B82" strokeWidth="1.5" />
-        {/* Downward slope indicator arrow */}
-        <path d="M180 96 L94 114" stroke="#475B4C" strokeWidth="1.5" strokeLinecap="round" />
-        <path d="M100 109 L92 114 L102 117" fill="none" stroke="#475B4C" strokeWidth="1.5" strokeLinecap="round" />
-        <text x="198" y="126" textAnchor="end" fontSize="9.5" fontWeight="700" fill="#475B4C">
-          ראש נמוך מהחזה · תמיכה בלסת
-        </text>
+
+        {/* Red target circle on UPPER BACK between shoulder blades */}
+        <circle cx="118" cy="50" r="10" fill="#FEE2E2" stroke="#DC2626" strokeWidth="2" strokeDasharray="3 2" />
+
+        {/* Heel of caregiver's striking hand + bold red downward-forward arrow */}
+        <path
+          d="M118 10 Q132 10 134 20 Q134 28 122 28 L108 26 Q102 22 106 14 Z"
+          fill="#F2D2BD"
+          stroke="#B88E72"
+          strokeWidth="1.6"
+        />
+        <path d="M118 29 L118 44" stroke="#DC2626" strokeWidth="3.2" strokeLinecap="round" />
+        <path d="M111 38 L118 46 L125 38" fill="none" stroke="#DC2626" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+
+        {/* Subtle downward tilt arrow under forearm */}
+        <path d="M158 102 L100 113" stroke="#475B4C" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M107 108 L98 113 L108 116" fill="none" stroke="#475B4C" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
       <figcaption className="text-xs font-semibold text-brand-olive/80 leading-snug">
-        תמיכה בלסת (לא בצוואר), ראש נמוך מגובה החזה, 5 טפיחות נמרצות בבסיס כף היד בין השכמות.
+        <strong>פנים כלפי מטה:</strong> תמיכה בלסת (לא בצוואר), ראש נמוך מהחזה, 5 טפיחות נמרצות בבסיס כף היד בין השכמות.
       </figcaption>
     </figure>
 
-    {/* Illustration 2: 5 Chest Thrusts */}
+    {/* Illustration 2: SUPINE — 5 Chest Thrusts */}
     <figure className="bg-red-50/40 border border-red-200 rounded-xl p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-extrabold text-red-900">2. עד 5 לחיצות חזה</span>
-        <span className="text-[11px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full">על הגב</span>
+        <span className="text-[11px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full shrink-0">על הגב</span>
       </div>
       <svg
-        viewBox="0 0 240 135"
+        viewBox="0 0 240 130"
         role="img"
-        aria-label="איור: תינוק שוכב על הגב לאורך האמה כשהראש נמוך ותמוך, ושתי אצבעות לוחצות במרכז בית החזה מתחת לקו הפטמות"
+        aria-label="איור תנוחה על הגב: התינוק שוכב עם הפנים כלפי מעלה לאורך האמה, הראש נמוך ותמוך בעורף, ושתי אצבעות לוחצות במרכז בית החזה מתחת לקו הפטמות"
         className="w-full h-auto rounded-lg bg-white border border-red-100"
       >
-        <line x1="26" y1="112" x2="214" y2="112" stroke="#E5E0D8" strokeWidth="1.5" strokeDasharray="4 4" />
-        {/* Caregiver forearm supporting infant back, tilted down toward head */}
+        {/* Floor/horizon reference line */}
+        <line x1="20" y1="116" x2="220" y2="116" stroke="#E5E0D8" strokeWidth="1.5" strokeDasharray="4 4" />
+
+        {/* Caregiver forearm supporting baby's back, angled down toward head */}
         <path
-          d="M210 66 L76 98 Q58 102 48 92 L54 80 L206 48 Z"
+          d="M214 76 L70 108 Q50 112 42 100 L48 88 L210 56 Z"
           fill="#F2D2BD"
-          stroke="#C29B82"
+          stroke="#B88E72"
           strokeWidth="1.8"
           strokeLinejoin="round"
         />
-        {/* Infant torso supine (face up) */}
+
+        {/* Baby's legs angled upward/relaxed on right */}
         <path
-          d="M84 74 Q124 54 170 46 Q192 44 202 54 Q196 66 176 64 L156 66 L90 84 Z"
+          d="M174 52 Q196 42 212 52 Q212 62 198 64 L172 68 Z"
+          fill="#DDE9DF"
+          stroke="#475B4C"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+
+        {/* Baby's torso SUPINE (back resting on forearm, chest/belly facing UP) */}
+        <path
+          d="M80 76 Q116 54 166 48 Q186 48 188 62 Q170 74 142 80 L84 92 Z"
           fill="#EBF2EC"
           stroke="#475B4C"
           strokeWidth="2"
           strokeLinejoin="round"
         />
-        {/* Infant head supported in caregiver palm, lower than chest */}
-        <circle cx="64" cy="78" r="18" fill="#FCE5D4" stroke="#475B4C" strokeWidth="2" />
-        <path d="M58 72 Q61 69 64 72" fill="none" stroke="#475B4C" strokeWidth="1.5" strokeLinecap="round" />
-        {/* Chest target mark (below nipple line, center sternum) */}
-        <circle cx="118" cy="60" r="8.5" fill="#FEE2E2" stroke="#DC2626" strokeWidth="1.8" strokeDasharray="3 2" />
-        {/* Two fingers pressing straight down onto sternum */}
-        <rect x="111" y="12" width="6" height="28" rx="3" fill="#F2D2BD" stroke="#C29B82" strokeWidth="1.4" />
-        <rect x="119" y="14" width="6" height="26" rx="3" fill="#F2D2BD" stroke="#C29B82" strokeWidth="1.4" />
-        <path d="M118 42 L118 52" stroke="#DC2626" strokeWidth="2.8" strokeLinecap="round" />
-        <path d="M112 47 L118 54 L124 47" fill="none" stroke="#DC2626" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <text x="198" y="126" textAnchor="end" fontSize="9.5" fontWeight="700" fill="#475B4C">
-          2 אצבעות במרכז החזה · מתחת לקו הפטמות
-        </text>
+
+        {/* Caregiver open hand cradling the BACK OF THE HEAD (occiput) from below */}
+        <path
+          d="M38 92 Q42 110 64 108 L76 98 Q72 92 60 94 L46 88 Z"
+          fill="#F2D2BD"
+          stroke="#B88E72"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+
+        {/* Baby's head FACE UP: eyes, upturned nose & mouth clearly facing UP toward ceiling */}
+        <circle cx="62" cy="78" r="18" fill="#FCE5D4" stroke="#475B4C" strokeWidth="2" />
+        {/* Upward-facing facial features (eye, little upturned nose, open mouth) */}
+        <circle cx="56" cy="71" r="1.8" fill="#475B4C" />
+        <path d="M52 63 L49 60 L54 60" fill="none" stroke="#475B4C" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="63" cy="65" r="2.2" fill="none" stroke="#475B4C" strokeWidth="1.5" />
+
+        {/* Subtle nipple-line indicator + Red chest thrust target just below nipple line */}
+        <line x1="112" y1="60" x2="128" y2="57" stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="2 2" />
+        <circle cx="122" cy="63" r="9.5" fill="#FEE2E2" stroke="#DC2626" strokeWidth="2" strokeDasharray="3 2" />
+
+        {/* Two vertical caregiver fingers pressing straight down onto center of chest */}
+        <rect x="114" y="10" width="7" height="30" rx="3.5" fill="#F2D2BD" stroke="#B88E72" strokeWidth="1.5" />
+        <rect x="123" y="12" width="7" height="28" rx="3.5" fill="#F2D2BD" stroke="#B88E72" strokeWidth="1.5" />
+        <path d="M122 42 L122 57" stroke="#DC2626" strokeWidth="3" strokeLinecap="round" />
+        <path d="M116 51 L122 59 L128 51" fill="none" stroke="#DC2626" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+
+        {/* Subtle downward tilt arrow under forearm */}
+        <path d="M158 102 L100 113" stroke="#475B4C" strokeWidth="1.6" strokeLinecap="round" />
+        <path d="M107 108 L98 113 L108 116" fill="none" stroke="#475B4C" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
       <figcaption className="text-xs font-semibold text-brand-olive/80 leading-snug">
-        הפיכה על הגב עם תמיכה בעורף, ראש נמוך, 5 לחיצות בשתי אצבעות במרכז החזה מתחת לקו הפטמות.
+        <strong>פנים כלפי מעלה:</strong> תמיכה בעורף, ראש נמוך מהחזה, 5 לחיצות בשתי אצבעות במרכז החזה מתחת לקו הפטמות.
       </figcaption>
     </figure>
   </div>

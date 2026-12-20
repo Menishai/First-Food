@@ -263,6 +263,31 @@ describe('profiles', () => {
     await denied(setDoc(doc(alice, 'families', 'fam', 'profiles', 'p3'), profile('p3', { script: '<x>' })));
     await setDoc(doc(alice, 'families', 'fam', 'profiles', 'p1'), { v: 1, id: 'p1', deleted: true, deletedAt: Date.now() });
   });
+
+  it('allows doctor approval, feedingStyle, textureMilestones and eatingSkills while rejecting invalid feedingStyle', async () => {
+    const alice = client('alice');
+    await createFamily(alice, 'alice', 'fam');
+
+    await setDoc(
+      doc(alice, 'families', 'fam', 'profiles', 'p1'),
+      profile('p1', {
+        allergyRisk: { eczema: true },
+        allergyRiskDoctorApproved: true,
+        feedingStyle: 'blw',
+        textureMilestones: { smooth_puree: { achieved: true, at: Date.now() } },
+        eatingSkills: { open_cup: { achieved: true, at: Date.now() } },
+      })
+    );
+
+    const snap = await getDoc(doc(alice, 'families', 'fam', 'profiles', 'p1'));
+    expect(snap.data()?.allergyRiskDoctorApproved).toBe(true);
+    expect(snap.data()?.feedingStyle).toBe('blw');
+
+    // Invalid feedingStyle value must be rejected by Firestore rules
+    await denied(
+      setDoc(doc(alice, 'families', 'fam', 'profiles', 'p2'), profile('p2', { feedingStyle: 'invalid-style' }))
+    );
+  });
 });
 
 describe('invites', () => {
