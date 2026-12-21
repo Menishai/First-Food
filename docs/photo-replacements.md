@@ -70,6 +70,20 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 
 > **🎉 100% Complete (78/78 foods):** Every food in `src/data.ts` now has a verified, baby-safe, 1200×750 (16:10 JPEG q80 < 200 KB) uniform studio photograph in `public/images/`, logged in `public/images/credits.json`.
 
+## Wave 5 — User Polish Pass (7 photos)
+
+After fixing the legacy PWA `CacheFirst` `food-images` cache (which hid the Wave 2 studio replacements for `f1`, `f22`, `f23`, `f25`, `s3`), these 7 remaining older or style-adjusted photos are queued for uniform 1200×750 studio upgrades:
+
+| File | Food | Status | Requested Improvement |
+| --- | --- | --- | --- |
+| f2.jpg | גזר | ⏳ Wave 5 | Replace dull market bunch with bright vibrant orange steamed carrot purée + soft steamed bright-orange carrot spears |
+| f31.jpg | שזיף | ⏳ Wave 5 | Replace dark unpeeled plums-with-leaves with smooth peeled plum purée + soft peeled pitted plum wedges |
+| f29.jpg | שיבולת שועל | ⏳ Wave 5 | Replace granite-counter butter snapshot with clean warm creamy baby oat porridge in matte white ceramic baby bowl + bamboo spoon |
+| f9.jpg | שעועית ירוקה | ⏳ Wave 5 | Replace raw chopped rings crate with smooth bright green steamed green-bean purée + 3 tender whole steamed soft green beans |
+| f19.jpg | עוף | ⏳ Wave 5 | Replace dry square chicken chunks with moist, super tender finely shredded cooked chicken in broth beside smooth root purée |
+| f50.jpg | במבה (בוטנים) | ⏳ Wave 5 | Show ONLY the plain unbranded Bamba peanut corn snacks neatly in the matte white ceramic baby bowl (NO mashed Bamba bowl, so it stays visually distinct from peanut butter `f25.jpg`) |
+| f51.jpg | לחם / פיתה רכה | ⏳ Wave 5 | Show ONLY plain lightly toasted whole-wheat bread finger strips / soft pita strips on a small white ceramic plate (NO avocado or spreads) |
+
 ## Prompt template (for an image model)
 
 Replace the bracketed part with the "New photo" text above:

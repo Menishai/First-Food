@@ -70,11 +70,11 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              // Food photos: cached the first time they are seen, then work offline.
+              // Food photos: instant offline cache with background refresh so replaced photos never stay stuck.
               urlPattern: ({ url }) => url.pathname.startsWith('/images/'),
-              handler: 'CacheFirst',
+              handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'food-images',
+                cacheName: 'food-images-v2',
                 expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 90 },
                 cacheableResponse: { statuses: [0, 200] },
               },
