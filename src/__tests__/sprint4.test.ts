@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initialFoods } from '../data';
 import type { Attempt, FoodItem, Profile } from '../types';
 import * as nativePlatform from '../native/platform';
@@ -104,6 +104,12 @@ const installMemoryStorage = () => {
 describe('Sprint 4 — 2-hour Allergen Observation Timer', () => {
   beforeEach(() => {
     installMemoryStorage();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 20, 10, 30, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('activates only for early/re-challenge allergens eaten today', () => {

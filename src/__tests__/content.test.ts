@@ -10,7 +10,8 @@ describe('built-in content', () => {
   it('has details and a photo file for every food', () => {
     for (const f of initialFoods) {
       expect(foodDetailsDatabase[f.id], `details for ${f.id}`).toBeDefined();
-      if (f.image) expect(existsSync(resolve('public', f.image.replace(/^\//, ''))), `image ${f.image}`).toBe(true);
+      expect(f.image, `image path for ${f.id}`).toBeTruthy();
+      expect(existsSync(resolve('public', f.image!.replace(/^\//, ''))), `image ${f.image}`).toBe(true);
     }
   });
 

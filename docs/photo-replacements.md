@@ -57,7 +57,18 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 | f54.jpg | כוסמת | ✅ Done (Wave 3) | Soft porridge-like cooked buckwheat groats with olive oil and vegetable broth |
 | f58.jpg | קיווי | ✅ Done (Wave 3) | Bright green peeled ripe kiwi mash + two completely peeled soft kiwi spears |
 | f67.jpg | חמאה (ללא מלח) | ✅ Done (Wave 3) | Pale-yellow unsalted butter pat melting over warm steamed broccoli & mashed potato |
-| f59–f63, s6–s10 | 10 final Sprint 3 foods (`f59` blueberries squashed flat, `f60` apricot, `f61` persimmon, `f62` grapes strictly quartered lengthwise, `f63` peeled stemless fig, `s6`–`s10` herbs/spices) | ⏳ Wave 4 (Final 10) | Queued for final image-generation quota window (f62 & f63 rejected on safety/prep inspection in Wave 3 and queued for regeneration) |
+| f59.jpg | אוכמניות | ✅ Done (Wave 4) | Deep purple blueberry mash + 5 completely squashed pancake-flat burst blueberries (ZERO whole round berries) |
+| f60.jpg | משמש | ✅ Done (Wave 4) | Silky golden fresh apricot purée + 3 completely peeled, pitted soft fresh apricot quarters |
+| f61.jpg | אפרסמון | ✅ Done (Wave 4) | Glossy orange peeled persimmon purée + 7 tiny soft translucent peeled orange cubes |
+| f62.jpg | ענבים | ✅ Done (Wave 4) | 10 slender, narrow lengthwise-quartered seedless green & red grape slivers spaced apart (ZERO whole grapes, ZERO halves) |
+| f63.jpg | תאנה | ✅ Done (Wave 4) | Smooth rosy-pink fresh fig purée + 3 soft fresh fig quarters (zero dark peel, zero dried figs) |
+| s6.jpg | שמיר | ✅ Done (Wave 4) | Plain white yogurt flecked with finely minced bright green dill fronds + pinch dish |
+| s7.jpg | כוסברה | ✅ Done (Wave 4) | Creamy green mashed avocado flecked with finely minced fresh cilantro + pinch dish |
+| s8.jpg | בזיליקום | ✅ Done (Wave 4) | Smooth rich red tomato purée garnished with finely shredded fresh sweet basil + pinch dish (zero nuts) |
+| s9.jpg | כורכום | ✅ Done (Wave 4) | Warm golden turmeric rice & vegetable mash + vibrant golden ground turmeric pinch dish |
+| s10.jpg | אורגנו | ✅ Done (Wave 4) | Smooth warm red tomato sauce flecked with crushed dried oregano + pinch dish |
+
+> **🎉 100% Complete (78/78 foods):** Every food in `src/data.ts` now has a verified, baby-safe, 1200×750 (16:10 JPEG q80 < 200 KB) uniform studio photograph in `public/images/`, logged in `public/images/credits.json`.
 
 ## Prompt template (for an image model)
 
