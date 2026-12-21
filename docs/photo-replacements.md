@@ -32,7 +32,7 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 | f41.jpg | טופו (סויה) | ✅ Done (Wave 2) | Replaced unrecognisable photo with 1200×750 silky mashed + soft tiny tofu cubes | Soft tofu, steamed, in small soft cubes and mashed |
 | f38.jpg | תות שדה | ✅ Done (Wave 2) | Replaced blurry 350×286 photo with 1200×750 strawberry purée + hull-free lengthwise quarters | Ripe strawberries, cut lengthwise into quarters, plus smooth mash |
 | f13.jpg | בננה | ✅ Done (Wave 2) | Replaced coin slices on board with 1200×750 banana mash + 3 lengthwise finger spears | Mashed ripe banana in a bowl, and half a banana split lengthwise into three spears |
-| f15.jpg | אבטיח | ⏳ Wave 3 (Next) | Small watermelon on vine | Seedless red watermelon mashed in a bowl with two soft spears |
+| f15.jpg | אבטיח | ✅ Done (Wave 3) | Replaced vine photo with 1200×750 seedless mashed watermelon + two soft spears | Seedless red watermelon mashed in a bowl with two soft spears |
 | f23.jpg | חומוס | ✅ Done (Wave 2) | Replaced green-pea bowl with 1200×750 smooth chickpea purée + fork-flattened chickpeas | Smooth beige chickpea purée with a few soft peeled flattened chickpeas |
 | f40.jpg | גבינה לבנה | ✅ Done (Wave 2) | Replaced cottage cheese curds with 1200×750 smooth velvety gvina levana | Smooth velvety Israeli white cheese (gvina levana) in a baby bowl |
 
@@ -49,9 +49,15 @@ Priority 1 contradicts the safety text. Priority 2 shows the wrong food or a bra
 | f64.jpg | כבד עוף | ✅ Done (Sprint 3 W1) | Thoroughly cooked smooth chicken liver pâté swirled with sweet potato purée |
 | f65.jpg | כבש | ✅ Done (Sprint 3 W1) | Tender finely shredded lamb in broth beside soft root mash |
 | f66.jpg | גבינה צהובה (דלת מלח) | ✅ Done (Sprint 3 W1) | Finely grated mild low-sodium cheese melting over steamed broccoli and potato mash |
-| f49.jpg | אגוזי לוז | ⏳ Wave 3 | Smooth golden steamed apple purée dusted with finely ground hazelnut flour (distinct from beige porridge; zero whole nuts, zero chocolate) |
-| f50.jpg | במבה (בוטנים) | ⏳ Wave 3 | A few Bamba puffs softened into a smooth mash in a baby bowl, two plain unbranded puffs beside it, no packaging |
-| f51–f54, f58–f63, f67, s6–s10 | 16 remaining Sprint 3 foods | ⏳ Wave 3 | Uniform studio 1200×750 photos queued for next image-generation quota window (emoji fallback active cleanly) |
+| f49.jpg | אגוזי לוז | ✅ Done (Wave 3) | Smooth golden steamed apple purée dusted with finely ground hazelnut flour + runny swirl (zero whole nuts, zero chocolate) |
+| f50.jpg | במבה (בוטנים) | ✅ Done (Wave 3) | Smooth softened Bamba mash in a baby bowl, two plain unbranded puffs beside it, zero packaging |
+| f51.jpg | לחם / פיתה רכה | ✅ Done (Wave 3) | Two lightly toasted whole-wheat finger strips thinly spread with mashed avocado |
+| f52.jpg | קוסקוס | ✅ Done (Wave 3) | Soft moist golden couscous with warm vegetable broth and soft carrot bits |
+| f53.jpg | בורגול | ✅ Done (Wave 3) | Super soft fine cooked bulgur simmered in gentle red tomato sauce and olive oil |
+| f54.jpg | כוסמת | ✅ Done (Wave 3) | Soft porridge-like cooked buckwheat groats with olive oil and vegetable broth |
+| f58.jpg | קיווי | ✅ Done (Wave 3) | Bright green peeled ripe kiwi mash + two completely peeled soft kiwi spears |
+| f67.jpg | חמאה (ללא מלח) | ✅ Done (Wave 3) | Pale-yellow unsalted butter pat melting over warm steamed broccoli & mashed potato |
+| f59–f63, s6–s10 | 10 final Sprint 3 foods (`f59` blueberries squashed flat, `f60` apricot, `f61` persimmon, `f62` grapes strictly quartered lengthwise, `f63` peeled stemless fig, `s6`–`s10` herbs/spices) | ⏳ Wave 4 (Final 10) | Queued for final image-generation quota window (f62 & f63 rejected on safety/prep inspection in Wave 3 and queued for regeneration) |
 
 ## Prompt template (for an image model)
 
