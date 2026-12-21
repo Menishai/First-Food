@@ -24,9 +24,10 @@ import './index.css';
 prepareEmailLinkLanding();
 // iOS/Android app: status bar and back button. No-op on the web.
 void initNativeShell();
-// Purge legacy CacheFirst `food-images` cache so replaced Wave 2-4 photos appear immediately.
+// Purge legacy runtime image caches so replaced studio photos appear immediately.
 if (typeof window !== 'undefined' && 'caches' in window) {
   void caches.delete('food-images').catch(() => undefined);
+  void caches.delete('food-images-v2').catch(() => undefined);
 }
 
 // If a browser tab without a Service Worker stays open across a deploy, a lazy-loaded

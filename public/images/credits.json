@@ -246,7 +246,7 @@
     },
     "f50.jpg": {
       "food": "במבה (בוטנים)",
-      "source": "AI-generated studio photography (TeimaLI Wave 3)",
+      "source": "AI-generated studio photography (TeimaLI Wave 5 — snack-only)",
       "license": "Proprietary / App Asset",
       "date": "2026-12-21",
       "dimensions": "1200x750",
@@ -254,7 +254,7 @@
     },
     "f51.jpg": {
       "food": "לחם / פיתה רכה",
-      "source": "AI-generated studio photography (TeimaLI Wave 3)",
+      "source": "AI-generated studio photography (TeimaLI Wave 5 — plain bread/pita)",
       "license": "Proprietary / App Asset",
       "date": "2026-12-21",
       "dimensions": "1200x750",
@@ -375,6 +375,30 @@
     "s10.jpg": {
       "food": "אורגנו",
       "source": "AI-generated studio photography (TeimaLI Wave 4)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f2.jpg": {
+      "food": "גזר",
+      "source": "AI-generated studio photography (TeimaLI Wave 5)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f19.jpg": {
+      "food": "עוף",
+      "source": "AI-generated studio photography (TeimaLI Wave 5)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f31.jpg": {
+      "food": "שזיף",
+      "source": "AI-generated studio photography (TeimaLI Wave 5)",
       "license": "Proprietary / App Asset",
       "date": "2026-12-21",
       "dimensions": "1200x750",
