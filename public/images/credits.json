@@ -150,7 +150,7 @@
     },
     "f20.jpg": {
       "food": "הודו (אדום)",
-      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "source": "AI-generated studio photography (TeimaLI Wave 6 — purée + shredded cooked turkey)",
       "license": "Proprietary / App Asset",
       "date": "2026-12-21",
       "dimensions": "1200x750",
@@ -174,7 +174,7 @@
     },
     "f23.jpg": {
       "food": "חומוס",
-      "source": "AI-generated studio photography (TeimaLI Wave 2)",
+      "source": "AI-generated studio photography (TeimaLI Wave 6 — hummus + cooked chickpeas reference dish)",
       "license": "Proprietary / App Asset",
       "date": "2026-12-21",
       "dimensions": "1200x750",
@@ -246,7 +246,7 @@
     },
     "f50.jpg": {
       "food": "במבה (בוטנים)",
-      "source": "AI-generated studio photography (TeimaLI Wave 5 — snack-only)",
+      "source": "AI-generated studio photography (TeimaLI Wave 6 — snack-only, no spoon)",
       "license": "Proprietary / App Asset",
       "date": "2026-12-21",
       "dimensions": "1200x750",
@@ -415,6 +415,14 @@
     "f9.jpg": {
       "food": "שעועית ירוקה",
       "source": "AI-generated studio photography (TeimaLI Wave 5B)",
+      "license": "Proprietary / App Asset",
+      "date": "2026-12-21",
+      "dimensions": "1200x750",
+      "safetyReviewed": true
+    },
+    "f24.jpg": {
+      "food": "טחינה (שומשום)",
+      "source": "AI-generated studio photography (TeimaLI Wave 6 — uniform studio style)",
       "license": "Proprietary / App Asset",
       "date": "2026-12-21",
       "dimensions": "1200x750",

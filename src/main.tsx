@@ -26,9 +26,9 @@ prepareEmailLinkLanding();
 void initNativeShell();
 // Purge legacy runtime image caches so replaced studio photos appear immediately.
 if (typeof window !== 'undefined' && 'caches' in window) {
-  void caches.delete('food-images').catch(() => undefined);
-  void caches.delete('food-images-v2').catch(() => undefined);
-  void caches.delete('food-images-v3').catch(() => undefined);
+  for (const stale of ['food-images', 'food-images-v2', 'food-images-v3', 'food-images-v4']) {
+    void caches.delete(stale).catch(() => undefined);
+  }
 }
 
 // If a browser tab without a Service Worker stays open across a deploy, a lazy-loaded

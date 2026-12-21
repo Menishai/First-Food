@@ -28,7 +28,7 @@ export const initialFoods: FoodItem[] = [
   { id: 'f25', name: 'חמאת בוטנים', icon: '🥜', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: 'חובה לדלל במים או חלב אם/תמ"ל עד מרקם נוזלי מאוד. אסור לתת כגוש.', allergenGroup: 'peanut', image: "/images/f25.jpg" },
   { id: 'f50', name: 'במבה (בוטנים)', icon: '🥜', category: 'אלרגנים', isAllergen: true, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: 'כמה חטיפי במבה מושרים במעט מים, חלב אם או תמ"ל עד מחית רכה לגמרי. לא במבה יבשה לתינוק שעדיין לא אוכל מרקמים.', allergenGroup: 'peanut', image: "/images/f50.jpg" },
   // דגנים
-  { id: 'f29', name: 'שיבולת שועל', icon: '🌾', category: 'דגנים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: 'בישול עם מים/חלב אם/תמ"ל להכנת דייסה דלילה.', image: "/images/f29.jpg" },
+  { id: 'f29', name: 'שיבולת שועל (דייסה)', icon: '🌾', category: 'דגנים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: 'בישול עם מים/חלב אם/תמ"ל להכנת דייסה דלילה.', image: "/images/f29.jpg" },
   { id: 'f30', name: 'אורז', icon: '🍚', category: 'דגנים', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, servingSuggestion: "בישול רך מאוד וטחינה.", image: "/images/f30.jpg" },
   // תיבול
   { id: 's1', name: 'שורש פטרוזיליה', icon: '🌿', category: 'תיבול', isAllergen: false, status: 'נעול', attempts: [], recommendedPhase: 1, isAromaticOnly: true, servingSuggestion: "בישול בתוך המרק להענקת טעם והוצאה לפני הטחינה.", image: "/images/s1.jpg" },
