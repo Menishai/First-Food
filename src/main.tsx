@@ -28,6 +28,7 @@ void initNativeShell();
 if (typeof window !== 'undefined' && 'caches' in window) {
   void caches.delete('food-images').catch(() => undefined);
   void caches.delete('food-images-v2').catch(() => undefined);
+  void caches.delete('food-images-v3').catch(() => undefined);
 }
 
 // If a browser tab without a Service Worker stays open across a deploy, a lazy-loaded

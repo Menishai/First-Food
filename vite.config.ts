@@ -74,7 +74,7 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url }) => url.pathname.startsWith('/images/'),
               handler: 'StaleWhileRevalidate',
               options: {
-                cacheName: 'food-images-v3',
+                cacheName: 'food-images-v4',
                 expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 90 },
                 cacheableResponse: { statuses: [0, 200] },
               },

@@ -78,8 +78,8 @@ After fixing the legacy PWA `CacheFirst` `food-images` cache (which hid the Wave
 | --- | --- | --- | --- |
 | f2.jpg | גזר | ✅ Done (Wave 5A) | Replaced dull market bunch with 1200×750 vibrant Israeli orange steamed carrot purée + soft orange spears |
 | f31.jpg | שזיף | ✅ Done (Wave 5A) | Replaced dark raw plums-with-leaves with 1200×750 velvety plum purée + pitted plum quarters |
-| f29.jpg | שיבולת שועל | ⏳ Wave 5B (Retrying after 503) | Replace granite-counter butter snapshot with clean warm creamy baby oat porridge in matte white ceramic baby bowl + bamboo spoon |
-| f9.jpg | שעועית ירוקה | ⏳ Wave 5B (Retrying after 503) | Replace raw chopped rings crate with smooth bright green steamed green-bean purée + 4 tender whole steamed soft green beans |
+| f29.jpg | שיבולת שועל | ✅ Done (Wave 5B) | Replaced granite-counter butter snapshot with 1200×750 clean warm velvety baby oat porridge |
+| f9.jpg | שעועית ירוקה | ✅ Done (Wave 5B) | Replaced raw chopped rings crate with 1200×750 smooth bright green purée + 4 tender whole steamed green beans |
 | f19.jpg | עוף | ✅ Done (Wave 5A) | Replaced dry square chicken chunks with 1200×750 moist finely shredded cooked chicken in broth beside smooth root purée |
 | f50.jpg | במבה (בוטנים) | ✅ Done (Wave 5A) | Replaced with 1200×750 plain unbranded Bamba peanut corn snacks ONLY in matte white ceramic baby bowl (no mash) |
 | f51.jpg | לחם / פיתה רכה | ✅ Done (Wave 5A) | Replaced with 1200×750 plain lightly toasted whole-wheat bread finger strips + soft pita strip ONLY (no avocado/spreads) |
